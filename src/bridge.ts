@@ -80,6 +80,26 @@ function createBridge() {
   let app: App | null = null;
   let hostCaps: AnyObj = {};
 
+  // Antigravity caps an MCP App at 4 concurrent serverTool calls; queue above 3 in flight.
+  const MAX_IN_FLIGHT = 3;
+  let inFlight = 0;
+  const waitQueue: Array<() => void> = [];
+  async function callToolQueued(name: string, args: AnyObj): Promise<AnyObj> {
+    await ready;
+    if (!app) throw new Error('MCP App not connected.');
+    if (inFlight >= MAX_IN_FLIGHT) {
+      await new Promise<void>((resolve) => waitQueue.push(resolve));
+    }
+    inFlight++;
+    try {
+      return unwrap(await app.callServerTool({ name, arguments: args }));
+    } finally {
+      inFlight--;
+      const next = waitQueue.shift();
+      if (next) next();
+    }
+  }
+
   function dispatchNav(payload: AnyObj | undefined): void {
     if (!payload) return;
     const video = typeof payload.video === 'number' ? payload.video : undefined;
@@ -118,9 +138,7 @@ function createBridge() {
       return {
         async get() {
           if (isMcp) {
-            await ready;
-            if (!app) throw new Error('MCP App not connected.');
-            const r = unwrap(await app.callServerTool({ name: 'db_get', arguments: { key } }));
+            const r = await callToolQueued('db_get', { key });
             return { exists: Boolean(r.exists), data: () => (r.exists ? r.data : null) };
           }
           const r = await httpJson('/api/db?key=' + encodeURIComponent(key));
@@ -128,32 +146,34 @@ function createBridge() {
         },
         async set(value: AnyObj) {
           if (isMcp) {
-            await ready;
-            if (!app) throw new Error('MCP App not connected.');
-            unwrap(await app.callServerTool({ name: 'db_set', arguments: { key, value } }));
+            await callToolQueued('db_set', { key, value });
             return;
           }
           await httpJson('/api/db/set', { method: 'POST', body: JSON.stringify({ key, value }) });
         },
         async update(patch: AnyObj) {
           if (isMcp) {
-            await ready;
-            if (!app) throw new Error('MCP App not connected.');
-            unwrap(await app.callServerTool({ name: 'db_update', arguments: { key, patch } }));
+            await callToolQueued('db_update', { key, patch });
             return;
           }
           await httpJson('/api/db/update', { method: 'POST', body: JSON.stringify({ key, patch }) });
         },
       };
     },
+    async status(): Promise<Record<string, { grade: { passed: number; total: number } | null; hasCode: boolean }>> {
+      if (isMcp) {
+        const r = await callToolQueued('db_status', {});
+        return r.videos || {};
+      }
+      const r = await httpJson('/api/status');
+      return r.videos || {};
+    },
   };
 
   async function runStep(args: { video: string; step: string; code: string }): Promise<{ r?: AnyObj; off?: string }> {
     try {
       if (isMcp) {
-        await ready;
-        if (!app) return { off: 'Code-Along MCP server is not connected.' };
-        const r = unwrap(await app.callServerTool({ name: 'run_step', arguments: args }));
+        const r = await callToolQueued('run_step', args);
         return { r };
       }
       const r = await httpJson('/api/run', { method: 'POST', body: JSON.stringify(args) });
@@ -168,10 +188,8 @@ function createBridge() {
     let p = memeCache.get(name);
     if (!p) {
       p = (async () => {
-        await ready;
-        if (!app) return null;
         try {
-          const r = unwrap(await app.callServerTool({ name: 'get_meme', arguments: { name } }));
+          const r = await callToolQueued('get_meme', { name });
           if (!r.b64) return null;
           return b64ToBlobUrl(String(r.b64), String(r.mime || 'image/gif'));
         } catch (e) {

@@ -89,6 +89,13 @@ TOOLS: list[dict[str, Any]] = [
         '_meta': APP_ONLY_META,
     },
     {
+        'name': 'db_status',
+        'description': 'Read compact status metadata for all 9 videos in one call.',
+        'inputSchema': {'type': 'object', 'properties': {}},
+        'annotations': {'readOnlyHint': True},
+        '_meta': APP_ONLY_META,
+    },
+    {
         'name': 'db_update',
         'description': 'Atomically deep-merge a partial update into one local progress document.',
         'inputSchema': {
@@ -240,6 +247,20 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == 'db_get':
         doc = STORE.get(args['key'])
         data = {'exists': doc is not None, 'data': doc}
+        return {'content': [{'type': 'text', 'text': json.dumps(data)}], 'structuredContent': data}
+
+    if name == 'db_status':
+        all_docs = STORE.list_all()
+        videos = {}
+        for n in range(1, 10):
+            dk = _doc_keys(n)
+            c = all_docs.get(dk['code']) or {}
+            g = all_docs.get(dk['grade'])
+            videos[str(n)] = {
+                'grade': {'passed': g.get('passed'), 'total': g.get('total')} if isinstance(g, dict) else None,
+                'hasCode': bool((c.get('code') or {}) or (c.get('local') or {})),
+            }
+        data = {'videos': videos}
         return {'content': [{'type': 'text', 'text': json.dumps(data)}], 'structuredContent': data}
 
     if name == 'db_update':

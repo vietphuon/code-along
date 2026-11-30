@@ -116,7 +116,7 @@ class TestMcpServer(unittest.TestCase):
                 by_name = {t['name']: t for t in tl}
                 self.assertIn('open_code_along', by_name)
                 self.assertEqual(by_name['open_code_along']['_meta']['ui']['resourceUri'], 'ui://code-along/app.html')
-                for app_only in ('db_get', 'db_update', 'db_set', 'run_step', 'get_meme', 'open_obsidian'):
+                for app_only in ('db_get', 'db_status', 'db_update', 'db_set', 'run_step', 'get_meme', 'open_obsidian'):
                     self.assertEqual(by_name[app_only]['_meta']['ui']['visibility'], ['app'])
 
                 res = rpc(3, 'resources/read', {'uri': 'ui://code-along/app.html'})['result']['contents'][0]
@@ -134,6 +134,10 @@ class TestMcpServer(unittest.TestCase):
 
                 prog = rpc(6, 'tools/call', {'name': 'get_progress', 'arguments': {'video': 6, 'step': 'a1'}})['result']['structuredContent']
                 self.assertEqual(prog['code'], 'lossm = 1')
+
+                st_all = rpc(61, 'tools/call', {'name': 'db_status', 'arguments': {}})['result']['structuredContent']['videos']
+                self.assertTrue(st_all['6']['hasCode'])
+                self.assertFalse(st_all['8']['hasCode'])
 
                 # App-only run_step (v01 a1)
                 v1 = runner.get_video('v01')

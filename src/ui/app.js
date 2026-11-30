@@ -365,7 +365,24 @@ function statusOf(n, g, c) {
 // a loaded video uses what this tab holds, so a Submit or a first save shows at once
 function vstat(n) { return dbState !== 'on' ? undefined : LOAD[n] === 'ok' ? statusOf(n, GRADE[n], st(n)) : STATUS[n]; }
 async function readStatus() {
-  await Promise.all(VIDEOS.map(async v => { try { const d = docs(v.n), [g, c] = await Promise.all([read(d.grade), read(d.code)]); STATUS[v.n] = statusOf(v.n, g, c); } catch (e) {} }));
+  if (db && typeof db.status === 'function') {
+    try {
+      const m = await db.status();
+      VIDEOS.forEach(v => {
+        const e = m[String(v.n)];
+        if (!e) return;
+        const g = e.grade;
+        const k = (g && g.passed === g.total && g.total === BYN[v.n].steps.length) ? 'done' : (g || e.hasCode ? 'prog' : 'new');
+        STATUS[v.n] = k;
+        if (LOAD[v.n] === 'ok' && k === 'done' && !GRADE[v.n]) delete LOAD[v.n];
+      });
+    } catch (e) {}
+    nav();
+    return;
+  }
+  for (const v of VIDEOS) {
+    try { const d = docs(v.n), [g, c] = await Promise.all([read(d.grade), read(d.code)]); STATUS[v.n] = statusOf(v.n, g, c); } catch (e) {}
+  }
   nav();
 }
 function nav() {
@@ -439,7 +456,7 @@ function refresh() {
         });
       }
       LIVE_UPD.forEach(f => { try { f(); } catch (e) {} });
-      summary(); nav();
+      summary(); await readStatus(); nav();
     } catch (e) {}
     finally { refreshing[n] = 0; }
     return true;
@@ -476,7 +493,11 @@ document.addEventListener('click', e => {
   } catch (e) { db = null; dbState = 'off'; }
   if (B) {
     B.onNavigate(async (video, step) => {
-      if (video && BYN[video] && (!V || V.n !== video)) await show(video, true);
+      await readStatus();
+      if (video && BYN[video]) {
+        delete LOAD[video];
+        await show(video, true);
+      }
       if (step) {
         const target = document.getElementById('card-' + step);
         if (target) target.scrollIntoView({block: 'start', behavior: 'smooth'});
