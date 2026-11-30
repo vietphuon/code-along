@@ -1,7 +1,7 @@
-"""Video 6, makemore part 5 (WaveNet): 16 code-along steps from build-along 06-makemore-wavenet step02 to step06.
+"""Video 6, makemore part 5 (WaveNet): 17 code-along steps from build-along 06-makemore-wavenet step02 to step06.
 
 Times come from those files and from the chapter transcripts. Reference code is Andrej Karpathy's (MIT).
-The step ids a1 ... f2 are keys in the owner's saved code (db codealong/code): do not rename them.
+The step ids a1 ... g1 are keys in the owner's saved code (db codealong/code): do not rename them.
 """
 from ca_lib import Video, cut
 
@@ -12,6 +12,7 @@ V.part('C', 'A context of 8 characters', 'step03_context8.py', '0:19:34')
 V.part('D', 'The hierarchical model', 'step04_hierarchical.py', '0:21:38')
 V.part('E', 'Fix BatchNorm1d for 3-D input', 'step05_batchnorm_fix.py', '0:38:50')
 V.part('F', 'Scale up, and a look at convolutions', 'step06_scale_up.py', '0:46:07')
+V.part('G', 'Inspect the 3-D BatchNorm bug and PyTorch layout', 'step05_batchnorm_fix.py', '0:39:15')
 
 # ---------- Reference code, as in build-along 06-makemore-wavenet ----------
 DATA = '''import random
@@ -472,6 +473,7 @@ torch.manual_seed(42)
 _e = torch.randn(4, 8, 10)
 _chk('n=8 turns 4 x 8 x 10 into 4 x 80', lambda: tuple(FlattenConsecutive(8)(_e).shape) == (4, 80))
 _chk('n=2 on a 4 x 2 x 68 input gives 4 x 136', lambda: tuple(FlattenConsecutive(2)(torch.randn(4, 2, 68)).shape) == (4, 136))
+_chk('B=1 stays 2-D: 1 x 2 x 68 gives 1 x 136 (must squeeze dim 1 only)', lambda: tuple(FlattenConsecutive(2)(torch.randn(1, 2, 68)).shape) == (1, 136))
 ''')
 
 D4_ANS = '''  FlattenConsecutive(2), Linear(n_embd * 2, n_hidden, bias=False), BatchNorm1d(n_hidden), Tanh(),
@@ -569,4 +571,28 @@ for i in range(8):
   checks='''
 _chk('logits is 8 x 27', lambda: tuple(logits.shape) == (8, 27))
 _chk('the rows match one batched call on rows 7 to 14', lambda: torch.allclose(logits, model(Xtr[7:15]), atol=1e-5))
+''')
+
+# ---------- Part G: inspect the (1, 4, 68) BatchNorm bug & nn.BatchNorm1d layout ----------
+G1_ANS = '''bn_old(x)
+bug_shape = tuple(bn_old.running_mean.shape)
+y_torch = nn_bn(x.transpose(1, 2)).transpose(1, 2)'''
+G1_MARK = '# your code: run bn_old(x), record bug_shape, and run nn_bn with (N, C, L) transpose'
+V.step(kind='mac', id='g1', part='G', at='0:39:15', title='Observe the (1, 4, 68) bug and PyTorch (N, C, L) layout',
+  say='Before the Part E fix, feeding <code>(32, 4, 68)</code> into <code>bn_old</code> broadcasts <code>running_mean</code> to <code>(1, 4, 68)</code> instead of 68 channel means. Run <code>bn_old(x)</code> and record <code>bug_shape</code>. Then call PyTorch\'s <code>nn_bn</code> (which expects <code>(N, C, L)</code>, not <code>(N, L, C)</code>) and transpose back to <code>y_torch</code>.',
+  given='import torch\nimport torch.nn as nn\n' + BN_HEAD + BN_OLD_STATS + BN_TAIL + '''
+torch.manual_seed(42)
+x = torch.randn(32, 4, 68) * 3 + 1
+bn_old = BatchNorm1d(68)
+nn_bn = nn.BatchNorm1d(68)''',
+  box=G1_MARK + '\n',
+  blanks=[(G1_MARK, G1_ANS)],
+  hint='Swap dims 1 and 2 with <code>.transpose(1, 2)</code> before calling <code>nn_bn</code>, and swap them back on the output.',
+  holes='''bn_old(____)
+bug_shape = tuple(bn_old.____.shape)
+y_torch = nn_bn(x.transpose(____, ____)).transpose(1, 2)''',
+  checks='''
+_chk('old BatchNorm1d silently grows running_mean to (1, 4, 68)', lambda: bug_shape == (1, 4, 68))
+_chk('y_torch keeps shape (32, 4, 68)', lambda: tuple(y_torch.shape) == (32, 4, 68))
+_chk('nn.BatchNorm1d normalized each of the 68 channels across N and L', lambda: y_torch.mean((0, 1)).abs().max().item() < 1e-5 and (y_torch.std((0, 1), unbiased=False) - 1).abs().max().item() < 1e-3)
 ''')

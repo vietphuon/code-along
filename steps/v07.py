@@ -1,7 +1,7 @@
-"""Video 7, Let's build GPT: 21 code-along steps from build-along 07-build-gpt step01 to step09.
+"""Video 7, Let's build GPT: 23 code-along steps from build-along 07-build-gpt step01 to step09.
 
 Times come from those files and from the chapter transcripts. Reference code is Andrej Karpathy's (MIT).
-The step ids a1 ... i2 are keys in the owner's saved code (db codealong/code): do not rename them.
+The step ids a1 ... i4 are keys in the owner's saved code (db codealong/code): do not rename them.
 Parts D to I use a tiny config and random token ids, so no step trains a model.
 """
 from ca_lib import Video, cut
@@ -246,6 +246,7 @@ encode = lambda s: [____[c] for c in s]
 decode = lambda l: "".join([____[i] for i in l])''',
   checks='''
 _chk("encode('hear') is [15, 13, 10, 23]", lambda: encode('hear') == [15, 13, 10, 23])
+_chk("decode(encode('hear')) gives 'hear'", lambda: decode(encode('hear')) == 'hear')
 _chk('decode(encode(text)) gives the text back', lambda: decode(encode(text)) == text)
 ''')
 
@@ -351,10 +352,18 @@ V.step(kind='mac', id='b3', part='B', at='0:28:57', title='generate: add one sam
   checks='''
 torch.manual_seed(1337)
 m = BigramLanguageModel(vocab_size)
-_ctx = torch.zeros((1, 1), dtype=torch.long)
-_gen = m.generate(_ctx, max_new_tokens=20)
-_chk('one start token plus 20 new ones gives a 1 x 21 tensor', lambda: _gen.shape == (1, 21))
-_chk('the new tokens are valid ids that decode to 20 characters', lambda: _gen.shape == (1, 21) and len(decode(_gen[0, 1:].tolist())) == 20)
+_ctx = torch.tensor([[1, 2, 3], [4, 5, 6]], dtype=torch.long)
+torch.manual_seed(42)
+_gen = m.generate(_ctx.clone(), max_new_tokens=5)
+torch.manual_seed(42)
+_ref = _ctx.clone()
+for _ in range(5):
+    _l, _ = m(_ref)
+    _p = F.softmax(_l[:, -1, :], dim=-1)
+    _ref = torch.cat((_ref, torch.multinomial(_p, num_samples=1)), dim=1)
+_chk('a 2 x 3 prompt plus 5 new tokens gives a 2 x 8 tensor', lambda: _gen.shape == (2, 8))
+_chk('the original prompt tokens stay unchanged at the front', lambda: _gen.shape == (2, 8) and torch.equal(_gen[:, :3], _ctx))
+_chk('each new token is sampled with multinomial from logits[:, -1, :]', lambda: torch.equal(_gen, _ref))
 ''')
 
 # ---------- Part C: the trick in self-attention ----------
@@ -402,6 +411,7 @@ V.step(kind='mac', id='c2', part='C', at='0:52:08', title='Version 2: the same a
 wei = wei / wei.sum(____, keepdim=True)
 xbow2 = ____ @ x''',
   checks='''
+_chk('wei is an 8 x 8 lower-triangular averaging matrix', lambda: wei.shape == (8, 8) and torch.allclose(wei.sum(1), torch.ones(8)) and torch.allclose(wei.triu(1), torch.zeros(8, 8)))
 _chk('xbow2 is 4 x 8 x 2', lambda: xbow2.shape == (4, 8, 2))
 _chk('xbow2 equals version 1, xbow', lambda: torch.allclose(xbow, xbow2, atol=1e-6))
 ''')
@@ -530,7 +540,7 @@ V.step(kind='mac', id='d2', part='D', at='1:19:19', title='Head: key, query, val
 torch.manual_seed(1337)
 h = Head(16)
 _chk('key, query and value each map 32 to 16 with no bias', lambda: all(l.weight.shape == (16, 32) and l.bias is None for l in (h.key, h.query, h.value)))
-_chk('tril is an 8 x 8 buffer, not a parameter', lambda: dict(h.named_buffers())['tril'].shape == (8, 8) and len(list(h.parameters())) == 3)
+_chk('tril is an 8 x 8 lower-triangular buffer, not a parameter', lambda: torch.equal(dict(h.named_buffers())['tril'], torch.tril(torch.ones(8, 8))) and len(list(h.parameters())) == 3)
 ''')
 
 D3_ANS = '''        k = self.key(x)  # (B,T,hs)
@@ -579,7 +589,7 @@ torch.manual_seed(1337)
 mh = MultiHeadAttention(4, 8)
 _x = torch.randn(4, 8, 32)
 _chk('4 heads of size 8 give 4 x 8 x 32', lambda: mh(_x).shape == (4, 8, 32))
-_chk('channels 8 to 15 are the output of head 1', lambda: torch.allclose(mh(_x)[..., 8:16], mh.heads[1](_x)))
+_chk('the output matches all 4 heads concatenated on the last dim', lambda: torch.allclose(mh(_x), torch.cat([h(_x) for h in mh.heads], dim=-1)))
 ''')
 
 # ---------- Part F: feed-forward ----------
@@ -611,7 +621,7 @@ G1_A2 = '''        x = x + self.sa(x)
 G1_M1 = '        # your code: head_size, self.sa and self.ffwd'
 G1_M2 = '        # your code: attention, then feed-forward, each added back to x'
 V.step(kind='mac', id='g1', part='G', at='1:26:51', title='Block: attention then feed-forward, with residuals',
-  say='Split <code>n_embd</code> over <code>n_head</code> heads, and make <code>self.sa</code> and <code>self.ffwd</code>. In <code>forward</code>, add each one back to <code>x</code>: communication first, then computation.',
+  say='Split <code>n_embd</code> over <code>n_head</code> heads, and make <code>self.sa</code> and <code>self.ffwd</code>. Note that <code>MultiHeadAttention</code> now adds an output projection <code>self.proj</code> and <code>FeedFoward</code> widens to <code>4 * n_embd</code> before projecting back. In <code>forward</code>, add each one back to <code>x</code>: communication first, then computation.',
   given=G_BLOCK.rstrip('\n'),
   box=cut(cut(BLOCK7, G1_A1, G1_M1), G1_A2, G1_M2),
   blanks=[(G1_M1, G1_A1), (G1_M2, G1_A2)],
@@ -625,13 +635,22 @@ V.step(kind='mac', id='g1', part='G', at='1:26:51', title='Block: attention then
 torch.manual_seed(1337)
 blk = Block(n_embd, n_head=4)
 _x = torch.randn(4, 8, 32)
+_y = blk(_x)
+_x1 = _x + blk.sa(_x)
+_ref = _x1 + blk.ffwd(_x1)
+def _sa_zeroed():
+    with torch.no_grad():
+        for p in blk.sa.parameters():
+            p.zero_()
+    return blk(_x)
 def _zeroed():
     with torch.no_grad():
         for p in blk.parameters():
             p.zero_()
     return blk(_x)
 _chk('4 heads of size 8 inside the block', lambda: len(blk.sa.heads) == 4 and blk.sa.heads[0].key.weight.shape == (8, 32))
-_chk('the output is 4 x 8 x 32 and changes x', lambda: blk(_x).shape == (4, 8, 32) and not torch.allclose(blk(_x), _x))
+_chk('the output matches attention residual followed by feed-forward residual', lambda: _y.shape == (4, 8, 32) and torch.allclose(_y, _ref, atol=1e-5))
+_chk('with only sa weights at 0, ffwd still runs and changes x', lambda: not torch.allclose(_sa_zeroed(), _x))
 _chk('with every weight at 0, the block gives back x (the residual path)', lambda: len(list(blk.parameters())) > 0 and torch.allclose(_zeroed(), _x))
 ''')
 
@@ -669,7 +688,7 @@ torch.manual_seed(1337)
 module = LayerNorm1d(100)
 _x = torch.randn(32, 100) * 3 + 2
 _y = module(_x)
-_chk('each row now has mean 0 and std 1', lambda: _y.mean(1).abs().max().item() < 1e-5 and (_y.std(1) - 1).abs().max().item() < 1e-4)
+_chk('each row now has mean 0 and std ~1 (unbiased or biased)', lambda: _y.mean(1).abs().max().item() < 1e-5 and (_y.std(1, unbiased=False) - 1).abs().max().item() < 0.01)
 _chk('it is close to F.layer_norm', lambda: torch.allclose(_y, F.layer_norm(_x, (100,)), atol=0.02))
 ''')
 
@@ -692,12 +711,15 @@ V.step(kind='mac', id='h2', part='H', at='1:35:46', title='Pre-norm: a LayerNorm
   checks='''
 torch.manual_seed(1337)
 blk = Block(n_embd, n_head=4)
+with torch.no_grad():
+    blk.ln1.weight.fill_(1.7)
+    blk.ln2.bias.fill_(0.4)
 _x = torch.randn(4, 8, 32) * 5
 def _ref(x):
-    x = x + blk.sa(F.layer_norm(x, (32,)))
-    return x + blk.ffwd(F.layer_norm(x, (32,)))
+    x = x + blk.sa(blk.ln1(x))
+    return x + blk.ffwd(blk.ln2(x))
 _chk('ln1 and ln2 are LayerNorms over 32 channels', lambda: isinstance(blk.ln1, nn.LayerNorm) and blk.ln2.normalized_shape == (32,))
-_chk('the output matches attention and feed-forward on the normed x', lambda: torch.allclose(blk(_x), _ref(_x), atol=1e-5))
+_chk('the output matches attention on ln1(x) then feed-forward on ln2(x)', lambda: torch.allclose(blk(_x), _ref(_x), atol=1e-5))
 ''')
 
 # ---------- Part I: the full GPT ----------
@@ -752,4 +774,139 @@ def _ref(idx):
 _chk('a 4 x 5 batch gives 4 x 5 x 65 logits', lambda: m(xb[:, :5])[0].shape == (4, 5, 65))
 _chk('logits match the modules run one by one', lambda: torch.allclose(m(xb[:, :5])[0], _ref(xb[:, :5]), atol=1e-5))
 _chk('with targets, the loss is cross-entropy of those logits', lambda: _close(m(xb, yb)[1].item(), F.cross_entropy(_ref(xb).view(-1, 65), yb.view(-1)).item(), 1e-5))
+''')
+
+GPT_GEN = GPT + '''
+
+    def generate(self, idx, max_new_tokens):
+        for _ in range(max_new_tokens):
+            idx_cond = idx[:, -block_size:]
+            logits, loss = self(idx_cond)
+            logits = logits[:, -1, :]  # (B, C)
+            probs = F.softmax(logits, dim=-1)  # (B, C)
+            idx_next = torch.multinomial(probs, num_samples=1)  # (B, 1)
+            idx = torch.cat((idx, idx_next), dim=1)  # (B, T+1)
+        return idx'''
+I3_ANS = '''            idx_cond = idx[:, -block_size:]
+            logits, loss = self(idx_cond)'''
+I3_MARK = '            # your code: crop idx to the last block_size tokens and run self'
+V.step(kind='mac', id='i3', part='I', at='1:38:28', title='generate: crop context to block_size',
+  say='The position embedding table only has <code>block_size</code> rows. Crop <code>idx</code> to the last <code>block_size</code> tokens before calling <code>self</code>, while still appending new tokens to the full <code>idx</code>.',
+  given=G_GPT.rstrip('\n'),
+  box=cut(GPT_GEN, I3_ANS, I3_MARK),
+  blanks=[(I3_MARK, I3_ANS)],
+  hint='Slice the last <code>block_size</code> columns with a negative start index: <code>idx[:, -block_size:]</code>.',
+  holes='''            idx_cond = idx[:, ____:]
+            logits, loss = self(____)''',
+  checks='''
+torch.manual_seed(1337)
+m = GPTLanguageModel()
+_ctx = torch.tensor([[1, 2, 3], [4, 5, 6]], dtype=torch.long)
+torch.manual_seed(42)
+_gen = m.generate(_ctx.clone(), max_new_tokens=12)
+torch.manual_seed(42)
+_ref = _ctx.clone()
+for _ in range(12):
+    _l, _ = m(_ref[:, -block_size:])
+    _p = F.softmax(_l[:, -1, :], dim=-1)
+    _ref = torch.cat((_ref, torch.multinomial(_p, num_samples=1)), dim=1)
+_chk('generates 12 new tokens past block_size=8 without crashing', lambda: _gen.shape == (2, 15))
+_chk('preserves the prompt and matches cropped multinomial sampling', lambda: torch.equal(_gen[:, :3], _ctx) and torch.equal(_gen, _ref))
+''')
+
+DROP_CODE = '''class Head(nn.Module):
+    """ one head of self-attention """
+
+    def __init__(self, head_size):
+        super().__init__()
+        self.key = nn.Linear(n_embd, head_size, bias=False)
+        self.query = nn.Linear(n_embd, head_size, bias=False)
+        self.value = nn.Linear(n_embd, head_size, bias=False)
+        self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x):
+        B, T, C = x.shape
+        k = self.key(x)
+        q = self.query(x)
+        wei = q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5
+        wei = wei.masked_fill(self.tril[:T, :T] == 0, float("-inf"))
+        wei = F.softmax(wei, dim=-1)
+        wei = self.dropout(wei)
+        v = self.value(x)
+        out = wei @ v
+        return out
+
+
+class MultiHeadAttention(nn.Module):
+    """ multiple heads of self-attention in parallel """
+
+    def __init__(self, num_heads, head_size):
+        super().__init__()
+        self.heads = nn.ModuleList([Head(head_size) for _ in range(num_heads)])
+        self.proj = nn.Linear(n_embd, n_embd)
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x):
+        out = torch.cat([h(x) for h in self.heads], dim=-1)
+        out = self.dropout(self.proj(out))
+        return out
+
+
+class FeedFoward(nn.Module):
+    """ a simple linear layer followed by a non-linearity """
+
+    def __init__(self, n_embd):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(n_embd, 4 * n_embd),
+            nn.ReLU(),
+            nn.Linear(4 * n_embd, n_embd),
+            nn.Dropout(dropout),
+        )
+
+    def forward(self, x):
+        return self.net(x)'''
+I4_A1 = '        self.dropout = nn.Dropout(dropout)'
+I4_M1 = '        # your code: self.dropout on attention weights'
+I4_A2 = '        wei = self.dropout(wei)'
+I4_M2 = '        # your code: apply dropout to wei'
+I4_A3 = '        out = self.dropout(self.proj(out))'
+I4_M3 = '        # your code: project out and apply dropout'
+I4_A4 = '            nn.Dropout(dropout),'
+I4_M4 = '            # your code: dropout at the end of FeedFoward'
+I4_BOX = DROP_CODE
+I4_BOX = I4_BOX.replace(I4_A1, I4_M1, 1)
+I4_BOX = cut(I4_BOX, I4_A2, I4_M2)
+I4_BOX = cut(I4_BOX, I4_A3, I4_M3)
+I4_BOX = cut(I4_BOX, I4_A4, I4_M4)
+V.step(kind='mac', id='i4', part='I', at='1:40:10', title='Dropout in Head, MultiHeadAttention, and FeedFoward',
+  say='Add <code>nn.Dropout(dropout)</code> in three places to prevent overfitting when scaling up: right after attention softmax in <code>Head</code>, after <code>self.proj</code> in <code>MultiHeadAttention</code>, and at the end of <code>FeedFoward</code>.',
+  given=TINY + 'dropout = 0.2',
+  box=I4_BOX,
+  blanks=[(I4_M1, I4_A1), (I4_M2, I4_A2), (I4_M3, I4_A3), (I4_M4, I4_A4)],
+  hint='Every dropout layer uses <code>nn.Dropout(dropout)</code>. In <code>MultiHeadAttention</code>, <code>self.dropout</code> is already created in <code>__init__</code>.',
+  holes='''        self.dropout = nn.____(dropout)
+        wei = self.____(wei)
+        out = self.____(self.proj(out))
+            nn.____(dropout),''',
+  checks='''
+torch.manual_seed(1337)
+_h = Head(8)
+_mh = MultiHeadAttention(4, 8)
+_ff = FeedFoward(32)
+_x = torch.randn(4, 8, 32)
+_chk('Head, MultiHeadAttention, and FeedFoward all use nn.Dropout(0.2)', lambda: isinstance(_h.dropout, nn.Dropout) and _h.dropout.p == 0.2 and isinstance(_mh.dropout, nn.Dropout) and isinstance(_ff.net[-1], nn.Dropout) and _ff.net[-1].p == 0.2)
+def _train_varies(mod):
+    mod.train()
+    torch.manual_seed(1); a = mod(_x)
+    torch.manual_seed(2); b = mod(_x)
+    return not torch.allclose(a, b)
+def _eval_det(mod):
+    mod.eval()
+    torch.manual_seed(1); a = mod(_x)
+    torch.manual_seed(2); b = mod(_x)
+    return torch.allclose(a, b)
+_chk('in train() mode, dropout introduces stochasticity in all three modules', lambda: _train_varies(_h) and _train_varies(_mh) and _train_varies(_ff))
+_chk('in eval() mode, dropout turns off so all three modules are deterministic', lambda: _train_varies(_h) and _eval_det(_h) and _eval_det(_mh) and _eval_det(_ff))
 ''')

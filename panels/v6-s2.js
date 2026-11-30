@@ -475,7 +475,7 @@ STEPVIS['6:d3'] = n => {
 UNLOCK['6:d3'] = {beats: [
   [/^if\s+(x\s*\.\s*(shape\s*\[\s*1\s*\]|size\(\s*1\s*\)|size\(\s*\)\s*\[\s*1\s*\])|T\s*\/\/\s*self\s*\.\s*n)\s*==\s*1\s*:/m],
   [/(^|:)\s*x\s*=\s*(x\s*\.\s*squeeze\(\s*(dim\s*=\s*)?1?\s*\)|torch\s*\.\s*squeeze\(\s*x\s*(,\s*(dim\s*=\s*)?1\s*)?\)|x\s*\[\s*:\s*,\s*0\s*(,\s*:\s*)?\]|x\s*\.\s*(view|reshape)\(\s*B\s*,\s*-?\w*\s*\))/m]],
-  show: ['if x.shape[1] == 1:', 'x = x.squeeze(1)'], checks: [2, 2]};
+  show: ['if x.shape[1] == 1:', 'x = x.squeeze(1)'], checks: [2, 2, 2]};
 
 // ---------- d4 · The tree: three levels of 2 (0:35:33) ----------
 // Idea: fuse the context slowly. Each level joins two neighbours, mixes them with a Linear, normalises and squashes;

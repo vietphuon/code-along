@@ -106,6 +106,7 @@ def build(refresh_sigs: bool = False) -> pathlib.Path:
         '\n'.join(panel_json_lines),
     ])
 
+    total_steps = sum(len(v['steps']) for v in videos)
     html = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -124,7 +125,7 @@ def build(refresh_sigs: bool = False) -> pathlib.Path:
     <h1>Zero to Hero Code-Along</h1>
     <p>You build the code of each video along with the video, one small step at a time. Each step says what to write, and links to the moment in the video where Karpathy writes it. Watch that part, then type the code in the box.</p>
     <p>If you do not remember, tap Hint. Hint 1 gives a clue. Hint 2 gives the lines with gaps. Hint 3 gives the full answer. The answer never goes into the box for you: you type it.</p>
-    <p>All 175 steps run locally on your Mac with real Python and PyTorch (both inside Antigravity and over your token-gated iPhone LAN link). No browser Python download is needed.</p>
+    <p>All {total_steps} steps run locally on your Mac with real Python and PyTorch (both inside Antigravity and over your token-gated iPhone LAN link). No browser Python download is needed.</p>
     <p class="muted">Each step starts from working code, so a miss in one step does not break the next. "Code from earlier steps" shows what runs before your box. Progress saves automatically to local JSON files on your Mac.</p>
     <p class="muted">To debug, add <span class="mono">print()</span> lines to your code. Under the result, you see what your code printed and the names it set, with each value or tensor shape.</p>
     <p class="muted">Enter keeps the indent of the line, and adds 4 spaces after a colon. On a phone, Tab and Untab keys show above the box while you type. Curly quotes from the iPhone keyboard change back to straight quotes.</p>

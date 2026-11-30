@@ -1,10 +1,10 @@
-"""Video 9 on the page, Let's reproduce GPT-2 (124M): 22 code-along steps from build-along 10-reproduce-gpt2 step01 to step06.
+"""Video 9 on the page, Let's reproduce GPT-2 (124M): 26 code-along steps from build-along 10-reproduce-gpt2 step01 to step06.
 
 Times come from the '# [h:mm:ss]' comments in those files and from the chapter transcripts.
 Reference code is Andrej Karpathy's (MIT), from build-nanogpt as kept in the build-along folder.
 All models here are tiny (n_layer 2, n_head 2, n_embd 32, block_size 32) and run on the CPU.
-No from_pretrained, no DDP, no HellaSwag, no FineWeb.
-The step ids a1 ... f5 are keys in the owner's saved code: do not rename them.
+No from_pretrained, no multi-GPU DDP launch, no HellaSwag, no FineWeb.
+The step ids a1 ... g4 are keys in the owner's saved code: do not rename them.
 """
 from ca_lib import Video, cut
 
@@ -15,6 +15,7 @@ V.part('C', 'Batches, the loss, overfit one batch', 'step03_overfit_batch.py', '
 V.part('D', 'Data loader, weight tying, init', 'step04_loader_tying_init.py', '1:02:01')
 V.part('E', 'Make it fast: flash attention', 'step05_speed.py', '1:22:19')
 V.part('F', 'GPT-3 training settings', 'step06_train_gpt2.py', '2:14:56')
+V.part('G', 'Speedrun essentials: padding, precision, scale tag, DDP', 'step05_speed.py', '1:33:50')
 
 # ---------- Reference code, as in build-along 10-reproduce-gpt2 ----------
 HEAD = '''import math
@@ -480,6 +481,7 @@ torch.manual_seed(0)
 _m = GPT(''' + TINY + ''')
 _logits, _loss = _m(x, y)
 _chk('forward(x, y) gives a loss', lambda: _loss is not None)
+_chk('forward(x) without targets returns loss=None', lambda: _loss is not None and _m(x)[1] is None)
 _chk('the loss is the cross-entropy of all 128 predictions', lambda: _close(_loss.item(), F.cross_entropy(_logits.view(-1, 50257), y.view(-1)).item(), 1e-5))
 _chk('at init the loss is within 0.5 of -ln(1/50257) = 10.82', lambda: abs(_loss.item() - 10.82) < 0.5)
 ''')
@@ -566,8 +568,8 @@ V.step(kind='mac', id='d3', part='D', at='1:15:16', title='Init: normal with std
                 torch.nn.init.____(module.bias)
             torch.nn.init.normal_(module.weight, mean=____, std=____)''',
   checks=TINY_M + '''
-_chk('the position table has std near 0.02', lambda: _close(_m.transformer.wpe.weight.std().item(), 0.02, 0.003))
-_chk('the c_attn weights have std near 0.02', lambda: _close(_m.transformer.h[0].attn.c_attn.weight.std().item(), 0.02, 0.002))
+_chk('the position table has mean near 0 and std near 0.02', lambda: abs(_m.transformer.wpe.weight.mean().item()) < 0.005 and _close(_m.transformer.wpe.weight.std().item(), 0.02, 0.003))
+_chk('the c_attn weights have mean near 0 and std near 0.02', lambda: abs(_m.transformer.h[0].attn.c_attn.weight.mean().item()) < 0.005 and _close(_m.transformer.h[0].attn.c_attn.weight.std().item(), 0.02, 0.002))
 _chk('every Linear bias starts at zero', lambda: all((mm.bias == 0).all() for mm in _m.modules() if isinstance(mm, nn.Linear) and mm.bias is not None))
 ''')
 
@@ -663,6 +665,7 @@ V.step(kind='here', id='f2', part='F', at='2:24:18', title='get_lr: linear warmu
   checks='''
 _chk('get_lr(0) is a tenth of max_lr', lambda: _close(get_lr(0), 6e-5, 1e-12))
 _chk('get_lr(4) is half of max_lr', lambda: _close(get_lr(4), 3e-4, 1e-12))
+_chk('get_lr(10) hits max_lr (warmup uses strict <)', lambda: _close(get_lr(0), 6e-5, 1e-12) and _close(get_lr(10), 6e-4, 1e-12))
 _chk('get_lr(60), after the end, is min_lr', lambda: _close(get_lr(60), 6e-5, 1e-12))
 ''')
 
@@ -745,6 +748,123 @@ _X = train_loader.tokens[:257][:-1].view(8, 32)
 _Y = train_loader.tokens[:257][1:].view(8, 32)
 _full = model(_X, _Y)[1]
 _chk('loss_accum is the mean loss of the 256 tokens', lambda: _close(float(loss_accum), _full.item(), 1e-4))
+_chk('loss_accum is detached from the autograd graph', lambda: float(loss_accum) > 0 and not getattr(loss_accum, 'requires_grad', False))
 _chk('the lm_head gradient matches one batch of 8 x 32', lambda: torch.allclose(model.lm_head.weight.grad, torch.autograd.grad(_full, model.lm_head.weight)[0], atol=1e-6))
+''')
+
+# ---------- Part G: speedrun essentials ----------
+G1_ANS = '''cfg = GPTConfig(block_size=32, vocab_size=50304, n_layer=2, n_head=2, n_embd=32)
+model = GPT(cfg)
+logits, loss = model(x, y)'''
+G1_M = '# your code: cfg with vocab_size=50304, model, then logits and loss'
+V.step(kind='mac', id='g1', part='G', at='2:08:50', title='Pad vocab_size from 50257 to 50304',
+  say='50257 is an ugly number for GPU kernels. Pad <code>vocab_size</code> up to 50304 (the next multiple of 128), build <code>model</code>, and run it on <code>(x, y)</code>. Extra logits never appear in targets and get driven down by cross-entropy.',
+  given=MODEL5 + BATCH + '\ntorch.manual_seed(0)',
+  box=G1_M + '\n',
+  blanks=[(G1_M, G1_ANS)],
+  hint='Keep the tiny dims (<code>block_size=32, n_layer=2, n_head=2, n_embd=32</code>) and change only <code>vocab_size=50304</code>.',
+  holes='''cfg = GPTConfig(block_size=32, vocab_size=____, n_layer=2, n_head=2, n_embd=32)
+model = GPT(____)
+logits, loss = model(____, ____)''',
+  checks='''
+_chk('vocab_size is 50304, a multiple of 128', lambda: cfg.vocab_size == 50304 and cfg.vocab_size % 128 == 0)
+_chk('logits have 50304 channels while targets stay below 50257', lambda: tuple(logits.shape) == (4, 32, 50304) and int(y.max().item()) < 50257)
+_chk('loss is valid cross-entropy over all 50304 logits', lambda: _close(loss.item(), F.cross_entropy(logits.view(-1, 50304), y.view(-1)).item(), 1e-5))
+''')
+
+G2_ANS = '''torch.set_float32_matmul_precision("high")
+with torch.autocast(device_type="cpu", dtype=torch.bfloat16):
+    logits, loss = model(x, y)'''
+G2_M = '# your code: enable TF32 matmul precision, then run model(x, y) under bfloat16 autocast'
+V.step(kind='mac', id='g2', part='G', at='1:45:10', title='TF32 matmul precision and bfloat16 autocast',
+  say='Set float32 matmul precision to <code>"high"</code> (TF32 on Ampere+ GPUs), then wrap the forward pass in <code>torch.autocast</code> with <code>dtype=torch.bfloat16</code>. Weights stay float32 while activations and logits run in bfloat16.',
+  given=MODEL5 + BATCH + '''
+torch.set_float32_matmul_precision("highest")
+torch.manual_seed(0)
+model = GPT(''' + TINY + ''')''',
+  box=G2_M + '\n',
+  blanks=[(G2_M, G2_ANS)],
+  hint='Call <code>torch.set_float32_matmul_precision("high")</code>, then open <code>with torch.autocast(device_type="cpu", dtype=torch.bfloat16):</code>.',
+  holes='''torch.set_float32_matmul_precision(____)
+with torch.____(device_type="cpu", dtype=torch.____):
+    logits, loss = model(x, y)''',
+  checks='''
+_chk('float32 matmul precision is set to high', lambda: torch.get_float32_matmul_precision() == "high")
+_chk('logits come out in bfloat16 under autocast', lambda: logits.dtype == torch.bfloat16 and loss is not None)
+_chk('model weights stay float32 while autocast runs', lambda: model.lm_head.weight.dtype == torch.float32 and logits.dtype == torch.bfloat16)
+''')
+
+G3_TAG = '        self.c_proj.NANOGPT_SCALE_INIT = 1'
+G3_MA = '        # your code: tag self.c_proj with NANOGPT_SCALE_INIT = 1 (attention)'
+G3_MM = '        # your code: tag self.c_proj with NANOGPT_SCALE_INIT = 1 (MLP)'
+G3_BOX = cut(ATTN5, G3_TAG, G3_MA) + cut(MLP4, G3_TAG, G3_MM)
+V.step(kind='mac', id='g3', part='G', at='1:20:20', title='Tag residual c_proj layers with NANOGPT_SCALE_INIT',
+  say='In step d4 the <code>NANOGPT_SCALE_INIT</code> flag was pre-filled. Tag <code>self.c_proj.NANOGPT_SCALE_INIT = 1</code> in both <code>CausalSelfAttention</code> and <code>MLP</code> so <code>_init_weights</code> scales only the residual output projections.',
+  given=HEAD + CFG,
+  box=G3_BOX.strip('\n'),
+  blanks=[(G3_MA, G3_TAG), (G3_MM, G3_TAG)],
+  hint='Attach the attribute directly on <code>self.c_proj</code> right after creating it in each <code>__init__</code>.',
+  holes='''        self.c_proj.____ = 1
+        self.c_proj.____ = 1''',
+  checks=BLOCK1 + GPT4 + TINY_M + '''
+_tagged = [n for n, mod in _m.named_modules() if hasattr(mod, 'NANOGPT_SCALE_INIT')]
+_chk('all four c_proj layers (and no others) carry NANOGPT_SCALE_INIT', lambda: _tagged == ['transformer.h.0.attn.c_proj', 'transformer.h.0.mlp.c_proj', 'transformer.h.1.attn.c_proj', 'transformer.h.1.mlp.c_proj'])
+_chk('tagged attention c_proj has scaled std near 0.01', lambda: _close(_m.transformer.h[0].attn.c_proj.weight.std().item(), 0.01, 0.0015))
+_chk('tagged MLP c_proj has scaled std near 0.01', lambda: _close(_m.transformer.h[1].mlp.c_proj.weight.std().item(), 0.01, 0.0015))
+''')
+
+G4_A1 = '''    if ddp:
+        model.require_backward_grad_sync = (micro_step == grad_accum_steps - 1)'''
+G4_A2 = '''if ddp:
+    dist.all_reduce(loss_accum, op=dist.ReduceOp.AVG)'''
+G4_M1 = '    # your code: sync DDP gradients only on the last micro_step'
+G4_M2 = '# your code: average loss_accum across ranks with dist.all_reduce'
+G4_CODE = '''optimizer.zero_grad()
+loss_accum = 0.0
+for micro_step in range(grad_accum_steps):
+    x, y = train_loader.next_batch()
+    logits, loss = model(x, y)
+    loss = loss / grad_accum_steps
+    loss_accum += loss.detach()
+''' + G4_A1 + '''
+    loss.backward()
+''' + G4_A2 + '\n'
+V.step(kind='mac', id='g4', part='G', at='2:55:10', title='DDP: sync only on the last micro-step and all_reduce loss',
+  say='Under DDP, syncing gradients on every micro-step wastes bandwidth. Set <code>model.require_backward_grad_sync</code> to <code>True</code> only on the final micro-step before <code>loss.backward()</code>. After the loop, average <code>loss_accum</code> across ranks with <code>dist.all_reduce</code>.',
+  given=MODEL5 + LOADER + '''
+class _MockReduceOp:
+    AVG = "AVG"
+
+class _MockDist:
+    ReduceOp = _MockReduceOp
+    def __init__(self):
+        self.calls = []
+    def all_reduce(self, tensor, op=None):
+        self.calls.append(("all_reduce", op))
+        tensor.mul_(0.5)  # simulate averaging with a lower-loss peer rank
+
+dist = _MockDist()
+ddp = True
+torch.manual_seed(1337)
+model = GPT(''' + TINY + ''')
+optimizer = torch.optim.AdamW(model.parameters(), lr=6e-4)
+train_loader = DataLoaderLite(B=2, T=32)
+grad_accum_steps = 4
+sync_log = []
+model.lm_head.weight.register_hook(lambda g: sync_log.append(getattr(model, "require_backward_grad_sync", None)))''',
+  box=cut(cut(G4_CODE, G4_A1, G4_M1), G4_A2, G4_M2),
+  blanks=[(G4_M1, G4_A1), (G4_M2, G4_A2)],
+  hint='Compare <code>micro_step == grad_accum_steps - 1</code> right before <code>loss.backward()</code>. Then pass <code>op=dist.ReduceOp.AVG</code> to <code>dist.all_reduce</code>.',
+  holes='''    if ddp:
+        model.____ = (micro_step == ____ - 1)
+if ddp:
+    dist.____(loss_accum, op=dist.ReduceOp.____)''',
+  checks='''
+_X = train_loader.tokens[:257][:-1].view(8, 32)
+_Y = train_loader.tokens[:257][1:].view(8, 32)
+_full = model(_X, _Y)[1].item()
+_chk('gradient sync is False on micro-steps 0..2 and True only on step 3', lambda: sync_log == [False, False, False, True])
+_chk('dist.all_reduce was called once with ReduceOp.AVG after the loop', lambda: dist.calls == [("all_reduce", dist.ReduceOp.AVG)])
+_chk('loss_accum was reduced in place and stays detached', lambda: not getattr(loss_accum, 'requires_grad', False) and _close(float(loss_accum), _full * 0.5, 1e-4))
 ''')
 

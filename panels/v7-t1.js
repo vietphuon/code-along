@@ -358,7 +358,7 @@ UNLOCK['7:a2'] = {beats: [
   [/^encode\s*=\s*lambda\b/m, /^def\s+encode\s*\(/m],
   [/^decode\s*=\s*lambda\b/m, /^def\s+decode\s*\(/m]],
   show: ['stoi = {ch: i for i, ch in enumerate(chars)}', 'itos = {i: ch for i, ch in enumerate(chars)}', 'encode = lambda s: [stoi[c] for c in s]', 'decode = lambda l: "".join([itos[i] for i in l])'],
-  checks: [3, 4]};
+  checks: [3, 4, 4]};
 
 // ---------- a3 · The whole text as a tensor, split 90/10 (0:12:55) ----------
 // Idea: the whole text becomes one long row of integers; the first 90% trains, the last 10% is held back.
@@ -943,6 +943,6 @@ UNLOCK['7:b3'] = {beats: [
     const r = typeof RES !== 'undefined' && RES[7] && RES[7].steps && RES[7].steps.b3, s = r && r.code ? codeOnly(plain(r.code)) : '';
     const l = s.split('\n'), nl = l.find(x => /^idx_next\s*=/.test(x)) || '', ll = l.find(x => /^logits\s*=\s*logits\s*\[/.test(x)) || '';
     const two = /argmax|\.max\s*\(|topk/.test(nl) ? 4 : ll && !/\[\s*:\s*,\s*-1\b/.test(ll) ? 2 : 4;
-    return [5, two];
+    return [5, 5, two];
   }};
 

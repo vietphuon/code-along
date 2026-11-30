@@ -1,4 +1,4 @@
-"""Video 4, makemore part 3: activations, gradients and BatchNorm. 21 code-along steps.
+"""Video 4, makemore part 3: activations, gradients and BatchNorm. 23 code-along steps.
 
 Steps follow build-along 04-makemore-batchnorm step01 to step07.
 Times come from the # [h:mm:ss] comments in those files and from the chapter transcripts.
@@ -14,6 +14,7 @@ V.part('D', 'Kaiming init', 'step04_kaiming_init.py', '0:27:53')
 V.part('E', 'Batch normalization by hand', 'step05_batchnorm.py', '0:40:41')
 V.part('F', 'PyTorch-style layers', 'step06_pytorchify_diagnostics.py', '1:18:36')
 V.part('G', 'Bring back BatchNorm', 'step07_bring_back_batchnorm.py', '1:46:05')
+V.part('H', 'Deep-net diagnostics and bias cancellation', 'step06_pytorchify_diagnostics.py', '1:30:05')
 
 # ---------- Given code, cut down from build-along 04-makemore-batchnorm ----------
 DATA = '''import random
@@ -203,7 +204,7 @@ hpreact = ____ * (hpreact - ____) / ____ + ____''',
   checks='''
 _chk('bngain and bnbias have shape 1 x 200', lambda: tuple(bngain.shape) == (1, 200) and tuple(bnbias.shape) == (1, 200))
 _chk('every neuron now has mean 0 over the batch', lambda: hpreact.mean(0).abs().max().item() < 1e-5)
-_chk('every neuron now has std 1 over the batch', lambda: (hpreact.std(0) - 1).abs().max().item() < 1e-4)
+_chk('every neuron now has std ~1 over the batch (unbiased or biased)', lambda: (hpreact.std(0, unbiased=False) - 1).abs().max().item() < 0.025)
 ''')
 
 E3_BOX = '''with torch.no_grad():
@@ -400,7 +401,7 @@ V.step(kind='mac', id='f3', part='F', at='1:22:55', title='BatchNorm1d: batch st
       xmean = self.____
       xvar = self.____''',
   checks=BN_CHECK + '''
-_chk('training mode: each output column has mean 0 and std 1', lambda: (lambda o: o.mean(0).abs().max().item() < 1e-4 and (o.std(0) - 1).abs().max().item() < 1e-3)(BatchNorm1d(100)(_x)))
+_chk('training mode: each output column has mean 0 and std ~1 (unbiased or biased)', lambda: (lambda o: o.mean(0).abs().max().item() < 1e-4 and (o.std(0, unbiased=False) - 1).abs().max().item() < 0.025)(BatchNorm1d(100)(_x)))
 def _ev():
     bn = BatchNorm1d(100)
     bn.training = False
@@ -430,6 +431,12 @@ def _bn():
 _ref = 2.0 * (_x - _x.mean(0, keepdim=True)) / torch.sqrt(_x.var(0, keepdim=True) + 1e-5) + 0.5
 _chk('with gamma 2 and beta 0.5 the output matches the formula', lambda: torch.allclose(_bn(), _ref, atol=1e-5))
 _chk('each column has mean 0.5 and std 2', lambda: (lambda o: (o.mean(0) - 0.5).abs().max().item() < 1e-4 and (o.std(0) - 2).abs().max().item() < 1e-3)(_bn()))
+def _eps_check():
+    _z = torch.tensor([[1.0, 2.0], [1.0, 2.0 + 2e-3]])
+    _o = BatchNorm1d(2)(_z)
+    _r = (_z - _z.mean(0, keepdim=True)) / torch.sqrt(_z.var(0, keepdim=True) + 1e-5)
+    return torch.isfinite(_o).all().item() and torch.allclose(_o, _r, atol=1e-4)
+_chk('eps goes inside sqrt so zero and tiny variance stay finite and accurate', _eps_check)
 ''')
 
 F5_ANS = '''      with torch.no_grad():
@@ -584,4 +591,72 @@ def _fw():
         x = layer(x)
     return tuple(x.shape)
 _chk('a batch goes through to 32 x 27 logits', lambda: _fw() == (32, 27))
+''')
+
+# ---------- Part H: deep-net diagnostics & bias cancellation ----------
+H1_BOX = '''for layer in layers:
+  # your code: retain gradients on layer.out
+  pass
+loss.backward()
+# your code: sat (fraction |t| > 0.97) and gstd (grad std) for each Tanh layer
+'''
+H1_M1 = '  # your code: retain gradients on layer.out\n  pass'
+H1_A1 = '  layer.out.retain_grad()'
+H1_M2 = '# your code: sat (fraction |t| > 0.97) and gstd (grad std) for each Tanh layer'
+H1_A2 = '''sat = [(layer.out.abs() > 0.97).float().mean().item() for layer in layers if isinstance(layer, Tanh)]
+gstd = [layer.out.grad.std().item() for layer in layers if isinstance(layer, Tanh)]'''
+V.step(kind='mac', id='h1', part='H', at='1:30:05', title='Diagnose deep Tanh layers with retain_grad()',
+  say='PyTorch discards gradients of intermediate tensors unless you call <code>retain_grad()</code>. Retain gradients on every <code>layer.out</code>, backpropagate, then compute <code>sat</code> (fraction with <code>|out| &gt; 0.97</code>) and <code>gstd</code> (gradient std) for each <code>Tanh</code> layer.',
+  given=F_GIVEN + INIT6 + BATCH + '''parameters = [C] + [p for layer in layers for p in layer.parameters()]
+for p in parameters:
+  p.requires_grad = True
+emb = C[Xb]
+x = emb.view(emb.shape[0], -1)
+for layer in layers:
+  x = layer(x)
+loss = F.cross_entropy(x, Yb)''',
+  box=H1_BOX,
+  blanks=[(H1_M1, H1_A1), (H1_M2, H1_A2)],
+  hint='Call <code>layer.out.retain_grad()</code> before <code>loss.backward()</code>. Filter layers with <code>isinstance(layer, Tanh)</code>.',
+  holes='''  layer.out.____()
+sat = [(layer.out.abs() > ____).float().mean().item() for layer in layers if isinstance(layer, ____)]
+gstd = [layer.out.____.std().item() for layer in layers if isinstance(layer, Tanh)]''',
+  checks='''
+_tanhs = [l for l in layers if isinstance(l, Tanh)]
+_chk('all 5 Tanh layers retained non-None gradients', lambda: len(_tanhs) == 5 and all(l.out.grad is not None for l in _tanhs))
+_chk('sat holds the saturation fraction for all 5 Tanh layers', lambda: len(sat) == 5 and all(_close(a, (l.out.abs() > 0.97).float().mean().item(), 1e-6) for a, l in zip(sat, _tanhs)))
+_chk('gstd holds the backward gradient std for all 5 Tanh layers', lambda: len(gstd) == 5 and all(_close(a, l.out.grad.std().item(), 1e-6) for a, l in zip(gstd, _tanhs)))
+''')
+
+H2_M = '# your code: forward through lin -> bn -> tanh -> head, backward, then b_grad_max and w_grad_max'
+H2_ANS = '''x = C[Xb].view(32, -1)
+for layer in net:
+  x = layer(x)
+loss = F.cross_entropy(x, Yb)
+loss.backward()
+b_grad_max = lin.bias.grad.abs().max().item()
+w_grad_max = lin.weight.grad.abs().max().item()'''
+V.step(kind='mac', id='h2', part='H', at='0:49:10', title='Prove why bias=False before BatchNorm1d',
+  say='When a <code>Linear</code> layer feeds straight into <code>BatchNorm1d</code>, subtracting the batch mean cancels the linear bias completely. Run forward and backward through <code>net</code> (where <code>lin</code> still has <code>bias=True</code>), then measure <code>b_grad_max</code> and <code>w_grad_max</code> to verify <code>lin.bias.grad</code> is zero.',
+  given=F_GIVEN.replace(LAYERS6, '') + '''n_embd = 10
+n_hidden = 100
+C = torch.randn((vocab_size, n_embd), generator=g)
+lin = Linear(n_embd * block_size, n_hidden, bias=True)
+net = [lin, BatchNorm1d(n_hidden), Tanh(), Linear(n_hidden, vocab_size)]
+for p in [C] + [p for l in net for p in l.parameters()]:
+  p.requires_grad = True
+''' + BATCH,
+  box=H2_M + '\n',
+  blanks=[(H2_M, H2_ANS)],
+  hint='Loop over <code>net</code>, compute <code>F.cross_entropy(x, Yb)</code>, call <code>loss.backward()</code>, then check <code>lin.bias.grad.abs().max().item()</code>.',
+  holes='''x = C[Xb].view(32, -1)
+for layer in ____:
+  x = layer(x)
+loss = F.cross_entropy(x, Yb)
+loss.____()
+b_grad_max = lin.____.grad.abs().max().item()
+w_grad_max = lin.____.grad.abs().max().item()''',
+  checks='''
+_chk('lin.bias received a gradient tensor and it is essentially zero (< 1e-6)', lambda: lin.bias.grad is not None and b_grad_max < 1e-6 and _close(b_grad_max, lin.bias.grad.abs().max().item(), 1e-9))
+_chk('lin.weight still received a real non-zero gradient (> 1e-4)', lambda: lin.weight.grad is not None and w_grad_max > 1e-4 and _close(w_grad_max, lin.weight.grad.abs().max().item(), 1e-9))
 ''')

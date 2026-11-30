@@ -1,7 +1,7 @@
-"""Video 3, makemore 2 (MLP): 17 code-along steps from build-along 03-makemore-mlp step01 to step07.
+"""Video 3, makemore 2 (MLP): 19 code-along steps from build-along 03-makemore-mlp step01 to step07.
 
 Times come from those files and from the chapter transcripts. Reference code is Andrej Karpathy's (MIT).
-The step ids a1 ... f2 are keys in the owner's saved code (db codealong/code): do not rename them.
+The step ids a1 ... g2 are keys in the owner's saved code (db codealong/code): do not rename them.
 Step06 (300 hidden neurons and the embedding plot) has no step: it changes sizes only.
 """
 from ca_lib import Video, cut
@@ -13,6 +13,7 @@ V.part('C', 'Cross-entropy and a training loop', 'step03_overfit_batch.py', '0:3
 V.part('D', 'Minibatches and the learning rate', 'step04_lr_finder.py', '0:41:25')
 V.part('E', 'Train, dev and test splits', 'step05_split.py', '0:53:20')
 V.part('F', 'A bigger net, then sampling', 'step07_final.py', '1:07:16')
+V.part('G', 'Train vs. dev check and LR decay', 'step07_final.py', '1:00:22')
 
 # ---------- Shared code ----------
 WORDS40 = '''words = ['emma', 'olivia', 'ava', 'isabella', 'sophia', 'charlotte', 'mia', 'amelia', 'harper', 'evelyn',
@@ -174,7 +175,7 @@ V.step(kind='mac', id='b5', part='B', at='0:29:54', title='The loss by hand',
 prob = counts / counts.sum(____, keepdims=True)
 loss = -prob[torch.arange(____), ____].log().mean()''',
   checks='''
-_chk('each row of prob adds up to 1', lambda: torch.allclose(prob.sum(1), torch.ones(32)))
+_chk('prob matches softmax(logits, dim=1) and each row adds up to 1', lambda: torch.allclose(prob.sum(1), torch.ones(32)) and torch.allclose(prob, F.softmax(logits, dim=1), atol=1e-5))
 _chk('loss matches the cross-entropy that PyTorch computes', lambda: _close(loss.item(), F.cross_entropy(logits, Y).item(), 1e-4))
 ''')
 
@@ -502,4 +503,88 @@ def _ref():
     return res
 _chk('5 names, each one ends with .', lambda: len(samples) == 5 and all(s.endswith('.') for s in samples))
 _chk('the names match the net with the same seed', lambda: samples == _ref())
+''')
+
+# ---------- Part G: train vs dev + LR decay ----------
+G1_M = '# your code: compute train_loss and dev_loss inside torch.no_grad()'
+G1_ANS = '''with torch.no_grad():
+    emb = C[Xtr]
+    h = torch.tanh(emb.view(-1, 6) @ W1 + b1)
+    train_loss = F.cross_entropy(h @ W2 + b2, Ytr).item()
+    emb = C[Xdev]
+    h = torch.tanh(emb.view(-1, 6) @ W1 + b1)
+    dev_loss = F.cross_entropy(h @ W2 + b2, Ydev).item()'''
+V.step(kind='mac', id='g1', part='G', at='1:00:22', title='Compare train_loss and dev_loss under torch.no_grad()',
+  say='Compare <code>train_loss</code> and <code>dev_loss</code> side by side under <code>torch.no_grad()</code>. When both losses are nearly equal, the net is underfitting rather than overfitting, which justifies scaling up.',
+  given=E3_GIVEN, box=G1_M + '\n',
+  blanks=[(G1_M, G1_ANS)],
+  hint='Wrap both forward passes in <code>with torch.no_grad():</code> and convert each loss to a plain float with <code>.item()</code>.',
+  holes='''with torch.____():
+    emb = C[____]
+    h = torch.tanh(emb.view(-1, 6) @ W1 + b1)
+    train_loss = F.cross_entropy(h @ W2 + b2, ____).item()
+    emb = C[____]
+    h = torch.tanh(emb.view(-1, 6) @ W1 + b1)
+    dev_loss = F.cross_entropy(h @ W2 + b2, ____).item()''',
+  checks='''
+def _eval_ref(X, Y):
+    with torch.no_grad():
+        return F.cross_entropy(torch.tanh(C[X].view(-1, 6) @ W1 + b1) @ W2 + b2, Y).item()
+_chk('train_loss and dev_loss are plain floats', lambda: type(train_loss) is float and type(dev_loss) is float)
+_chk('train_loss matches the full training split', lambda: _close(train_loss, _eval_ref(Xtr, Ytr), 1e-4))
+_chk('dev_loss matches the full dev split (and no grad graph was built)', lambda: _close(dev_loss, _eval_ref(Xdev, Ydev), 1e-4) and not h.requires_grad)
+''')
+
+G2_BOX = '''torch.manual_seed(42)
+lrs = []
+for i in range(200):
+    ix = torch.randint(0, Xtr.shape[0], (32,))
+    emb = C[Xtr[ix]]
+    h = torch.tanh(emb.view(-1, 30) @ W1 + b1)
+    logits = h @ W2 + b2
+    loss = F.cross_entropy(logits, Ytr[ix])
+    for p in parameters:
+        p.grad = None
+    loss.backward()
+    # your code: 2-stage LR decay (0.1 for i < 100, then 0.01), track in lrs, and update parameters
+    pass
+'''
+G2_M = '    # your code: 2-stage LR decay (0.1 for i < 100, then 0.01), track in lrs, and update parameters\n    pass'
+G2_ANS = '''    lr = 0.1 if i < 100 else 0.01
+    lrs.append(lr)
+    for p in parameters:
+        p.data += -lr * p.grad'''
+V.step(kind='mac', id='g2', part='G', at='1:09:40', title='2-stage learning rate decay (0.1 -> 0.01)',
+  say='Run a 2-stage learning rate schedule: use <code>lr = 0.1</code> for the first 100 steps (<code>i &lt; 100</code>), then decay to <code>0.01</code> for the last 100 steps. Append each <code>lr</code> to <code>lrs</code> and update every parameter.',
+  given=F_GIVEN, box=G2_BOX,
+  blanks=[(G2_M, G2_ANS)],
+  hint='Use a conditional expression <code>0.1 if i &lt; 100 else 0.01</code>, then loop over <code>parameters</code> with <code>p.data += -lr * p.grad</code>.',
+  holes='''    lr = ____ if i < ____ else ____
+    lrs.append(____)
+    for p in parameters:
+        p.data += -____ * p.grad''',
+  checks='''
+_chk('lrs holds 100 steps at 0.1 followed by 100 steps at 0.01', lambda: len(lrs) == 200 and all(x == 0.1 for x in lrs[:100]) and all(x == 0.01 for x in lrs[100:]))
+def _ref_decay():
+    g2 = torch.Generator().manual_seed(2147483647)
+    _C = torch.randn((27, 10), generator=g2)
+    _W1 = torch.randn((30, 200), generator=g2)
+    _b1 = torch.randn(200, generator=g2)
+    _W2 = torch.randn((200, 27), generator=g2)
+    _b2 = torch.randn(27, generator=g2)
+    _ps = [_C, _W1, _b1, _W2, _b2]
+    for _p in _ps:
+        _p.requires_grad = True
+    torch.manual_seed(42)
+    for _i in range(200):
+        _ix = torch.randint(0, Xtr.shape[0], (32,))
+        _l = F.cross_entropy(torch.tanh(_C[Xtr[_ix]].view(-1, 30) @ _W1 + _b1) @ _W2 + _b2, Ytr[_ix])
+        for _p in _ps:
+            _p.grad = None
+        _l.backward()
+        _lr = 0.1 if _i < 100 else 0.01
+        for _p in _ps:
+            _p.data += -_lr * _p.grad
+    return _C
+_chk('parameters match a seeded 2-stage decay run (not constant 0.1)', lambda: torch.allclose(C, _ref_decay(), atol=1e-4))
 ''')

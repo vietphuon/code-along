@@ -131,7 +131,7 @@ V.step(kind='here', id='b1', part='B', at='0:27:17', title='Turn the text into a
 tokens = list(map(____, tokens))''',
   checks='''
 _chk('tokens is a list of integers', lambda: isinstance(tokens, list) and all(isinstance(x, int) for x in tokens))
-_chk('the 81 characters give 94 bytes', lambda: len(tokens) == 94)
+_chk('the 81 characters give 94 bytes matching UTF-8', lambda: len(tokens) == 94 and tokens == list(text.encode('utf-8')))
 _chk('the first byte is 116, the letter t', lambda: tokens[0] == 116)
 ''')
 
@@ -191,6 +191,7 @@ V.step(kind='here', id='b4', part='B', at='0:31:45', title='merge: swap each mat
   checks='''
 _chk('[5, 6, 6, 7, 9, 1] with (6, 7) as 99 gives [5, 6, 99, 9, 1]', lambda: merge([5, 6, 6, 7, 9, 1], (6, 7), 99) == [5, 6, 99, 9, 1])
 _chk('[1, 2, 1, 2] with (1, 2) as 9 gives [9, 9]', lambda: merge([1, 2, 1, 2], (1, 2), 9) == [9, 9])
+_chk('overlapping identical pairs merge left-to-right: [1, 1, 1] -> [9, 1]', lambda: merge([1, 1, 1], (1, 1), 9) == [9, 1])
 _chk('a lone last item is kept', lambda: merge([1, 2, 3], (3, 4), 9) == [1, 2, 3])
 _chk("merging 'a', 't' in the text makes 94 tokens into 85", lambda: len(merge(tokens, (97, 116), 256)) == 85)
 ''')
@@ -270,7 +271,7 @@ _chk("id 265 is 'sat o'", lambda: vocab[265] == b'sat o')
 D2_ANS = '''    tokens = b"".join(vocab[idx] for idx in ids)
     text = tokens.decode("utf-8", errors="replace")'''
 D2_MARK = '    # your code: join the bytes of each id, then decode them to text\n    pass'
-V.step(kind='mac', id='d2', part='D', at='0:44:51', title='decode: from ids to text',
+V.step(kind='here', id='d2', part='D', at='0:44:51', title='decode: from ids to text',
   say='Join the bytes of each id. Then decode them as UTF-8. Bytes that are not valid UTF-8 must turn into the replacement character, not an error.',
   given=PART_D + '\n\n' + VOCAB,
   box=cut(DECODE, D2_ANS, D2_MARK),
@@ -307,6 +308,8 @@ _chk('the training text encodes like a reference run', lambda: encode(text) == _
 _chk('decode gives the training text back', lambda: decode(encode(text)) == text)
 _chk('new text comes back too', lambda: decode(encode('the bat sat on a hat!')) == 'the bat sat on a hat!')
 _chk("'the ' is the one token 259", lambda: encode('the ') == [259])
+_chk("earliest merge wins on overlapping pairs ('at the ')", lambda: encode('at the ') == [260, 259])
+_chk('empty and single-byte strings do not crash', lambda: encode('the ') == [259] and encode('') == [] and encode('a') == [97])
 ''')
 
 # ---------- Part E: the GPT-2 regex split, and tiktoken ----------
@@ -327,6 +330,7 @@ _s2 = 'for i in range(1, 101):\\n    if i % 3 == 0:\\n        print("Fizz")'
 _chk('the words, numbers and marks split as in GPT-2', lambda: re.findall(gpt2pat, _s1) == re.findall(_ref, _s1))
 _chk('the code indents split as in GPT-2', lambda: re.findall(gpt2pat, _s2) == re.findall(_ref, _s2))
 _chk("HOW'S keeps the S with the apostrophe apart", lambda: re.findall(gpt2pat, "HOW'S") == ['HOW', "'", 'S'])
+_chk('standalone newline before a word is kept by the trailing \\s+ branch', lambda: re.findall(gpt2pat, "a\\nfor") == re.findall(_ref, "a\\nfor"))
 ''')
 
 E2_ANS = '''enc = tiktoken.get_encoding("gpt2")
@@ -564,7 +568,7 @@ _tok = RegexTokenizer()
 _tok.train(text, 266)
 _chk('training makes 10 merges', lambda: len(_tok.merges) == 10)
 _chk('the merges match a reference run', lambda: _tok.merges == _ref_merges(text, 10))
-_chk('no token holds a space after its first byte', lambda: all(b' ' not in v[1:] for v in _tok.vocab.values()))
+_chk('on this text, no token holds a space after its first byte', lambda: all(b' ' not in v[1:] for v in _tok.vocab.values()))
 ''')
 
 G2_ANS = '''        for chunk in text_chunks:
@@ -590,4 +594,5 @@ _ref = [x for c in re.findall(GPT4_SPLIT_PATTERN, _s) for x in _tok._encode_chun
 _chk('new text encodes chunk by chunk like a reference run', lambda: _tok.encode_ordinary(_s) == _ref)
 _chk('decode gives the training text back', lambda: _tok.decode(_tok.encode_ordinary(text)) == text)
 _chk('the training text takes fewer tokens than bytes', lambda: 0 < len(_tok.encode_ordinary(text)) < 94)
+_chk("regex boundary blocks cross-chunk merge on 'the", lambda: _tok.encode_ordinary("'the") == [39, 116, 104, 101])
 ''')

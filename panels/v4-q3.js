@@ -488,7 +488,7 @@ STEPVIS['4:f4'] = n => {
 UNLOCK['4:f4'] = {beats: [
   [/^xhat\s*=.*(sqrt\(|\*\*\s*\(?\s*0?\.5|rsqrt\()/m, /^xhat\s*=.*\bxmean\b/m],
   [/^self\.out\s*=.*\b(gamma|beta)\b/m]],
-  show: ['xhat = (x - xmean) / torch.sqrt(xvar + self.eps)', 'self.out = self.gamma * xhat + self.beta'], checks: [2, 2]};
+  show: ['xhat = (x - xmean) / torch.sqrt(xvar + self.eps)', 'self.out = self.gamma * xhat + self.beta'], checks: [2, 2, 1]};
 
 // ---------- f5 · BatchNorm1d: update the running buffers (1:24:05) ----------
 // Idea: in training, nudge the running mean and variance toward this batch: keep 1 - momentum of the old value, add
