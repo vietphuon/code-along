@@ -1,0 +1,17 @@
+{
+  "name": "code-along",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Karpathy Zero to Hero Code-Along as a local Antigravity MCP App and token-gated LAN phone server.",
+  "scripts": {
+    "build:bridge": "esbuild src/bridge.ts --bundle --platform=browser --target=es2022 --format=iife --minify --outfile=dist/bridge.js",
+    "build": "npm run build:bridge && python3 src/build_stage1.py"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "1.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.4"
+  }
+}

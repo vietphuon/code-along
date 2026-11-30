@@ -1,0 +1,755 @@
+"""Video 7, Let's build GPT: 21 code-along steps from build-along 07-build-gpt step01 to step09.
+
+Times come from those files and from the chapter transcripts. Reference code is Andrej Karpathy's (MIT).
+The step ids a1 ... i2 are keys in the owner's saved code (db codealong/code): do not rename them.
+Parts D to I use a tiny config and random token ids, so no step trains a model.
+"""
+from ca_lib import Video, cut
+
+V = Video(n=7, vid='kCc8FmEb1nY', title="Let's build GPT", folder='07-build-gpt')
+V.part('A', 'Data: tokenizer, split and batches', 'step01_data.py', '0:07:53')
+V.part('B', 'The bigram model', 'step02_bigram.py', '0:22:11')
+V.part('C', 'The trick in self-attention', 'step03_attention_trick.py', '0:42:13')
+V.part('D', 'Position embeddings and one head', 'step04_single_head.py', '0:58:27')
+V.part('E', 'Multi-head attention', 'step05_multi_head.py', '1:21:59')
+V.part('F', 'Feed-forward', 'step06_feed_forward.py', '1:24:25')
+V.part('G', 'Blocks with residual connections', 'step07_residual.py', '1:26:49')
+V.part('H', 'LayerNorm', 'step08_layernorm.py', '1:32:52')
+V.part('I', 'The full GPT', 'step09_gpt.py', '1:37:50')
+
+# ---------- Reference code, as in build-along 07-build-gpt ----------
+TEXT = '''text = "First Citizen:\\nBefore we proceed any further, hear me speak.\\n\\nAll:\\nSpeak, speak.\\n"'''
+VOCAB = '''chars = sorted(list(set(text)))
+vocab_size = len(chars)'''
+CODEC = '''stoi = {ch: i for i, ch in enumerate(chars)}
+itos = {i: ch for i, ch in enumerate(chars)}
+encode = lambda s: [stoi[c] for c in s]  # encoder: take a string, output a list of integers
+decode = lambda l: "".join([itos[i] for i in l])  # decoder: take a list of integers, output a string'''
+READ = '''import torch
+import torch.nn as nn
+from torch.nn import functional as F
+
+with open("data/input.txt", "r", encoding="utf-8") as f:
+    text = f.read()
+''' + VOCAB + '\n' + CODEC + '\n'
+SPLIT = '''data = torch.tensor(encode(text), dtype=torch.long)
+n = int(0.9 * len(data))  # first 90% will be train, rest val
+train_data = data[:n]
+val_data = data[n:]'''
+GET_BATCH = '''def get_batch(split, batch_size, block_size, device):
+    data = train_data if split == "train" else val_data
+    ix = torch.randint(len(data) - block_size, (batch_size,))
+    x = torch.stack([data[i:i + block_size] for i in ix])
+    y = torch.stack([data[i + 1:i + block_size + 1] for i in ix])
+    x, y = x.to(device), y.to(device)
+    return x, y'''
+G_DATA = READ + SPLIT + '\n\n' + GET_BATCH + '''
+
+torch.manual_seed(1337)
+xb, yb = get_batch("train", 4, 8, "cpu")
+'''
+
+BIGRAM = '''class BigramLanguageModel(nn.Module):
+
+    def __init__(self, vocab_size):
+        super().__init__()
+        self.token_embedding_table = nn.Embedding(vocab_size, vocab_size)
+
+    def forward(self, idx, targets=None):
+        # idx and targets are both (B,T) tensor of integers
+        logits = self.token_embedding_table(idx)  # (B,T,C)
+        if targets is None:
+            loss = None
+        else:
+            B, T, C = logits.shape
+            logits = logits.view(B * T, C)
+            targets = targets.view(B * T)
+            loss = F.cross_entropy(logits, targets)
+        return logits, loss
+
+    def generate(self, idx, max_new_tokens):
+        for _ in range(max_new_tokens):
+            logits, loss = self(idx)
+            logits = logits[:, -1, :]  # focus only on the last time step: (B, C)
+            probs = F.softmax(logits, dim=-1)  # (B, C)
+            idx_next = torch.multinomial(probs, num_samples=1)  # (B, 1)
+            idx = torch.cat((idx, idx_next), dim=1)  # (B, T+1)
+        return idx'''
+
+TINY = '''import torch
+import torch.nn as nn
+from torch.nn import functional as F
+
+# a tiny config, so each run is fast; tokens are random ids, not Shakespeare
+vocab_size = 65
+batch_size = 4
+block_size = 8
+n_embd = 32
+torch.manual_seed(1337)
+xb = torch.randint(vocab_size, (batch_size, block_size))
+yb = torch.randint(vocab_size, (batch_size, block_size))
+'''
+HEAD = '''class Head(nn.Module):
+    """ one head of self-attention """
+
+    def __init__(self, head_size):
+        super().__init__()
+        self.key = nn.Linear(n_embd, head_size, bias=False)
+        self.query = nn.Linear(n_embd, head_size, bias=False)
+        self.value = nn.Linear(n_embd, head_size, bias=False)
+        self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))
+
+    def forward(self, x):
+        B, T, C = x.shape
+        k = self.key(x)  # (B,T,hs)
+        q = self.query(x)  # (B,T,hs)
+        # compute attention scores ("affinities"), scaled by 1/sqrt(head_size)
+        wei = q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5  # (B, T, T)
+        wei = wei.masked_fill(self.tril[:T, :T] == 0, float("-inf"))  # (B, T, T)
+        wei = F.softmax(wei, dim=-1)  # (B, T, T)
+        # perform the weighted aggregation of the values
+        v = self.value(x)  # (B,T,hs)
+        out = wei @ v  # (B, T, hs)
+        return out'''
+MHA5 = '''class MultiHeadAttention(nn.Module):
+    """ multiple heads of self-attention in parallel """
+
+    def __init__(self, num_heads, head_size):
+        super().__init__()
+        self.heads = nn.ModuleList([Head(head_size) for _ in range(num_heads)])
+
+    def forward(self, x):
+        return torch.cat([h(x) for h in self.heads], dim=-1)'''
+FF6 = '''class FeedFoward(nn.Module):
+    """ a simple linear layer followed by a non-linearity """
+
+    def __init__(self, n_embd):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(n_embd, n_embd),
+            nn.ReLU(),
+        )
+
+    def forward(self, x):
+        return self.net(x)'''
+MHA7 = '''class MultiHeadAttention(nn.Module):
+    """ multiple heads of self-attention in parallel """
+
+    def __init__(self, num_heads, head_size):
+        super().__init__()
+        self.heads = nn.ModuleList([Head(head_size) for _ in range(num_heads)])
+        self.proj = nn.Linear(n_embd, n_embd)
+
+    def forward(self, x):
+        out = torch.cat([h(x) for h in self.heads], dim=-1)
+        out = self.proj(out)
+        return out'''
+FF7 = '''class FeedFoward(nn.Module):
+    """ a simple linear layer followed by a non-linearity """
+
+    def __init__(self, n_embd):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(n_embd, 4 * n_embd),
+            nn.ReLU(),
+            nn.Linear(4 * n_embd, n_embd),
+        )
+
+    def forward(self, x):
+        return self.net(x)'''
+BLOCK7 = '''class Block(nn.Module):
+    """ Transformer block: communication followed by computation """
+
+    def __init__(self, n_embd, n_head):
+        super().__init__()
+        head_size = n_embd // n_head
+        self.sa = MultiHeadAttention(n_head, head_size)
+        self.ffwd = FeedFoward(n_embd)
+
+    def forward(self, x):
+        x = x + self.sa(x)
+        x = x + self.ffwd(x)
+        return x'''
+BLOCK8 = '''class Block(nn.Module):
+    """ Transformer block: communication followed by computation """
+
+    def __init__(self, n_embd, n_head):
+        super().__init__()
+        head_size = n_embd // n_head
+        self.sa = MultiHeadAttention(n_head, head_size)
+        self.ffwd = FeedFoward(n_embd)
+        self.ln1 = nn.LayerNorm(n_embd)
+        self.ln2 = nn.LayerNorm(n_embd)
+
+    def forward(self, x):
+        x = x + self.sa(self.ln1(x))
+        x = x + self.ffwd(self.ln2(x))
+        return x'''
+GPT = '''class GPTLanguageModel(nn.Module):
+
+    def __init__(self):
+        super().__init__()
+        self.token_embedding_table = nn.Embedding(vocab_size, n_embd)
+        self.position_embedding_table = nn.Embedding(block_size, n_embd)
+        self.blocks = nn.Sequential(*[Block(n_embd, n_head=n_head) for _ in range(n_layer)])
+        self.ln_f = nn.LayerNorm(n_embd)  # final layer norm
+        self.lm_head = nn.Linear(n_embd, vocab_size)
+
+    def forward(self, idx, targets=None):
+        B, T = idx.shape
+
+        # idx and targets are both (B,T) tensor of integers
+        tok_emb = self.token_embedding_table(idx)  # (B,T,C)
+        pos_emb = self.position_embedding_table(torch.arange(T, device=idx.device))  # (T,C)
+        x = tok_emb + pos_emb  # (B,T,C)
+        x = self.blocks(x)  # (B,T,C)
+        x = self.ln_f(x)  # (B,T,C)
+        logits = self.lm_head(x)  # (B,T,vocab_size)
+
+        if targets is None:
+            loss = None
+        else:
+            B, T, C = logits.shape
+            logits = logits.view(B * T, C)
+            targets = targets.view(B * T)
+            loss = F.cross_entropy(logits, targets)
+
+        return logits, loss'''
+G_BLOCK = TINY + '\n' + HEAD + '\n\n\n' + MHA7 + '\n\n\n' + FF7 + '\n'
+G_GPT = TINY + '''n_head = 4
+n_layer = 2
+''' + '\n' + HEAD + '\n\n\n' + MHA7 + '\n\n\n' + FF7 + '\n\n\n' + BLOCK8 + '\n'
+
+# ---------- Part A: data ----------
+V.step(kind='here', id='a1', part='A', at='0:09:29', title='The vocabulary: every character in the text',
+  say='Make <code>chars</code>, the sorted list of the different characters in <code>text</code>. Then set <code>vocab_size</code> to how many there are.',
+  given=TEXT,
+  box='# your code: chars and vocab_size\n',
+  blanks=[('# your code: chars and vocab_size', VOCAB)],
+  hint='A <code>set</code> keeps each character once. Turn it into a list and sort it.',
+  holes='''chars = sorted(list(____(text)))
+vocab_size = ____(chars)''',
+  checks='''
+_chk('the short text has 30 different characters', lambda: vocab_size == 30)
+_chk('chars is sorted: newline and space come first, z comes last', lambda: chars[:2] == ['\\n', ' '] and chars[-1] == 'z' and len(chars) == 30)
+''')
+
+V.step(kind='here', id='a2', part='A', at='0:09:50', title='encode and decode',
+  say='Map each character to its place in <code>chars</code> and back, with <code>stoi</code> and <code>itos</code>. Then write <code>encode</code> (string to list of integers) and <code>decode</code> (list to string).',
+  given=TEXT + '\n' + VOCAB,
+  box='# your code: stoi, itos, encode and decode\n',
+  blanks=[('# your code: stoi, itos, encode and decode', CODEC)],
+  hint='<code>enumerate(chars)</code> gives each index with its character. A lambda can hold a list comprehension.',
+  holes='''stoi = {____: ____ for i, ch in enumerate(chars)}
+itos = {____: ____ for i, ch in enumerate(chars)}
+encode = lambda s: [____[c] for c in s]
+decode = lambda l: "".join([____[i] for i in l])''',
+  checks='''
+_chk("encode('hear') is [15, 13, 10, 23]", lambda: encode('hear') == [15, 13, 10, 23])
+_chk('decode(encode(text)) gives the text back', lambda: decode(encode(text)) == text)
+''')
+
+V.step(kind='mac', id='a3', part='A', at='0:12:55', title='The whole text as a tensor, split 90/10',
+  say='Encode the whole text into a long tensor <code>data</code>. Put the first 90% in <code>train_data</code> and the rest in <code>val_data</code>.',
+  given=READ.rstrip('\n'),
+  box='# your code: data, n, train_data and val_data\n',
+  blanks=[('# your code: data, n, train_data and val_data', SPLIT)],
+  hint='<code>torch.tensor</code> takes a <code>dtype</code>. <code>n</code> is an int, so it can be a slice end.',
+  holes='''data = torch.tensor(encode(____), dtype=torch.____)
+n = int(____ * len(data))
+train_data = data[____]
+val_data = data[____]''',
+  checks='''
+_chk('data holds all 1115394 characters as integers', lambda: data.shape == (1115394,) and data.dtype == torch.long)
+_chk('train_data has 1003854 and val_data has 111540', lambda: len(train_data) == 1003854 and len(val_data) == 111540)
+_chk('val_data starts right where train_data ends', lambda: torch.equal(torch.cat([train_data[-3:], val_data[:3]]), torch.tensor(encode(text))[1003851:1003857]))
+''')
+
+GB_ANS = '''    ix = torch.randint(len(data) - block_size, (batch_size,))
+    x = torch.stack([data[i:i + block_size] for i in ix])
+    y = torch.stack([data[i + 1:i + block_size + 1] for i in ix])'''
+GB_MARK = '    # your code: ix, the random start points, then x and y'
+V.step(kind='mac', id='a4', part='A', at='0:19:21', title='get_batch: random chunks, targets shifted by one',
+  say='Pick <code>batch_size</code> random start points. Stack the chunks of <code>block_size</code> tokens into <code>x</code>. <code>y</code> is the same chunks, one token later.',
+  given=READ + SPLIT,
+  box=cut(GET_BATCH, GB_ANS, GB_MARK),
+  blanks=[(GB_MARK, GB_ANS)],
+  hint='A start point must leave room for a full chunk. <code>torch.stack</code> turns a list of 1-D tensors into rows.',
+  holes='''    ix = torch.randint(len(data) - ____, (____,))
+    x = torch.stack([data[i:i + ____] for i in ix])
+    y = torch.stack([data[i + ____:i + block_size + ____] for i in ix])''',
+  checks='''
+torch.manual_seed(1337)
+xb, yb = get_batch("train", 4, 8, "cpu")
+torch.manual_seed(1337)
+_ix = torch.randint(len(train_data) - 8, (4,))
+_chk('x and y are 4 x 8', lambda: xb.shape == (4, 8) and yb.shape == (4, 8))
+_chk('row 0 of x is the chunk of train_data at the first random start', lambda: torch.equal(xb[0], train_data[_ix[0]:_ix[0] + 8]))
+_chk('y is x shifted one token to the left', lambda: torch.equal(xb[:, 1:], yb[:, :-1]) and yb[3, 7].item() == train_data[_ix[3] + 8].item())
+''')
+
+# ---------- Part B: the bigram model ----------
+B1_A1 = '        self.token_embedding_table = nn.Embedding(vocab_size, vocab_size)'
+B1_A2 = '        logits = self.token_embedding_table(idx)  # (B,T,C)'
+B1_M1 = '        # your code: the lookup table, vocab_size x vocab_size'
+B1_M2 = '        # your code: logits, read off the table'
+V.step(kind='mac', id='b1', part='B', at='0:23:04', title='Bigram: each token reads its logits off a table',
+  say='Make the table: an <code>nn.Embedding</code> with one row of <code>vocab_size</code> logits for each token. In <code>forward</code>, read <code>logits</code> off the table for <code>idx</code>.',
+  given=G_DATA.rstrip('\n'),
+  box=cut(cut(BIGRAM, B1_A1, B1_M1), B1_A2, B1_M2),
+  blanks=[(B1_M1, B1_A1), (B1_M2, B1_A2)],
+  hint='<code>nn.Embedding</code> takes the number of rows and the row length. Call it like a function on the indices.',
+  holes='''        self.token_embedding_table = nn.Embedding(____, ____)
+        logits = self.____(idx)  # (B,T,C)''',
+  checks='''
+torch.manual_seed(1337)
+m = BigramLanguageModel(vocab_size)
+_chk('with no targets, a 4 x 8 batch gives 4 x 8 x 65 logits', lambda: m(xb)[0].shape == (4, 8, 65))
+_chk('the logits for each token are its row of the table', lambda: torch.equal(m(xb)[0][1, 2], m.token_embedding_table.weight[xb[1, 2]]))
+''')
+
+B2_ANS = '''            B, T, C = logits.shape
+            logits = logits.view(B * T, C)
+            targets = targets.view(B * T)
+            loss = F.cross_entropy(logits, targets)'''
+B2_MARK = '            # your code: reshape for cross_entropy, then the loss\n            pass'
+V.step(kind='mac', id='b2', part='B', at='0:27:04', title='The loss: reshape to (B*T, C) for cross_entropy',
+  say='<code>F.cross_entropy</code> wants the channels in dimension 1. Stretch <code>logits</code> into (B*T, C) and <code>targets</code> into (B*T). Then compute <code>loss</code>.',
+  given=G_DATA.rstrip('\n'),
+  box=cut(BIGRAM, B2_ANS, B2_MARK),
+  blanks=[(B2_MARK, B2_ANS)],
+  hint='Unpack the three sizes from <code>logits.shape</code> first. <code>.view</code> takes the new sizes.',
+  holes='''            B, T, C = ____.shape
+            logits = logits.view(____, C)
+            targets = targets.view(____)
+            loss = F.cross_entropy(____, ____)''',
+  checks='''
+torch.manual_seed(1337)
+m = BigramLanguageModel(vocab_size)
+logits, loss = m(xb, yb)
+_chk('with targets, logits come back as 32 x 65', lambda: logits.shape == (32, 65))
+_chk('the loss matches a cross-entropy on the table rows', lambda: _close(loss.item(), F.cross_entropy(m.token_embedding_table.weight[xb.view(-1)], yb.view(-1)).item(), 1e-5))
+''')
+
+B3_ANS = '''            logits, loss = self(idx)
+            logits = logits[:, -1, :]  # focus only on the last time step: (B, C)
+            probs = F.softmax(logits, dim=-1)  # (B, C)
+            idx_next = torch.multinomial(probs, num_samples=1)  # (B, 1)
+            idx = torch.cat((idx, idx_next), dim=1)  # (B, T+1)'''
+B3_MARK = '            # your code: predict, keep the last step, softmax, sample, append\n            pass'
+V.step(kind='mac', id='b3', part='B', at='0:28:57', title='generate: add one sampled token at a time',
+  say='In the loop, get the logits for <code>idx</code>. Keep only the last time step. Turn it into probabilities, sample one token and append it to <code>idx</code>.',
+  given=G_DATA.rstrip('\n'),
+  box=cut(BIGRAM, B3_ANS, B3_MARK),
+  blanks=[(B3_MARK, B3_ANS)],
+  hint='<code>self(idx)</code> runs <code>forward</code>. <code>torch.multinomial</code> samples. <code>torch.cat</code> appends on dimension 1.',
+  holes='''            logits, loss = ____(idx)
+            logits = logits[:, ____, :]
+            probs = F.softmax(logits, dim=____)
+            idx_next = torch.multinomial(____, num_samples=1)
+            idx = torch.cat((idx, ____), dim=1)''',
+  checks='''
+torch.manual_seed(1337)
+m = BigramLanguageModel(vocab_size)
+_ctx = torch.zeros((1, 1), dtype=torch.long)
+_gen = m.generate(_ctx, max_new_tokens=20)
+_chk('one start token plus 20 new ones gives a 1 x 21 tensor', lambda: _gen.shape == (1, 21))
+_chk('the new tokens are valid ids that decode to 20 characters', lambda: _gen.shape == (1, 21) and len(decode(_gen[0, 1:].tolist())) == 20)
+''')
+
+# ---------- Part C: the trick in self-attention ----------
+TOY = '''import torch
+import torch.nn as nn
+from torch.nn import functional as F
+
+torch.manual_seed(1337)
+B, T, C = 4, 8, 2  # batch, time, channels
+x = torch.randn(B, T, C)
+'''
+V1 = '''xbow = torch.zeros((B, T, C))
+for b in range(B):
+    for t in range(T):
+        xprev = x[b, :t + 1]  # (t,C)
+        xbow[b, t] = torch.mean(xprev, 0)'''
+V1_ANS = '''        xprev = x[b, :t + 1]  # (t,C)
+        xbow[b, t] = torch.mean(xprev, 0)'''
+V1_MARK = '        # your code: xbow[b, t], the mean of x[b] up to and including t\n        pass'
+V.step(kind='mac', id='c1', part='C', at='0:45:08', title='Version 1: average the past with two loops',
+  say='For each example <code>b</code> and time <code>t</code>, take the tokens up to and including <code>t</code>. Store their mean in <code>xbow[b, t]</code>.',
+  given=TOY.rstrip('\n'),
+  box=cut(V1, V1_ANS, V1_MARK),
+  blanks=[(V1_MARK, V1_ANS)],
+  hint='The slice end is not included, so go one past <code>t</code>. Take the mean over the time dimension of the slice.',
+  holes='''        xprev = x[b, :____]
+        xbow[b, t] = torch.mean(xprev, ____)''',
+  checks='''
+_ref = x.cumsum(1) / torch.arange(1, T + 1).view(1, T, 1)
+_chk('xbow[0, 0] is just x[0, 0]', lambda: torch.allclose(xbow[0, 0], x[0, 0]))
+_chk('every xbow[b, t] is the running mean (checked with cumsum)', lambda: torch.allclose(xbow, _ref, atol=1e-6))
+''')
+
+V2_ANS = '''wei = torch.tril(torch.ones(T, T))
+wei = wei / wei.sum(1, keepdim=True)
+xbow2 = wei @ x  # (T, T) @ (B, T, C) ----> (B, T, C)'''
+V2_MARK = '# your code: wei, the averaging matrix, then xbow2'
+V.step(kind='mac', id='c2', part='C', at='0:52:08', title='Version 2: the same averages with one matmul',
+  say='Make <code>wei</code>: a lower-triangular T x T matrix of ones, with each row divided by its sum. Then <code>xbow2</code> is <code>wei</code> times <code>x</code>.',
+  given=TOY + V1,
+  box=V2_MARK + '\n',
+  blanks=[(V2_MARK, V2_ANS)],
+  hint='<code>torch.tril</code> keeps the lower triangle. Sum each row with <code>keepdim=True</code> so the division broadcasts. The matmul treats B as a batch dimension.',
+  holes='''wei = torch.____(torch.ones(T, T))
+wei = wei / wei.sum(____, keepdim=True)
+xbow2 = ____ @ x''',
+  checks='''
+_chk('xbow2 is 4 x 8 x 2', lambda: xbow2.shape == (4, 8, 2))
+_chk('xbow2 equals version 1, xbow', lambda: torch.allclose(xbow, xbow2, atol=1e-6))
+''')
+
+V3_ANS = '''tril = torch.tril(torch.ones(T, T))
+wei = torch.zeros((T, T))
+wei = wei.masked_fill(tril == 0, float("-inf"))
+wei = F.softmax(wei, dim=-1)
+xbow3 = wei @ x'''
+V3_MARK = '# your code: wei from zeros, mask the future with -inf, softmax, then xbow3'
+V.step(kind='mac', id='c3', part='C', at='0:54:54', title='Version 3: masked_fill and softmax',
+  say='Start <code>wei</code> as zeros. Set the future (upper triangle) to minus infinity with <code>masked_fill</code>. Softmax each row, then <code>xbow3</code> is <code>wei</code> times <code>x</code>.',
+  given=TOY + V1,
+  box=V3_MARK + '\n',
+  blanks=[(V3_MARK, V3_ANS)],
+  hint='Make <code>tril</code> first. The mask is where <code>tril</code> is 0. Softmax over the last dimension.',
+  holes='''tril = torch.tril(torch.ones(____, ____))
+wei = torch.zeros((T, T))
+wei = wei.masked_fill(tril == ____, float("-inf"))
+wei = F.softmax(wei, dim=____)
+xbow3 = ____ @ x''',
+  checks='''
+_chk('row 0 of wei is [1, 0, 0, ...] and row 7 is all 1/8', lambda: wei[0, 0].item() == 1.0 and wei[0, 1:].sum().item() == 0 and torch.allclose(wei[7], torch.full((8,), 0.125)))
+_chk('xbow3 equals version 1, xbow', lambda: torch.allclose(xbow, xbow3, atol=1e-6))
+''')
+
+V4_GIVEN = '''import torch
+import torch.nn as nn
+from torch.nn import functional as F
+
+torch.manual_seed(1337)
+B, T, C = 4, 8, 32  # batch, time, channels
+x = torch.randn(B, T, C)
+
+head_size = 16
+key = nn.Linear(C, head_size, bias=False)
+query = nn.Linear(C, head_size, bias=False)
+value = nn.Linear(C, head_size, bias=False)'''
+V4_CODE = '''k = key(x)  # (B, T, 16)
+q = query(x)  # (B, T, 16)
+wei = q @ k.transpose(-2, -1)  # (B, T, 16) @ (B, 16, T) ---> (B, T, T)
+
+tril = torch.tril(torch.ones(T, T))
+wei = wei.masked_fill(tril == 0, float("-inf"))
+wei = F.softmax(wei, dim=-1)
+
+v = value(x)
+out = wei @ v'''
+V4_ANS = '''k = key(x)  # (B, T, 16)
+q = query(x)  # (B, T, 16)
+wei = q @ k.transpose(-2, -1)  # (B, T, 16) @ (B, 16, T) ---> (B, T, T)'''
+V4_MARK = '# your code: k and q for every token, then wei, the dot product of each query with each key'
+V.step(kind='mac', id='c4', part='C', at='1:04:09', title='Version 4: affinities from queries and keys',
+  say='Every token makes a key <code>k</code> and a query <code>q</code>. <code>wei</code> is the dot product of every query with every key: a T x T matrix for each example.',
+  given=V4_GIVEN,
+  box=cut(V4_CODE, V4_ANS, V4_MARK),
+  blanks=[(V4_MARK, V4_ANS)],
+  hint='Call the <code>key</code> and <code>query</code> layers on <code>x</code>. Swap the last two dimensions of <code>k</code> before the matmul.',
+  holes='''k = ____(x)
+q = ____(x)
+wei = q @ k.transpose(____, ____)''',
+  checks='''
+_chk('wei is 4 x 8 x 8', lambda: wei.shape == (4, 8, 8))
+_chk('out matches torch attention with a causal mask and no scaling', lambda: torch.allclose(out, F.scaled_dot_product_attention(query(x), key(x), value(x), is_causal=True, scale=1.0), atol=1e-5))
+''')
+
+# ---------- Part D: position embeddings and one head ----------
+POS_MODEL = '''class BigramLanguageModel(nn.Module):
+
+    def __init__(self):
+        super().__init__()
+        self.token_embedding_table = nn.Embedding(vocab_size, n_embd)
+        self.position_embedding_table = nn.Embedding(block_size, n_embd)
+        self.lm_head = nn.Linear(n_embd, vocab_size)
+
+    def forward(self, idx, targets=None):
+        B, T = idx.shape
+        tok_emb = self.token_embedding_table(idx)  # (B,T,C)
+        pos_emb = self.position_embedding_table(torch.arange(T, device=idx.device))  # (T,C)
+        x = tok_emb + pos_emb  # (B,T,C)
+        logits = self.lm_head(x)  # (B,T,vocab_size)
+        if targets is None:
+            loss = None
+        else:
+            B, T, C = logits.shape
+            loss = F.cross_entropy(logits.view(B * T, C), targets.view(B * T))
+        return logits, loss'''
+D1_ANS = '''        tok_emb = self.token_embedding_table(idx)  # (B,T,C)
+        pos_emb = self.position_embedding_table(torch.arange(T, device=idx.device))  # (T,C)
+        x = tok_emb + pos_emb  # (B,T,C)'''
+D1_MARK = '        # your code: tok_emb, pos_emb and x, their sum'
+V.step(kind='mac', id='d1', part='D', at='1:00:19', title='Token embeddings plus position embeddings',
+  say='Embed each token, and embed each position 0 to T-1. Add the two to get <code>x</code>. The <code>lm_head</code> then turns <code>x</code> into logits.',
+  given=TINY.rstrip('\n'),
+  box=cut(POS_MODEL, D1_ANS, D1_MARK),
+  blanks=[(D1_MARK, D1_ANS)],
+  hint='<code>torch.arange(T)</code> gives the positions. The (T, C) position part broadcasts over the batch.',
+  holes='''        tok_emb = self.____(idx)
+        pos_emb = self.____(torch.arange(____, device=idx.device))
+        x = ____ + ____''',
+  checks='''
+torch.manual_seed(1337)
+m = BigramLanguageModel()
+_x5 = xb[:, :5]
+_ref = m.lm_head(m.token_embedding_table.weight[_x5] + m.position_embedding_table.weight[:5])
+_chk('a 4 x 5 batch gives 4 x 5 x 65 logits', lambda: m(_x5)[0].shape == (4, 5, 65))
+_chk('logits use the token row plus the row of its position', lambda: torch.allclose(m(_x5)[0], _ref, atol=1e-6))
+''')
+
+D2_ANS = '''        self.key = nn.Linear(n_embd, head_size, bias=False)
+        self.query = nn.Linear(n_embd, head_size, bias=False)
+        self.value = nn.Linear(n_embd, head_size, bias=False)
+        self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))'''
+D2_MARK = '        # your code: key, query and value layers, and the tril buffer'
+V.step(kind='mac', id='d2', part='D', at='1:19:19', title='Head: key, query, value and the tril buffer',
+  say='Make three Linear layers with no bias, from <code>n_embd</code> to <code>head_size</code>. Register the lower-triangular mask as a buffer named <code>tril</code>.',
+  given=TINY.rstrip('\n'),
+  box=cut(HEAD, D2_ANS, D2_MARK),
+  blanks=[(D2_MARK, D2_ANS)],
+  hint='The mask is not a parameter, so it goes in with <code>self.register_buffer(name, tensor)</code>.',
+  holes='''        self.key = nn.Linear(____, ____, bias=____)
+        self.query = nn.Linear(n_embd, head_size, bias=False)
+        self.value = nn.Linear(n_embd, head_size, bias=False)
+        self.register_buffer("____", torch.tril(torch.ones(____, ____)))''',
+  checks='''
+torch.manual_seed(1337)
+h = Head(16)
+_chk('key, query and value each map 32 to 16 with no bias', lambda: all(l.weight.shape == (16, 32) and l.bias is None for l in (h.key, h.query, h.value)))
+_chk('tril is an 8 x 8 buffer, not a parameter', lambda: dict(h.named_buffers())['tril'].shape == (8, 8) and len(list(h.parameters())) == 3)
+''')
+
+D3_ANS = '''        k = self.key(x)  # (B,T,hs)
+        q = self.query(x)  # (B,T,hs)
+        # compute attention scores ("affinities"), scaled by 1/sqrt(head_size)
+        wei = q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5  # (B, T, T)
+        wei = wei.masked_fill(self.tril[:T, :T] == 0, float("-inf"))  # (B, T, T)
+        wei = F.softmax(wei, dim=-1)  # (B, T, T)'''
+D3_MARK = '        # your code: k, q, then wei: scaled scores, masked, softmax'
+V.step(kind='mac', id='d3', part='D', at='1:19:19', title='Head forward: scaled scores, mask, softmax',
+  say='Compute <code>k</code> and <code>q</code>. Scale the scores by 1/sqrt(head_size), so the softmax does not get too sharp. Mask the future with the first T rows and columns of <code>tril</code>, then softmax.',
+  given=TINY.rstrip('\n'),
+  box=cut(HEAD, D3_ANS, D3_MARK),
+  blanks=[(D3_MARK, D3_ANS)],
+  hint='This is version 4 from part C with two changes: the scale, and <code>self.tril</code> cut to T, because T can be less than block_size.',
+  holes='''        k = self.____(x)
+        q = self.____(x)
+        wei = q @ k.transpose(-2, -1) * k.shape[-1] ** ____
+        wei = wei.masked_fill(self.tril[:____, :____] == 0, float("-inf"))
+        wei = F.softmax(wei, dim=____)''',
+  checks='''
+torch.manual_seed(1337)
+h = Head(16)
+_x = torch.randn(4, 8, 32)
+_ref = lambda x: F.scaled_dot_product_attention(h.query(x), h.key(x), h.value(x), is_causal=True)
+_chk('a 4 x 8 x 32 input gives 4 x 8 x 16', lambda: h(_x).shape == (4, 8, 16))
+_chk('the output matches torch scaled causal attention', lambda: torch.allclose(h(_x), _ref(_x), atol=1e-5))
+_chk('a shorter input, T = 5, also matches', lambda: torch.allclose(h(_x[:, :5]), _ref(_x[:, :5]), atol=1e-5))
+''')
+
+# ---------- Part E: multi-head attention ----------
+E1_A1 = '        self.heads = nn.ModuleList([Head(head_size) for _ in range(num_heads)])'
+E1_A2 = '        return torch.cat([h(x) for h in self.heads], dim=-1)'
+E1_M1 = '        # your code: self.heads, num_heads heads in a ModuleList'
+E1_M2 = '        # your code: run every head and join the outputs on the channel dimension\n        pass'
+V.step(kind='mac', id='e1', part='E', at='1:22:11', title='MultiHeadAttention: heads side by side',
+  say='Keep <code>num_heads</code> heads in an <code>nn.ModuleList</code>. In <code>forward</code>, run each head on <code>x</code> and join the outputs along the last dimension.',
+  given=TINY + '\n' + HEAD,
+  box=cut(cut(MHA5, E1_A1, E1_M1), E1_A2, E1_M2),
+  blanks=[(E1_M1, E1_A1), (E1_M2, E1_A2)],
+  hint='A list comprehension makes the heads. <code>torch.cat</code> joins a list of tensors.',
+  holes='''        self.heads = nn.ModuleList([Head(____) for _ in range(____)])
+        return torch.cat([h(x) for h in ____], dim=____)''',
+  checks='''
+torch.manual_seed(1337)
+mh = MultiHeadAttention(4, 8)
+_x = torch.randn(4, 8, 32)
+_chk('4 heads of size 8 give 4 x 8 x 32', lambda: mh(_x).shape == (4, 8, 32))
+_chk('channels 8 to 15 are the output of head 1', lambda: torch.allclose(mh(_x)[..., 8:16], mh.heads[1](_x)))
+''')
+
+# ---------- Part F: feed-forward ----------
+F1_ANS = '''            nn.Linear(n_embd, n_embd),
+            nn.ReLU(),'''
+F1_MARK = '            # your code: a Linear from n_embd to n_embd, then a ReLU'
+V.step(kind='mac', id='f1', part='F', at='1:24:50', title='FeedFoward: a Linear and a ReLU per token',
+  say='Fill the <code>nn.Sequential</code>: a Linear layer from <code>n_embd</code> to <code>n_embd</code>, then a ReLU.',
+  given=TINY.rstrip('\n'),
+  box=cut(FF6, F1_ANS, F1_MARK),
+  blanks=[(F1_MARK, F1_ANS)],
+  hint='The layers go in as arguments, one after the other, with commas.',
+  holes='''            nn.Linear(____, ____),
+            nn.____(),''',
+  checks='''
+torch.manual_seed(1337)
+ff = FeedFoward(32)
+_x = torch.randn(4, 8, 32)
+_chk('a 4 x 8 x 32 input gives 4 x 8 x 32, and nothing is below 0', lambda: ff(_x).shape == (4, 8, 32) and (ff(_x) >= 0).all().item())
+_chk('the output is relu of the linear layer', lambda: torch.allclose(ff(_x), torch.relu(ff.net[0](_x))))
+''')
+
+# ---------- Part G: blocks with residual connections ----------
+G1_A1 = '''        head_size = n_embd // n_head
+        self.sa = MultiHeadAttention(n_head, head_size)
+        self.ffwd = FeedFoward(n_embd)'''
+G1_A2 = '''        x = x + self.sa(x)
+        x = x + self.ffwd(x)'''
+G1_M1 = '        # your code: head_size, self.sa and self.ffwd'
+G1_M2 = '        # your code: attention, then feed-forward, each added back to x'
+V.step(kind='mac', id='g1', part='G', at='1:26:51', title='Block: attention then feed-forward, with residuals',
+  say='Split <code>n_embd</code> over <code>n_head</code> heads, and make <code>self.sa</code> and <code>self.ffwd</code>. In <code>forward</code>, add each one back to <code>x</code>: communication first, then computation.',
+  given=G_BLOCK.rstrip('\n'),
+  box=cut(cut(BLOCK7, G1_A1, G1_M1), G1_A2, G1_M2),
+  blanks=[(G1_M1, G1_A1), (G1_M2, G1_A2)],
+  hint='A residual connection keeps x and adds the output of the sublayer to it. Use integer division for the head size.',
+  holes='''        head_size = ____ // ____
+        self.sa = MultiHeadAttention(____, head_size)
+        self.ffwd = FeedFoward(____)
+        x = x + self.____(x)
+        x = x + self.____(x)''',
+  checks='''
+torch.manual_seed(1337)
+blk = Block(n_embd, n_head=4)
+_x = torch.randn(4, 8, 32)
+def _zeroed():
+    with torch.no_grad():
+        for p in blk.parameters():
+            p.zero_()
+    return blk(_x)
+_chk('4 heads of size 8 inside the block', lambda: len(blk.sa.heads) == 4 and blk.sa.heads[0].key.weight.shape == (8, 32))
+_chk('the output is 4 x 8 x 32 and changes x', lambda: blk(_x).shape == (4, 8, 32) and not torch.allclose(blk(_x), _x))
+_chk('with every weight at 0, the block gives back x (the residual path)', lambda: len(list(blk.parameters())) > 0 and torch.allclose(_zeroed(), _x))
+''')
+
+# ---------- Part H: LayerNorm ----------
+LN1D = '''class LayerNorm1d:  # (used to be BatchNorm1d)
+
+    def __init__(self, dim, eps=1e-5, momentum=0.1):
+        self.eps = eps
+        self.gamma = torch.ones(dim)
+        self.beta = torch.zeros(dim)
+
+    def __call__(self, x):
+        # calculate the forward pass
+        xmean = x.mean(1, keepdim=True)  # batch mean
+        xvar = x.var(1, keepdim=True)  # batch variance
+        xhat = (x - xmean) / torch.sqrt(xvar + self.eps)  # normalize to unit variance
+        self.out = self.gamma * xhat + self.beta
+        return self.out
+
+    def parameters(self):
+        return [self.gamma, self.beta]'''
+H1_ANS = '''        xmean = x.mean(1, keepdim=True)  # batch mean
+        xvar = x.var(1, keepdim=True)  # batch variance'''
+H1_MARK = '        # your code: xmean and xvar, now over each row'
+V.step(kind='mac', id='h1', part='H', at='1:33:09', title='LayerNorm1d: normalize each row, not each column',
+  say='This is BatchNorm1d with one change. Take the mean and the variance over dimension 1, so each example is normalized on its own.',
+  given='import torch\nimport torch.nn.functional as F',
+  box=cut(LN1D, H1_ANS, H1_MARK),
+  blanks=[(H1_MARK, H1_ANS)],
+  hint='BatchNorm1d reduced over dimension 0. Keep the dimension, so the subtraction broadcasts.',
+  holes='''        xmean = x.mean(____, keepdim=____)
+        xvar = x.var(____, keepdim=____)''',
+  checks='''
+torch.manual_seed(1337)
+module = LayerNorm1d(100)
+_x = torch.randn(32, 100) * 3 + 2
+_y = module(_x)
+_chk('each row now has mean 0 and std 1', lambda: _y.mean(1).abs().max().item() < 1e-5 and (_y.std(1) - 1).abs().max().item() < 1e-4)
+_chk('it is close to F.layer_norm', lambda: torch.allclose(_y, F.layer_norm(_x, (100,)), atol=0.02))
+''')
+
+H2_A1 = '''        self.ln1 = nn.LayerNorm(n_embd)
+        self.ln2 = nn.LayerNorm(n_embd)'''
+H2_A2 = '''        x = x + self.sa(self.ln1(x))
+        x = x + self.ffwd(self.ln2(x))'''
+H2_M1 = '        # your code: two LayerNorms, ln1 and ln2'
+H2_M2 = '        # your code: the two residual steps, each with a LayerNorm first'
+V.step(kind='mac', id='h2', part='H', at='1:35:46', title='Pre-norm: a LayerNorm before each sublayer',
+  say='Add two <code>nn.LayerNorm</code> layers to the block. Apply <code>ln1</code> to <code>x</code> before attention and <code>ln2</code> before the feed-forward. The residual path itself is not normed.',
+  given=G_BLOCK.rstrip('\n'),
+  box=cut(cut(BLOCK8, H2_A1, H2_M1), H2_A2, H2_M2),
+  blanks=[(H2_M1, H2_A1), (H2_M2, H2_A2)],
+  hint='Norm what goes into each sublayer. Do not norm the sum that comes out.',
+  holes='''        self.ln1 = nn.LayerNorm(____)
+        self.ln2 = nn.LayerNorm(____)
+        x = x + self.sa(self.____(x))
+        x = x + self.ffwd(self.____(x))''',
+  checks='''
+torch.manual_seed(1337)
+blk = Block(n_embd, n_head=4)
+_x = torch.randn(4, 8, 32) * 5
+def _ref(x):
+    x = x + blk.sa(F.layer_norm(x, (32,)))
+    return x + blk.ffwd(F.layer_norm(x, (32,)))
+_chk('ln1 and ln2 are LayerNorms over 32 channels', lambda: isinstance(blk.ln1, nn.LayerNorm) and blk.ln2.normalized_shape == (32,))
+_chk('the output matches attention and feed-forward on the normed x', lambda: torch.allclose(blk(_x), _ref(_x), atol=1e-5))
+''')
+
+# ---------- Part I: the full GPT ----------
+I1_ANS = '''        self.blocks = nn.Sequential(*[Block(n_embd, n_head=n_head) for _ in range(n_layer)])
+        self.ln_f = nn.LayerNorm(n_embd)  # final layer norm'''
+I1_MARK = '        # your code: self.blocks, n_layer Blocks in a row, and self.ln_f'
+V.step(kind='mac', id='i1', part='I', at='1:37:54', title='n_layer Blocks and a final LayerNorm',
+  say='Make <code>self.blocks</code>: <code>n_layer</code> Blocks in an <code>nn.Sequential</code>, each with <code>n_head</code> heads. Then add the final LayerNorm <code>self.ln_f</code>.',
+  given=G_GPT.rstrip('\n'),
+  box=cut(GPT, I1_ANS, I1_MARK),
+  blanks=[(I1_MARK, I1_ANS)],
+  hint='Build a list of Blocks with a list comprehension. A star in front of a list passes its items one by one.',
+  holes='''        self.blocks = nn.Sequential(*[Block(n_embd, n_head=____) for _ in range(____)])
+        self.ln_f = nn.LayerNorm(____)''',
+  checks='''
+torch.manual_seed(1337)
+m = GPTLanguageModel()
+_np = sum(p.numel() for p in m.parameters())
+_ref = 2 * sum(p.numel() for p in Block(32, 4).parameters()) + 65 * 32 + 8 * 32 + 2 * 32 + 32 * 65 + 65
+_chk('blocks holds 2 Blocks with 4 heads each', lambda: len(m.blocks) == 2 and all(len(b.sa.heads) == 4 for b in m.blocks))
+_chk('the model has the right number of parameters (' + str(_ref) + ')', lambda: _np == _ref)
+''')
+
+I2_ANS = '''        tok_emb = self.token_embedding_table(idx)  # (B,T,C)
+        pos_emb = self.position_embedding_table(torch.arange(T, device=idx.device))  # (T,C)
+        x = tok_emb + pos_emb  # (B,T,C)
+        x = self.blocks(x)  # (B,T,C)
+        x = self.ln_f(x)  # (B,T,C)
+        logits = self.lm_head(x)  # (B,T,vocab_size)'''
+I2_MARK = '        # your code: embeddings, blocks, final norm, logits'
+V.step(kind='mac', id='i2', part='I', at='1:38:05', title="The full model's forward pass",
+  say='Write the forward pass of the whole GPT. Add the token and position embeddings. Run the blocks, then the final LayerNorm, then <code>lm_head</code> to get <code>logits</code>.',
+  given=G_GPT.rstrip('\n'),
+  box=cut(GPT, I2_ANS, I2_MARK),
+  blanks=[(I2_MARK, I2_ANS)],
+  hint='The first three lines are the same as in part D. Each later line feeds <code>x</code> to the next module.',
+  holes='''        tok_emb = self.token_embedding_table(____)
+        pos_emb = self.position_embedding_table(torch.arange(____, device=idx.device))
+        x = tok_emb + ____
+        x = self.____(x)
+        x = self.____(x)
+        logits = self.____(x)''',
+  checks='''
+torch.manual_seed(1337)
+m = GPTLanguageModel()
+def _ref(idx):
+    T = idx.shape[1]
+    x = m.token_embedding_table.weight[idx] + m.position_embedding_table.weight[:T]
+    for blk in m.blocks:
+        x = blk(x)
+    return m.lm_head(F.layer_norm(x, (32,)))
+_chk('a 4 x 5 batch gives 4 x 5 x 65 logits', lambda: m(xb[:, :5])[0].shape == (4, 5, 65))
+_chk('logits match the modules run one by one', lambda: torch.allclose(m(xb[:, :5])[0], _ref(xb[:, :5]), atol=1e-5))
+_chk('with targets, the loss is cross-entropy of those logits', lambda: _close(m(xb, yb)[1].item(), F.cross_entropy(_ref(xb).view(-1, 65), yb.view(-1)).item(), 1e-5))
+''')

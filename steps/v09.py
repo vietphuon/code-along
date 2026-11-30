@@ -1,0 +1,750 @@
+"""Video 9 on the page, Let's reproduce GPT-2 (124M): 22 code-along steps from build-along 10-reproduce-gpt2 step01 to step06.
+
+Times come from the '# [h:mm:ss]' comments in those files and from the chapter transcripts.
+Reference code is Andrej Karpathy's (MIT), from build-nanogpt as kept in the build-along folder.
+All models here are tiny (n_layer 2, n_head 2, n_embd 32, block_size 32) and run on the CPU.
+No from_pretrained, no DDP, no HellaSwag, no FineWeb.
+The step ids a1 ... f5 are keys in the owner's saved code: do not rename them.
+"""
+from ca_lib import Video, cut
+
+V = Video(n=9, vid='l8pRSuU81PU', title="Let's reproduce GPT-2 (124M)", folder='10-reproduce-gpt2')
+V.part('A', 'The GPT-2 nn.Module', 'step01_gpt2_module.py', '0:13:48')
+V.part('B', 'Sampling with top-k', 'step02_sample.py', '0:33:32')
+V.part('C', 'Batches, the loss, overfit one batch', 'step03_overfit_batch.py', '0:45:51')
+V.part('D', 'Data loader, weight tying, init', 'step04_loader_tying_init.py', '1:02:01')
+V.part('E', 'Make it fast: flash attention', 'step05_speed.py', '1:22:19')
+V.part('F', 'GPT-3 training settings', 'step06_train_gpt2.py', '2:14:56')
+
+# ---------- Reference code, as in build-along 10-reproduce-gpt2 ----------
+HEAD = '''import math
+from dataclasses import dataclass
+
+import torch
+import torch.nn as nn
+from torch.nn import functional as F
+'''
+CFG = '''
+@dataclass
+class GPTConfig:
+    block_size: int = 1024  # max sequence length
+    vocab_size: int = 50257  # number of tokens: 50,000 BPE merges + 256 bytes tokens + 1 <|endoftext|> token
+    n_layer: int = 12  # number of layers
+    n_head: int = 12  # number of heads
+    n_embd: int = 768  # embedding dimension
+'''
+# step01: attention with the (T,T) mask
+QKV = '''        q, k, v = qkv.split(self.n_embd, dim=2)
+        k = k.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)  # (B, nh, T, hs)
+        q = q.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)  # (B, nh, T, hs)
+        v = v.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)  # (B, nh, T, hs)'''
+ATT = '''        att = (q @ k.transpose(-2, -1)) * (1.0 / math.sqrt(k.size(-1)))
+        att = att.masked_fill(self.bias[:, :, :T, :T] == 0, float("-inf"))
+        att = F.softmax(att, dim=-1)
+        y = att @ v  # (B, nh, T, T) x (B, nh, T, hs) -> (B, nh, T, hs)'''
+MERGE = '''        y = y.transpose(1, 2).contiguous().view(B, T, C)  # re-assemble all head outputs side by side
+        y = self.c_proj(y)'''
+ATTN1 = '''
+class CausalSelfAttention(nn.Module):
+
+    def __init__(self, config):
+        super().__init__()
+        assert config.n_embd % config.n_head == 0
+        # key, query, value projections for all heads, but in a batch
+        self.c_attn = nn.Linear(config.n_embd, 3 * config.n_embd)
+        # output projection
+        self.c_proj = nn.Linear(config.n_embd, config.n_embd)
+        # regularization
+        self.n_head = config.n_head
+        self.n_embd = config.n_embd
+        # not really a 'bias', more of a mask, but following the OpenAI/HF naming though
+        self.register_buffer("bias", torch.tril(torch.ones(config.block_size, config.block_size))
+                             .view(1, 1, config.block_size, config.block_size))
+
+    def forward(self, x):
+        B, T, C = x.size()  # batch size, sequence length, embedding dimensionality (n_embd)
+        qkv = self.c_attn(x)
+''' + QKV + '\n' + ATT + '\n' + MERGE + '''
+        return y
+'''
+MLP_INIT = '''        self.c_fc = nn.Linear(config.n_embd, 4 * config.n_embd)
+        self.gelu = nn.GELU(approximate="tanh")
+        self.c_proj = nn.Linear(4 * config.n_embd, config.n_embd)'''
+MLP1 = '''
+class MLP(nn.Module):
+
+    def __init__(self, config):
+        super().__init__()
+''' + MLP_INIT + '''
+
+    def forward(self, x):
+        x = self.c_fc(x)
+        x = self.gelu(x)
+        x = self.c_proj(x)
+        return x
+'''
+BLOCK_FWD = '''        x = x + self.attn(self.ln_1(x))
+        x = x + self.mlp(self.ln_2(x))'''
+BLOCK1 = '''
+class Block(nn.Module):
+
+    def __init__(self, config):
+        super().__init__()
+        self.ln_1 = nn.LayerNorm(config.n_embd)
+        self.attn = CausalSelfAttention(config)
+        self.ln_2 = nn.LayerNorm(config.n_embd)
+        self.mlp = MLP(config)
+
+    def forward(self, x):
+''' + BLOCK_FWD + '''
+        return x
+'''
+MDICT = '''        self.transformer = nn.ModuleDict(dict(
+            wte=nn.Embedding(config.vocab_size, config.n_embd),
+            wpe=nn.Embedding(config.block_size, config.n_embd),
+            h=nn.ModuleList([Block(config) for _ in range(config.n_layer)]),
+            ln_f=nn.LayerNorm(config.n_embd),
+        ))'''
+EMB = '''        pos = torch.arange(0, T, dtype=torch.long, device=idx.device)  # shape (T)
+        pos_emb = self.transformer.wpe(pos)  # position embeddings of shape (T, n_embd)
+        tok_emb = self.transformer.wte(idx)  # token embeddings of shape (B, T, n_embd)
+        x = tok_emb + pos_emb'''
+TOP = '''        for block in self.transformer.h:
+            x = block(x)
+        x = self.transformer.ln_f(x)
+        logits = self.lm_head(x)  # (B, T, vocab_size)'''
+LOSS = '''        if targets is not None:
+            loss = F.cross_entropy(logits.view(-1, logits.size(-1)), targets.view(-1))'''
+FWD = '''
+    def forward(self, idx, targets=None):
+        # idx is of shape (B, T)
+        B, T = idx.size()
+        assert T <= self.config.block_size, f"Cannot forward sequence of length {T}, block size is only {self.config.block_size}"
+''' + EMB + '\n' + TOP + '''
+        loss = None
+''' + LOSS + '''
+        return logits, loss
+'''
+GPT1 = '''
+class GPT(nn.Module):
+
+    def __init__(self, config):
+        super().__init__()
+        self.config = config
+
+''' + MDICT + '''
+        # final classifier to 50257, no bias
+        self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
+''' + FWD
+MODEL1 = HEAD + CFG + ATTN1 + MLP1 + BLOCK1 + GPT1
+TINY = 'GPTConfig(block_size=32, vocab_size=50257, n_layer=2, n_head=2, n_embd=32)'
+
+# step04: residual flags, weight tying, GPT-2 init
+ATTN4 = ATTN1.replace('''        self.c_proj = nn.Linear(config.n_embd, config.n_embd)
+''', '''        self.c_proj = nn.Linear(config.n_embd, config.n_embd)
+        self.c_proj.NANOGPT_SCALE_INIT = 1
+''')
+MLP4 = MLP1.replace('''        self.c_proj = nn.Linear(4 * config.n_embd, config.n_embd)
+''', '''        self.c_proj = nn.Linear(4 * config.n_embd, config.n_embd)
+        self.c_proj.NANOGPT_SCALE_INIT = 1
+''')
+TIE = '        self.transformer.wte.weight = self.lm_head.weight'
+SCALE = '''            if hasattr(module, "NANOGPT_SCALE_INIT"):
+                std *= (2 * self.config.n_layer) ** -0.5'''
+INIT_LIN = '''            torch.nn.init.normal_(module.weight, mean=0.0, std=std)
+            if module.bias is not None:
+                torch.nn.init.zeros_(module.bias)'''
+INIT_EMB = '            torch.nn.init.normal_(module.weight, mean=0.0, std=0.02)'
+INITW = '''
+    def _init_weights(self, module):
+        if isinstance(module, nn.Linear):
+            # std 0.02, as in the OpenAI GPT-2 code
+            std = 0.02
+            # residual layers add up; scale by 1/sqrt(number of residual layers)
+''' + SCALE + '\n' + INIT_LIN + '''
+        elif isinstance(module, nn.Embedding):
+''' + INIT_EMB + '\n'
+GPT4 = '''
+class GPT(nn.Module):
+
+    def __init__(self, config):
+        super().__init__()
+        self.config = config
+
+''' + MDICT + '''
+        self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
+
+        # weight sharing scheme: the embedding at the bottom is the classifier at the top
+''' + TIE + '''
+
+        # init params
+        self.apply(self._init_weights)
+''' + INITW + FWD
+LOADER_NEXT = '''        buf = self.tokens[self.current_position: self.current_position + B * T + 1]
+        x = (buf[:-1]).view(B, T)  # inputs
+        y = (buf[1:]).view(B, T)  # targets
+        self.current_position += B * T
+        if self.current_position + (B * T + 1) > len(self.tokens):
+            self.current_position = 0'''
+LOADER = '''
+import tiktoken
+
+class DataLoaderLite:
+    def __init__(self, B, T):
+        self.B = B
+        self.T = T
+
+        # at init load tokens from disk and store them in memory
+        with open('data/input.txt', 'r') as f:
+            text = f.read()
+        enc = tiktoken.get_encoding("gpt2")
+        tokens = enc.encode(text)
+        self.tokens = torch.tensor(tokens)
+
+        # state
+        self.current_position = 0
+
+    def next_batch(self):
+        B, T = self.B, self.T
+''' + LOADER_NEXT + '''
+        return x, y
+'''
+
+# step05: flash attention, no mask buffer
+SDPA = '        y = F.scaled_dot_product_attention(q, k, v, is_causal=True)  # flash attention'
+ATTN5 = '''
+class CausalSelfAttention(nn.Module):
+
+    def __init__(self, config):
+        super().__init__()
+        assert config.n_embd % config.n_head == 0
+        # key, query, value projections for all heads, but in a batch
+        self.c_attn = nn.Linear(config.n_embd, 3 * config.n_embd)
+        # output projection
+        self.c_proj = nn.Linear(config.n_embd, config.n_embd)
+        self.c_proj.NANOGPT_SCALE_INIT = 1
+        # regularization
+        self.n_head = config.n_head
+        self.n_embd = config.n_embd
+
+    def forward(self, x):
+        B, T, C = x.size()  # batch size, sequence length, embedding dimensionality (n_embd)
+        qkv = self.c_attn(x)
+''' + QKV + '\n' + SDPA + '\n' + MERGE + '''
+        return y
+'''
+MODEL5 = HEAD + CFG + ATTN5 + MLP4 + BLOCK1 + GPT4
+
+# A tiny batch of real text for the model steps
+BATCH = '''
+import tiktoken
+enc = tiktoken.get_encoding("gpt2")
+with open('data/input.txt', 'r') as f:
+    text = f.read()
+tokens = enc.encode(text[:1000])
+B, T = 4, 32
+buf = torch.tensor(tokens[:B * T + 1])
+x = buf[:-1].view(B, T)
+y = buf[1:].view(B, T)
+'''
+
+# ---------- Part A: the GPT-2 nn.Module ----------
+M = '        # your code: self.transformer, a ModuleDict with wte, wpe, h and ln_f'
+V.step(kind='mac', id='a1', part='A', at='0:15:26', title='The module layout: wte, wpe, h, ln_f',
+  say='Make <code>self.transformer</code>, an <code>nn.ModuleDict</code> with four parts. They are the token table <code>wte</code>, the position table <code>wpe</code>, the list of blocks <code>h</code>, and the final LayerNorm <code>ln_f</code>.',
+  given=HEAD + CFG + ATTN1 + MLP1 + BLOCK1,
+  box=cut(GPT1, MDICT, M), blanks=[(M, MDICT)],
+  hint='The names must match the HuggingFace weights. A table is an <code>nn.Embedding(rows, n_embd)</code>. The blocks go in an <code>nn.ModuleList</code>.',
+  holes='''        self.transformer = nn.ModuleDict(dict(
+            wte=nn.Embedding(config.____, config.n_embd),
+            wpe=nn.Embedding(config.____, config.n_embd),
+            h=nn.____([Block(config) for _ in range(config.____)]),
+            ln_f=nn.____(config.n_embd),
+        ))''',
+  checks='''
+torch.manual_seed(0)
+_sd = GPT(''' + TINY + ''').state_dict()
+_chk('transformer.wte.weight is 50257 x 32', lambda: tuple(_sd['transformer.wte.weight'].shape) == (50257, 32))
+_chk('transformer.wpe.weight is 32 x 32 (block_size x n_embd)', lambda: tuple(_sd['transformer.wpe.weight'].shape) == (32, 32))
+_chk('there are 2 blocks: transformer.h.0 and transformer.h.1', lambda: 'transformer.h.1.mlp.c_proj.weight' in _sd and 'transformer.h.2.ln_1.weight' not in _sd)
+_chk('the final LayerNorm is transformer.ln_f', lambda: tuple(_sd['transformer.ln_f.weight'].shape) == (32,))
+''')
+
+M = '        # your code: the attention branch, then the MLP branch'
+V.step(kind='mac', id='a2', part='A', at='0:19:28', title='Block: two residual branches, pre-norm',
+  say='Write the two lines of <code>Block.forward</code>. Each branch normalizes x first, then adds its result back onto x. Attention comes first, then the MLP.',
+  given=HEAD + CFG + ATTN1 + MLP1,
+  box=cut(BLOCK1, BLOCK_FWD, M), blanks=[(M, BLOCK_FWD)],
+  hint='The LayerNorm sits inside the branch, so the residual stream x itself is never normalized. Use <code>ln_1</code> with attention and <code>ln_2</code> with the MLP.',
+  holes='''        x = x + self.____(self.____(x))
+        x = x + self.____(self.____(x))''',
+  checks='''
+torch.manual_seed(0)
+_b = Block(GPTConfig(block_size=8, vocab_size=100, n_layer=1, n_head=2, n_embd=16))
+_x = torch.randn(2, 8, 16)
+_h = _x + _b.attn(_b.ln_1(_x))
+_chk('the output is not the input: both branches add to x', lambda: not torch.allclose(_b(_x), _x))
+_chk('the output matches attention then MLP, each on a normalized x', lambda: torch.allclose(_b(_x), _h + _b.mlp(_b.ln_2(_h)), atol=1e-6))
+''')
+
+M = '        # your code: c_fc, gelu and c_proj'
+V.step(kind='mac', id='a3', part='A', at='0:21:06', title='MLP: grow 4 times, tanh GELU, shrink back',
+  say='Make the three layers of the MLP. <code>c_fc</code> maps n_embd to 4 times n_embd. <code>gelu</code> is the tanh version of GELU. <code>c_proj</code> maps back to n_embd.',
+  given=HEAD + CFG,
+  box=cut(MLP1, MLP_INIT, M), blanks=[(M, MLP_INIT)],
+  hint='Both outer layers are <code>nn.Linear(in, out)</code>. GPT-2 used the approximate GELU, so pass the argument that picks it.',
+  holes='''        self.c_fc = nn.Linear(config.n_embd, ____ * config.n_embd)
+        self.gelu = nn.GELU(approximate=____)
+        self.c_proj = nn.Linear(____, ____)''',
+  checks='''
+torch.manual_seed(0)
+_mlp = MLP(GPTConfig(block_size=8, vocab_size=100, n_layer=1, n_head=2, n_embd=16))
+_chk('c_fc maps 16 channels to 64', lambda: tuple(_mlp.c_fc.weight.shape) == (64, 16))
+_chk('c_proj maps 64 channels back to 16', lambda: tuple(_mlp.c_proj.weight.shape) == (16, 64))
+_chk('the GELU is the tanh version', lambda: getattr(_mlp.gelu, 'approximate', None) == 'tanh')
+''')
+
+ATTN_CHECK = '''
+torch.manual_seed(0)
+_a = CausalSelfAttention(GPTConfig(block_size=8, vocab_size=100, n_layer=1, n_head=2, n_embd=16))
+_x = torch.randn(2, 8, 16)
+_x2 = _x.clone(); _x2[:, 5:] += 1.0
+'''
+M = '        # your code: split qkv into q, k, v and make the heads a batch dimension'
+V.step(kind='mac', id='a4', part='A', at='0:25:58', title='Attention: split q, k, v into heads',
+  say='Split <code>qkv</code> into <code>q</code>, <code>k</code> and <code>v</code>, each n_embd wide. Then reshape each one to (B, nh, T, hs), so the heads act like a batch dimension.',
+  given=HEAD + CFG,
+  box=cut(ATTN1, QKV, M), blanks=[(M, QKV)],
+  hint='<code>split</code> cuts the last dimension into equal pieces. <code>view</code> it as (B, T, nh, hs) first, then swap the T and nh dimensions.',
+  holes='''        q, k, v = qkv.split(____, dim=____)
+        k = k.view(B, T, self.n_head, C // self.n_head).transpose(____, ____)  # (B, nh, T, hs)
+        q = q.____(B, T, self.n_head, C // self.n_head).transpose(____, ____)  # (B, nh, T, hs)
+        v = v.____(B, T, self.n_head, C // self.n_head).transpose(____, ____)  # (B, nh, T, hs)''',
+  checks='''
+torch.manual_seed(0)
+_a = CausalSelfAttention(GPTConfig(block_size=8, vocab_size=100, n_layer=1, n_head=2, n_embd=16))
+_x = torch.randn(2, 8, 16)
+_chk('the output has shape (2, 8, 16)', lambda: tuple(_a(_x).shape) == (2, 8, 16))
+_chk('the output sum of squares is 13.765 (seeded run)', lambda: _close((_a(_x) ** 2).sum().item(), 13.765463, 1e-3))
+''')
+
+M = '        # your code: att from q and k, the causal mask, softmax, then y'
+V.step(kind='mac', id='a5', part='A', at='0:26:25', title='Attention: scores, causal mask, softmax',
+  say='Compute the scores <code>att</code> from q and k, scaled by 1 over the square root of the head size. Mask the future with the <code>bias</code> buffer, take the softmax, then weight the values.',
+  given=HEAD + CFG,
+  box=cut(ATTN1, ATT, M), blanks=[(M, ATT)],
+  hint='Transpose the last two dimensions of k for the matmul. Where the mask is 0, put minus infinity, so the softmax gives 0 there.',
+  holes='''        att = (q @ k.____(-2, -1)) * (1.0 / math.sqrt(k.size(____)))
+        att = att.masked_fill(self.bias[:, :, :T, :T] == ____, float(____))
+        att = F.softmax(att, dim=____)
+        y = ____ @ ____  # (B, nh, T, T) x (B, nh, T, hs) -> (B, nh, T, hs)''',
+  checks=ATTN_CHECK + '''
+_chk('the output sum of squares is 13.765 (seeded run)', lambda: _close((_a(_x) ** 2).sum().item(), 13.765463, 1e-3))
+_chk('tokens 0 to 4 do not see a change in tokens 5 to 7', lambda: torch.allclose(_a(_x)[:, :5], _a(_x2)[:, :5], atol=1e-6))
+''')
+
+M = '        # your code: put the heads side by side again, then the output projection'
+V.step(kind='mac', id='a6', part='A', at='0:26:57', title='Attention: join the heads, project out',
+  say='Turn <code>y</code> from (B, nh, T, hs) back into (B, T, C), with the heads side by side. Then pass it through <code>c_proj</code>.',
+  given=HEAD + CFG,
+  box=cut(ATTN1, MERGE, M), blanks=[(M, MERGE)],
+  hint='Undo the transpose from the split step. After a transpose the memory is out of order, so <code>view</code> needs <code>contiguous()</code> first.',
+  holes='''        y = y.transpose(____, ____).____().view(B, T, ____)  # re-assemble all head outputs side by side
+        y = self.____(y)''',
+  checks=ATTN_CHECK + '''
+_chk('the output has shape (2, 8, 16)', lambda: tuple(_a(_x).shape) == (2, 8, 16))
+_chk('the output sum of squares is 13.765 (seeded run)', lambda: _close((_a(_x) ** 2).sum().item(), 13.765463, 1e-3))
+''')
+
+FWD_CHECK = '''
+torch.manual_seed(0)
+_m = GPT(''' + TINY + ''')
+_idx = torch.randint(0, 50257, (2, 8))
+_logits, _ = _m(_idx)
+'''
+M = '        # your code: pos, pos_emb, tok_emb, and x as their sum'
+V.step(kind='mac', id='a7', part='A', at='0:31:51', title='Forward: token plus position embeddings',
+  say='Make the positions 0 to T-1 on the same device as <code>idx</code>. Look up the position and token embeddings, and add them to get <code>x</code>.',
+  given=HEAD + CFG + ATTN1 + MLP1 + BLOCK1,
+  box=cut(GPT1, EMB, M), blanks=[(M, EMB)],
+  hint='<code>torch.arange</code> gives the positions. pos_emb is (T, n_embd) and tok_emb is (B, T, n_embd), so the sum broadcasts over B.',
+  holes='''        pos = torch.arange(0, ____, dtype=torch.long, device=idx.device)  # shape (T)
+        pos_emb = self.transformer.____(pos)  # position embeddings of shape (T, n_embd)
+        tok_emb = self.transformer.____(idx)  # token embeddings of shape (B, T, n_embd)
+        x = ____ + ____''',
+  checks=FWD_CHECK + '''
+_same = torch.full((1, 4), 42)
+_chk('the logits have shape (2, 8, 50257)', lambda: tuple(_logits.shape) == (2, 8, 50257))
+_chk('the same token at two places gives different logits', lambda: not torch.allclose(_m(_same)[0][0, 0], _m(_same)[0][0, 1]))
+_chk('the logits match a seeded run', lambda: _close(_logits[0, 0, :5].sum().item(), -2.072257, 1e-4))
+''')
+
+M = '        # your code: run the blocks, the final LayerNorm, then lm_head'
+V.step(kind='mac', id='a8', part='A', at='0:32:49', title='Forward: blocks, ln_f, lm_head',
+  say='Send <code>x</code> through each block in turn. Then apply the final LayerNorm and the classifier <code>lm_head</code> to get the <code>logits</code>.',
+  given=HEAD + CFG + ATTN1 + MLP1 + BLOCK1,
+  box=cut(GPT1, TOP, M), blanks=[(M, TOP)],
+  hint='The blocks are in <code>self.transformer.h</code>. Each block takes x and gives a new x of the same shape.',
+  holes='''        for block in self.transformer.____:
+            x = ____(x)
+        x = self.transformer.____(x)
+        logits = self.____(x)  # (B, T, vocab_size)''',
+  checks=FWD_CHECK + '''
+_chk('the logits have shape (2, 8, 50257)', lambda: tuple(_logits.shape) == (2, 8, 50257))
+_chk('the logits match a seeded run', lambda: _close(_logits[0, 0, :5].sum().item(), -2.072257, 1e-4))
+''')
+
+# ---------- Part B: sampling ----------
+SAMPLE_ANS = '''        logits = logits[:, -1, :]  # (B, vocab_size)
+        probs = F.softmax(logits, dim=-1)
+        topk_probs, topk_indices = torch.topk(probs, 50, dim=-1)
+        ix = torch.multinomial(topk_probs, 1)  # (B, 1)
+        xcol = torch.gather(topk_indices, -1, ix)  # (B, 1)'''
+SAMPLE = '''torch.manual_seed(42)
+while x.size(1) < max_length:
+    with torch.no_grad():
+        logits, _ = model(x)  # (B, T, vocab_size)
+''' + SAMPLE_ANS + '''
+    x = torch.cat((x, xcol), dim=1)
+'''
+M = '        # your code: last logits, probs, top-k 50, sample one, map it back to a token'
+V.step(kind='mac', id='b1', part='B', at='0:38:16', title='The sampling loop with top-k 50',
+  say='Keep the logits at the last position only and turn them into probabilities. Keep the top 50, sample one of them, and map it back to a token id <code>xcol</code>.',
+  given=MODEL1 + '''
+import tiktoken
+torch.manual_seed(42)
+model = GPT(''' + TINY + ''')
+model.eval()
+num_return_sequences = 5
+max_length = 30
+enc = tiktoken.get_encoding("gpt2")
+tokens = enc.encode("Hello, I'm a language model,")
+tokens = torch.tensor(tokens, dtype=torch.long)  # (8,)
+tokens = tokens.unsqueeze(0).repeat(num_return_sequences, 1)  # (5, 8)
+x = tokens''',
+  box=cut(SAMPLE, SAMPLE_ANS, M), blanks=[(M, SAMPLE_ANS)],
+  hint='<code>torch.topk</code> gives values and their indices. <code>torch.multinomial</code> picks a position inside the top 50, and <code>torch.gather</code> looks up which token sits there.',
+  holes='''        logits = logits[:, ____, :]  # (B, vocab_size)
+        probs = F.softmax(logits, dim=____)
+        topk_probs, topk_indices = torch.topk(probs, ____, dim=-1)
+        ix = torch.multinomial(____, 1)  # (B, 1)
+        xcol = torch.gather(____, -1, ix)  # (B, 1)''',
+  checks='''
+def _in_top50():
+    with torch.no_grad():
+        for t in range(8, 30):
+            top = torch.topk(model(x[:, :t])[0][:, -1, :], 50, dim=-1).indices
+            if not (top == x[:, t:t + 1]).any(dim=1).all():
+                return False
+    return True
+_chk('x grew to 5 rows of 30 tokens, prefix kept', lambda: tuple(x.shape) == (5, 30) and torch.equal(x[:, :8], tokens))
+_chk('every new token is one of the 50 most likely at its step', _in_top50)
+_chk('the sampled tokens match a seeded run', lambda: x[:, 8:].sum().item() == 2843211)
+''')
+
+# ---------- Part C: batches, the loss, overfit one batch ----------
+C1_ANS = '''buf = torch.tensor(tokens[:B * T + 1])
+x = buf[:-1].view(B, T)
+y = buf[1:].view(B, T)'''
+V.step(kind='mac', id='c1', part='C', at='0:50:28', title='Make a (B, T) batch and its targets',
+  say='Take B*T+1 tokens as a tensor <code>buf</code>. The inputs <code>x</code> are all but the last token, and the targets <code>y</code> are all but the first. View both as (B, T).',
+  given='''import torch
+import tiktoken
+enc = tiktoken.get_encoding("gpt2")
+with open('data/input.txt', 'r') as f:
+    text = f.read()
+tokens = enc.encode(text[:1000])
+B, T = 4, 32''',
+  box='# your code: buf, x and y\n',
+  blanks=[('# your code: buf, x and y', C1_ANS)],
+  hint='The extra token is there so that the last input also has a target. The targets are the inputs moved one place to the left.',
+  holes='''buf = torch.tensor(tokens[:B * T + ____])
+x = buf[____].view(B, T)
+y = buf[____].view(B, T)''',
+  checks='''
+_chk('x and y are both (4, 32)', lambda: tuple(x.shape) == (4, 32) and tuple(y.shape) == (4, 32))
+_chk('row 1 of x starts at token 32', lambda: x[1, 0].item() == tokens[32])
+_chk('each target is the next token', lambda: y[0, 0].item() == tokens[1] and y[3, 31].item() == tokens[128])
+''')
+
+M = '        # your code: if there are targets, the cross-entropy loss'
+V.step(kind='mac', id='c2', part='C', at='0:53:45', title='Add the loss to forward',
+  say='When <code>targets</code> are given, set <code>loss</code> to the cross-entropy of the logits against the targets. Flatten both first, because cross-entropy wants 2D logits.',
+  given=HEAD + CFG + ATTN1 + MLP1 + BLOCK1 + BATCH,
+  box=cut(GPT1, LOSS, M + '\n        pass'), blanks=[(M + '\n        pass', LOSS)],
+  hint='The logits become (B*T, vocab_size) and the targets become one long row of B*T ids. <code>view(-1, ...)</code> works out the B*T for you.',
+  holes='''        if targets is not ____:
+            loss = F.cross_entropy(logits.view(____, logits.size(-1)), targets.view(____))''',
+  checks='''
+torch.manual_seed(0)
+_m = GPT(''' + TINY + ''')
+_logits, _loss = _m(x, y)
+_chk('forward(x, y) gives a loss', lambda: _loss is not None)
+_chk('the loss is the cross-entropy of all 128 predictions', lambda: _close(_loss.item(), F.cross_entropy(_logits.view(-1, 50257), y.view(-1)).item(), 1e-5))
+_chk('at init the loss is within 0.5 of -ln(1/50257) = 10.82', lambda: abs(_loss.item() - 10.82) < 0.5)
+''')
+
+C3_ANS = '''    optimizer.zero_grad()
+    logits, loss = model(x, y)
+    loss.backward()
+    optimizer.step()'''
+C3_BOX = '''optimizer = torch.optim.AdamW(model.parameters(), lr=3e-4)
+for i in range(10):
+    # your code: one step of the optimization
+    pass
+'''
+M = '    # your code: one step of the optimization\n    pass'
+V.step(kind='mac', id='c3', part='C', at='0:58:28', title='Overfit one batch with AdamW',
+  say='Write one optimization step on the same batch: clear the old gradients, run forward to get the loss, backpropagate, then update.',
+  given=MODEL1 + BATCH + '''
+torch.manual_seed(1337)
+model = GPT(''' + TINY + ''')
+_, loss0 = model(x, y)''',
+  box=C3_BOX, blanks=[(M, C3_ANS)],
+  hint='PyTorch adds new gradients onto old ones, so clear them first. The optimizer has a method for that and one for the update.',
+  holes='''    optimizer.____()
+    logits, loss = model(____, ____)
+    loss.____()
+    optimizer.____()''',
+  checks='''
+_chk('after 10 steps the loss on this batch went down', lambda: model(x, y)[1].item() < loss0.item() - 0.1)
+_chk('the final loss matches a seeded run', lambda: _close(model(x, y)[1].item(), 10.807779, 1e-3))
+''')
+
+# ---------- Part D: data loader, weight tying, init ----------
+M = '        # your code: take the batch, move on, wrap around at the end'
+V.step(kind='mac', id='d1', part='D', at='1:02:28', title='DataLoaderLite.next_batch',
+  say='Take B*T+1 tokens from <code>current_position</code> and make <code>x</code> and <code>y</code>. Move the position on by B*T. If the next batch would run past the end, go back to 0.',
+  given='import torch',
+  box=cut(LOADER, LOADER_NEXT, M), blanks=[(M, LOADER_NEXT)],
+  hint='It is the batch from step c1, but the slice starts at the current position. Check the end for the next batch, not for this one.',
+  holes='''        buf = self.tokens[self.current_position: self.current_position + ____]
+        x = (buf[:-1]).view(B, T)  # inputs
+        y = (buf[1:]).view(B, T)  # targets
+        self.current_position += ____
+        if self.current_position + (B * T + 1) > ____:
+            self.current_position = ____''',
+  checks='''
+_dl = DataLoaderLite(4, 32)
+_x1, _y1 = _dl.next_batch()
+_x2, _y2 = _dl.next_batch()
+_chk('batch 1 is tokens 0 to 127, targets moved by one', lambda: torch.equal(_x1.view(-1), _dl.tokens[:128]) and torch.equal(_y1.view(-1), _dl.tokens[1:129]))
+_chk('batch 2 starts at token 128', lambda: torch.equal(_x2.view(-1), _dl.tokens[128:256]))
+def _wrap():
+    _dl.current_position = len(_dl.tokens) - 200
+    _dl.next_batch()
+    return _dl.current_position == 0
+_chk('near the end of the file the position goes back to 0', _wrap)
+''')
+
+TINY_M = '''
+torch.manual_seed(0)
+_m = GPT(''' + TINY + ''')
+'''
+M = '        # your code: share one weight matrix between wte and lm_head'
+V.step(kind='mac', id='d2', part='D', at='1:12:00', title='Weight tying: wte and lm_head share one tensor',
+  say='Make the token embedding use the same weight tensor as <code>lm_head</code>. Then the input table and the output classifier are one matrix.',
+  given=HEAD + CFG + ATTN4 + MLP4 + BLOCK1,
+  box=cut(GPT4, TIE, M), blanks=[(M, TIE)],
+  hint='Point the <code>weight</code> of one module at the weight of the other. The old wte tensor is then thrown away.',
+  holes='        self.transformer.wte.____ = self.lm_head.____',
+  checks=TINY_M + '''
+_chk('wte and lm_head use the same memory', lambda: _m.transformer.wte.weight.data_ptr() == _m.lm_head.weight.data_ptr())
+_chk('the tiny model now has 1,634,720 parameters, not 3,242,944', lambda: sum(p.numel() for p in _m.parameters()) == 1634720)
+''')
+
+GPT4_NOSCALE = GPT4.replace(SCALE + '\n', '').replace('            # residual layers add up; scale by 1/sqrt(number of residual layers)\n', '')
+M1 = '            # your code: normal init with std, and zero the bias if there is one\n            pass'
+M2 = '            # your code: normal init with std 0.02\n            pass'
+V.step(kind='mac', id='d3', part='D', at='1:15:16', title='Init: normal with std 0.02, zero biases',
+  say='In <code>_init_weights</code>, give each Linear weight a normal init with std <code>std</code>, and set its bias to zeros if it has one. Give each Embedding a normal init with std 0.02.',
+  given=HEAD + CFG + ATTN4 + MLP4 + BLOCK1,
+  box=cut(cut(GPT4_NOSCALE, INIT_LIN, M1), INIT_EMB, M2), blanks=[(M1, INIT_LIN), (M2, INIT_EMB)],
+  hint='Use the in-place functions in <code>torch.nn.init</code>: one draws from a normal, one fills with zeros. <code>lm_head</code> has no bias, so test for None.',
+  holes='''            torch.nn.init.____(module.weight, mean=0.0, std=____)
+            if module.bias is not ____:
+                torch.nn.init.____(module.bias)
+            torch.nn.init.normal_(module.weight, mean=____, std=____)''',
+  checks=TINY_M + '''
+_chk('the position table has std near 0.02', lambda: _close(_m.transformer.wpe.weight.std().item(), 0.02, 0.003))
+_chk('the c_attn weights have std near 0.02', lambda: _close(_m.transformer.h[0].attn.c_attn.weight.std().item(), 0.02, 0.002))
+_chk('every Linear bias starts at zero', lambda: all((mm.bias == 0).all() for mm in _m.modules() if isinstance(mm, nn.Linear) and mm.bias is not None))
+''')
+
+M = '            # your code: scale std down for the layers that add into the residual stream\n            pass'
+V.step(kind='mac', id='d4', part='D', at='1:20:20', title='Scale down the residual projections',
+  say='If the module has the <code>NANOGPT_SCALE_INIT</code> flag, multiply <code>std</code> by 1 over the square root of 2 times n_layer. Each block adds into the residual stream twice.',
+  given=HEAD + CFG + ATTN4 + MLP4 + BLOCK1,
+  box=cut(GPT4, SCALE, M), blanks=[(M, SCALE)],
+  hint='<code>hasattr</code> tells you if the flag is set. A power of -0.5 is 1 over the square root.',
+  holes='''            if hasattr(module, ____):
+                std *= (____ * self.config.n_layer) ** ____''',
+  checks=TINY_M + '''
+_chk('the attention c_proj has std near 0.02 / sqrt(4) = 0.01', lambda: _close(_m.transformer.h[0].attn.c_proj.weight.std().item(), 0.01, 0.0015))
+_chk('the MLP c_proj has std near 0.01', lambda: _close(_m.transformer.h[1].mlp.c_proj.weight.std().item(), 0.01, 0.001))
+''')
+
+# ---------- Part E: flash attention ----------
+M = '        # your code: y from one fused causal attention call'
+V.step(kind='mac', id='e1', part='E', at='2:05:05', title='Flash attention in one call',
+  say='Replace the four attention lines with one call to <code>F.scaled_dot_product_attention</code>. Tell it the attention is causal, so it masks the future itself.',
+  given=HEAD + CFG,
+  box=cut(ATTN5, SDPA, M), blanks=[(M, SDPA)],
+  hint='It takes q, k and v in the same (B, nh, T, hs) shape you already have. There is a flag for the causal mask, so no <code>bias</code> buffer is needed.',
+  holes='        y = F.____(q, k, v, ____=True)  # flash attention',
+  checks='''
+torch.manual_seed(0)
+_a = CausalSelfAttention(GPTConfig(block_size=8, vocab_size=100, n_layer=1, n_head=2, n_embd=16))
+_x = torch.randn(2, 8, 16)
+def _manual(a, x):
+    B, T, C = x.size()
+    q, k, v = a.c_attn(x).split(C, dim=2)
+    q, k, v = [t.view(B, T, 2, C // 2).transpose(1, 2) for t in (q, k, v)]
+    att = (q @ k.transpose(-2, -1)) * (1.0 / math.sqrt(k.size(-1)))
+    att = att.masked_fill(torch.tril(torch.ones(T, T)) == 0, float("-inf"))
+    y = F.softmax(att, dim=-1) @ v
+    return a.c_proj(y.transpose(1, 2).contiguous().view(B, T, C))
+_chk('the output has shape (2, 8, 16)', lambda: tuple(_a(_x).shape) == (2, 8, 16))
+_chk('it gives the same output as the masked attention from step a5', lambda: torch.allclose(_a(_x), _manual(_a, _x), atol=1e-5))
+''')
+
+# ---------- Part F: GPT-3 training settings ----------
+STEP_GIVEN = MODEL5 + BATCH + '''
+torch.manual_seed(1337)
+model = GPT(''' + TINY + ''')
+logits, loss = model(x, y)
+loss.backward()
+# not in the lecture: the gradient norm before clipping, for the checks
+_norm_before = torch.sqrt(sum((p.grad ** 2).sum() for p in model.parameters()))'''
+CLIP = 'norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)'
+V.step(kind='mac', id='f1', part='F', at='2:17:42', title='Clip the global gradient norm at 1.0',
+  say='After <code>backward</code>, clip the gradients of all parameters so that their global norm is at most 1.0. Keep the norm that the call returns in <code>norm</code>.',
+  given=STEP_GIVEN,
+  box='# your code: clip the gradients and keep the norm\n',
+  blanks=[('# your code: clip the gradients and keep the norm', CLIP)],
+  hint='The function lives in <code>torch.nn.utils</code>. Its name ends in an underscore because it changes the gradients in place.',
+  holes='norm = torch.nn.utils.____(model.____(), ____)',
+  checks='''
+_chk('norm is the global norm from before the clip', lambda: _close(float(norm), _norm_before.item(), 1e-4))
+_chk('the global gradient norm is now 1.0', lambda: _close(torch.sqrt(sum((p.grad ** 2).sum() for p in model.parameters())).item(), 1.0, 1e-4))
+''')
+
+WARM = '''    if it < warmup_steps:
+        return max_lr * (it + 1) / warmup_steps'''
+CAP = '''    if it > max_steps:
+        return min_lr'''
+COS = '''    decay_ratio = (it - warmup_steps) / (max_steps - warmup_steps)
+    assert 0 <= decay_ratio <= 1
+    coeff = 0.5 * (1.0 + math.cos(math.pi * decay_ratio))  # coeff starts at 1 and goes to 0
+    return min_lr + coeff * (max_lr - min_lr)'''
+GETLR = '''def get_lr(it):
+    # 1) linear warmup for warmup_iters steps
+''' + WARM + '''
+    # 2) if it > lr_decay_iters, return min learning rate
+''' + CAP + '''
+    # 3) in between, use cosine decay down to min learning rate
+''' + COS + '\n'
+LR_GIVEN = '''import math
+max_lr = 6e-4
+min_lr = max_lr * 0.1
+warmup_steps = 10
+max_steps = 50'''
+MW = '    # your code: the warmup line'
+MC = '    # your code: after max_steps'
+V.step(kind='here', id='f2', part='F', at='2:24:18', title='get_lr: linear warmup, and a floor at the end',
+  say='During warmup, return max_lr times (it + 1) over warmup_steps. After <code>max_steps</code>, return <code>min_lr</code>.',
+  given=LR_GIVEN,
+  box=cut(cut(GETLR, WARM, MW), CAP, MC), blanks=[(MW, WARM), (MC, CAP)],
+  hint='Each part is an <code>if</code> with a <code>return</code>. The +1 makes step 0 use a small rate, not 0.',
+  holes='''    if it < ____:
+        return max_lr * (____) / warmup_steps
+    if it > ____:
+        return ____''',
+  checks='''
+_chk('get_lr(0) is a tenth of max_lr', lambda: _close(get_lr(0), 6e-5, 1e-12))
+_chk('get_lr(4) is half of max_lr', lambda: _close(get_lr(4), 3e-4, 1e-12))
+_chk('get_lr(60), after the end, is min_lr', lambda: _close(get_lr(60), 6e-5, 1e-12))
+''')
+
+M = '    # your code: decay_ratio, coeff and the cosine learning rate'
+V.step(kind='here', id='f3', part='F', at='2:24:26', title='get_lr: cosine decay from max_lr to min_lr',
+  say='Between warmup and <code>max_steps</code>, work out how far along the decay you are, from 0 to 1. Turn that into a cosine coefficient from 1 to 0, and return the rate between min_lr and max_lr.',
+  given=LR_GIVEN,
+  box=cut(GETLR, COS, M), blanks=[(M, COS)],
+  hint='The coefficient is half of (1 + cos(pi times the ratio)). It is 1 at the start of the decay and 0 at the end.',
+  holes='''    decay_ratio = (it - ____) / (max_steps - ____)
+    assert 0 <= decay_ratio <= 1
+    coeff = 0.5 * (1.0 + math.cos(math.pi * ____))  # coeff starts at 1 and goes to 0
+    return min_lr + ____ * (max_lr - min_lr)''',
+  checks='''
+_chk('get_lr(10), the start of the decay, is max_lr', lambda: _close(get_lr(10), 6e-4, 1e-12))
+_chk('get_lr(30), half way, is 3.3e-4', lambda: _close(get_lr(30), 3.3e-4, 1e-12))
+_chk('get_lr(50), the end, is min_lr', lambda: _close(get_lr(50), 6e-5, 1e-12))
+''')
+
+DECAY = '''        decay_params = [p for n, p in param_dict.items() if p.dim() >= 2]
+        nodecay_params = [p for n, p in param_dict.items() if p.dim() < 2]'''
+CONF = '''
+class GPT(GPT):
+
+    def configure_optimizers(self, weight_decay, learning_rate, device_type):
+        # start with all of the candidate parameters (that require grad)
+        param_dict = {pn: p for pn, p in self.named_parameters()}
+        param_dict = {pn: p for pn, p in param_dict.items() if p.requires_grad}
+        # create optim groups. Any parameters that is 2D will be weight decayed, otherwise no.
+''' + DECAY + '''
+        optim_groups = [
+            {'params': decay_params, 'weight_decay': weight_decay},
+            {'params': nodecay_params, 'weight_decay': 0.0}
+        ]
+        optimizer = torch.optim.AdamW(optim_groups, lr=learning_rate, betas=(0.9, 0.95), eps=1e-8)
+        return optimizer
+'''
+M = '        # your code: decay_params (2D and up) and nodecay_params (the rest)'
+V.step(kind='mac', id='f4', part='F', at='2:30:10', title='Weight decay only on the 2D parameters',
+  say='Split the parameters into two lists. <code>decay_params</code> holds every tensor with 2 or more dimensions. <code>nodecay_params</code> holds the rest: biases and LayerNorm weights.',
+  given=MODEL5,
+  box=cut(CONF, DECAY, M), blanks=[(M, DECAY)],
+  hint='A tensor tells you its number of dimensions with <code>.dim()</code>. Loop over <code>param_dict.items()</code> in a list comprehension.',
+  holes='''        decay_params = [p for n, p in param_dict.items() if p.____() >= ____]
+        nodecay_params = [p for n, p in param_dict.items() if p.____() < ____]''',
+  checks='''
+torch.manual_seed(0)
+_m = GPT(''' + TINY + ''')
+_g = _m.configure_optimizers(weight_decay=0.1, learning_rate=6e-4, device_type='cpu').param_groups
+_chk('10 weight tensors get weight decay 0.1', lambda: len(_g[0]['params']) == 10 and _g[0]['weight_decay'] == 0.1)
+_chk('18 bias and LayerNorm tensors get no weight decay', lambda: len(_g[1]['params']) == 18)
+_chk('the LayerNorm weight of ln_f is in the no-decay group', lambda: any(p is _m.transformer.ln_f.weight for p in _g[1]['params']))
+''')
+
+ACC_ANS = '''    loss = loss / grad_accum_steps
+    loss_accum += loss.detach()
+    loss.backward()'''
+ACC = '''optimizer.zero_grad()
+loss_accum = 0.0
+for micro_step in range(grad_accum_steps):
+    x, y = train_loader.next_batch()
+    logits, loss = model(x, y)
+''' + ACC_ANS + '\n'
+M = '    # your code: scale the loss, add it to loss_accum, backward'
+V.step(kind='mac', id='f5', part='F', at='2:44:23', title='Gradient accumulation: divide the loss',
+  say='In each micro step, divide the loss by <code>grad_accum_steps</code>. Add a detached copy to <code>loss_accum</code>, then backpropagate. The gradients then match one big batch.',
+  given=MODEL5 + LOADER + '''
+torch.manual_seed(1337)
+model = GPT(''' + TINY + ''')
+optimizer = torch.optim.AdamW(model.parameters(), lr=6e-4)
+train_loader = DataLoaderLite(B=2, T=32)
+grad_accum_steps = 4  # 4 micro batches of 2 x 32 tokens make one batch of 256 tokens''',
+  box=cut(ACC, ACC_ANS, M), blanks=[(M, ACC_ANS)],
+  hint='Each micro loss is a mean over its own batch. Backward adds the gradients up, so scale each loss first. <code>detach()</code> keeps loss_accum out of the graph.',
+  holes='''    loss = loss / ____
+    loss_accum += loss.____()
+    loss.____()''',
+  checks='''
+_X = train_loader.tokens[:257][:-1].view(8, 32)
+_Y = train_loader.tokens[:257][1:].view(8, 32)
+_full = model(_X, _Y)[1]
+_chk('loss_accum is the mean loss of the 256 tokens', lambda: _close(float(loss_accum), _full.item(), 1e-4))
+_chk('the lm_head gradient matches one batch of 8 x 32', lambda: torch.allclose(model.lm_head.weight.grad, torch.autograd.grad(_full, model.lm_head.weight)[0], atol=1e-6))
+''')
+
