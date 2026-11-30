@@ -576,7 +576,8 @@ STEPVIS['5:b4'] = n => {
   LIVE_UPD.push(() => pl.rest());
   return P.box;
 };
-const R1_B4W = /\bdcounts\s*=(?!.*\bdcounts\b)(?=.*\bdcounts_sum\b)/;
+// the mistake: a line sets dcounts to branch 2 alone, and no later line sets or adds to dcounts
+const R1_B4W = /^dcounts\s*=(?!.*\bdcounts\b)(?!.*\b(counts_sum_inv|dprobs)\b)(?=.*\bdcounts_sum\b)(?![^]*\ndcounts\s*(\+?=|\.add_))/m;
 UNLOCK['5:b4'] = {beats: [
   [/\bdcounts\s*=\s*(?!dcounts\b)(?=.*\bcounts_sum_inv\b)(?=.*\bdprobs\b)/],
   [/\bdcounts_sum\s*=(?=.*\bcounts_sum\b)(?=.*\bdcounts_sum_inv\b)/],
@@ -744,13 +745,15 @@ STEPVIS['5:b6'] = n => {
     SP.fade(mG, at(2, 2, [0, 0.2]));
     mD.forEach((c, i) => c && SP.fade(c, at(2, 2, [0.08 * i, 0.4 + 0.08 * i])));
     const mine = own && own.length === 32 ? own : null, big = mine ? Math.max(...mine.map(Math.abs)) : 0;
-    mT.textContent = mine ? 'your dlogit_maxes: all |x| ' + (big < 1e-5 ? '< 1e−5' : '= ' + big.toFixed(5)) : 'dlogit_maxes: all about 1e−9';
+    mT.textContent = mine ? 'your dlogit_maxes: all |x| ' + (big < 1e-5 ? '< 1e−5' : '= ' + big.toFixed(5)) : 'dlogit_maxes: all below 1e−8';
     mT.setAttribute('fill', mine && big >= 1e-5 ? C_.R : C_.Y); SP.fade(mT, at(2, 3));
     SP.fade(OH.g, at(3, 0)); SP.fade(ohT, at(3, 0)); SP.fade(hotB, at(3, 2));
     const e3 = at(3, 1);
     drop.setAttribute('cx', SP.mix(RE - 0.4, rx(imax) + RW / 2, e3)); drop.setAttribute('cy', -SP.mix(MY, DY - 0.05, e3)); SP.fade(drop, k === 3 && mv === 1 ? 1 : 0);
     SP.fade(dropT, d3); SP.fade(maxR, d3);
     R1_own(src, n, 'b6', ['dlogit_maxes', 'dlogits'], R1_REF + ', row 0');
+    const okT = R1_checks(n, 'b6'), badT = okT ? ['dlogit_maxes', 'dlogits'].filter((_, i) => okT[i] === false || okT[i + 2] === false) : [];
+    if (badT.length) { src.textContent = 'your run: ' + badT.join(', ') + ' wrong, see the checks'; src.setAttribute('fill', R1_C.R); }
   }
   const pl = R1_plays(P, frame, {1: [[900, 0, 300], [300, 1]], 2: [[800, 0, 300], [400, 1, 300], [800, 2, 300], [300, 3]], 3: [[600, 0, 300], [800, 1, 300], [400, 2]]},
     k => { if (k === 2) P.say('A shift of the row moves no probability, so the sum is <em>' + R1_e(DLM[0]) + '</em>: zero.'); });
@@ -765,7 +768,7 @@ UNLOCK['5:b6'] = {beats: [
   [/\bdlogit_maxes\s*=(?=.*-)(?=.*\bsum\b).*\bdnorm_logits\b/],
   [/\bdlogits\s*(\+=|=\s*dlogits\s*\+).*(one_hot|argmax|indices|\bmax\b)/, /\bdlogits\s*\+=\s*[A-Za-z_]\w*\s*$/m]],
   show: ['dlogits = dnorm_logits.clone()', 'dlogit_maxes = (-dnorm_logits).sum(1, keepdim=True)', 'dlogits += F.one_hot(logits.max(1).indices, num_classes=logits.shape[1]) * dlogit_maxes'],
-  checks: [2, 3]};
+  checks: [2, 3, 2, 3]};
 
 // ---------- b7 · dh, dW2, db2: back through a matmul (0:50:09) ----------
 // Idea: the backward of a matmul is a matmul. Each gradient has the shape of its tensor, and only one arrangement of

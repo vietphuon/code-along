@@ -161,213 +161,192 @@ function Q1_hidden(P) {
   return {g, set, satL, map: {x0: MX0, x1: MX1, y0: MY0, y1: MY1}};
 }
 
-// ---------- a1 · The forward pass of the part 2 MLP (0:02:05) ----------
-// Idea: the same net as part 2, tidied; this video looks inside it. Follow one example through the six lines.
-// Quote: "we have the same neural net with 11,000 parameters" (0:02:10).
-// Redone 8 Nov in the 3:f2 look (owner pick "Restyle: A"): each tensor is a bracketed matrix of real numbers, shortened
-// with dots, with its shape on a brace. One example (a row of the batch) goes through: emb (3 rows of C), embcat (one row
-// of 30), embcat @ W1 + b1 with a yellow row and column and the sum for hpreact[2], tanh squeezes the numbers into -1..1,
-// all 200 h as a strip (white where |h| > 0.99, the setup for c1), h @ W2 + b2 with the sum for the true letter, the red loss.
-// Weights: panels/v4-a1w.json (PANELDATA['a1w']), real slices of W1, b1, W2, b2 at init, from visuals/a1redo/a1_data.py.
+// ---------- a1 · The forward pass of the part 2 MLP (0:02:05): one animation, picked C3E (16 Nov) ----------
+// Beats 1-4: one row per line; the name a line makes moves into the next header line.
+// Beat 5: the rows close up under the header, the 27 logits grow out of h.
+// Beat 6: the logits row stays; softmax grows probs under it; the label flies to its slot; -log p; then 32 bars of -log p and their mean, the loss.
 STEPVIS['4:a1'] = n => {
-  const E = (Q1_D.a1 || {}).ex || [], LOSS = (Q1_D.a1 || {}).loss || 27.8817, C_ = Q1_C, WH = SP.WHITE, F = SP.SERIF, G = '#BBBBBB', D_ = '#888888';
-  const A = PANELDATA['a1w'] || {W1: [], W1J: [], b1: [], W2: [], b2: [], W2y: {}, J: 2};
-  const P = stepPanel(['emb = C[Xb]', 'embcat', 'hpreact', 'h = tanh', 'logits', 'loss'], 'Point at a number to read it.', k => pl.go(k));
+  const A1 = Q1_D.a1 || {}, E = A1.ex || [], LOSS = A1.loss || 27.8817, NLL = A1.nll || [], C_ = Q1_C, WH = SP.WHITE;
+  const P = stepPanel(['emb = C[Xb]', 'embcat', 'hpreact', 'h = tanh', 'logits', 'loss'], 'Point at a cell to read it.', k => pl.go(k));
   P.zero = true;
-  const src = Q1_map(P, 'loss');
-  let ex = 2;   // row 2, "lly" -> ".": a row with a high loss, as the batch has
-  const heads = Q1_heads(P, [
-    [['Xb[' + ex + ']', C_.W]],
-    [['emb = C[Xb]', C_.Y], ['   # (32, 3, 10)', D_]],
-    [['embcat = emb.view(emb.shape[0], -1)', C_.Y], ['   # (32, 30)', D_]],
-    [['hpreact = embcat @ W1 + b1', C_.Y], ['   # (32, 200)', D_]],
-    [['h = torch.tanh(hpreact)', C_.Y], ['   # (32, 200)', D_]],
-    [['logits = h @ W2 + b2', C_.Y], ['   # (32, 27)', D_]],
-    [['loss = F.cross_entropy(logits, Yb)', C_.R]]]);
-  const NAMES = ['emb', 'embcat', 'hpreact', 'h', 'logits', 'loss'], SHAPES = ['(32, 3, 10)', '(32, 30)', '(32, 200)', '(32, 200)', '(32, 27)', '()'];
-  const txt = (s, x, y, fs, c, a, g) => P.text(s, x, y, fs, c || WH, F, a || 'middle', g);
-  const put = (e, x, y) => { e.setAttribute('x', x); e.setAttribute('y', -y); };
-  const brk = (x0, x1, yt, yb, g) => [[x0 + 0.09, x0], [x1 - 0.09, x1]].forEach(([a, b]) => P.el('path', {d: 'M' + a + ' ' + -yt + 'H' + b + 'V' + -yb + 'H' + a, fill: 'none', stroke: WH, 'stroke-width': 0.028}, g));
-  const box = g => SP.rect(P, 0, 0, 0, 0, {fill: 'none', stroke: C_.Y, 'stroke-width': 0.035}, g);
-  const boxAt = (r, x, top, w, h) => { r.setAttribute('x', x); r.setAttribute('y', -top); r.setAttribute('width', w); r.setAttribute('height', h); };
-  const tanhV = v => Math.tanh(v || 0), hcol = v => Math.abs(v) > 0.99 ? WH : SP.vc(v, 1);
-  const keyed = (e, k) => { e.dataset.c = k; e.style.cursor = 'pointer'; return e; };
-  // the three characters of the example, always on top
-  const topG = P.group(), chT = [0, 1, 2].map(j => txt('', -3.65 + j * 3.95, 2.72, 36, C_.W, 'middle', topG)), yT = txt('', 6.2, 2.72, 36, C_.Y, 'start', topG);
-
-  // scene 1: emb[i] is 3 rows of C, 10 numbers each (shown: 0, 1, dots, 9)
-  const S1 = {x0: -2.6, cw: 1.3, ry: [1.8, 1.15, 0.5]}, EC = [0, 1, null, 9];
-  const g1 = P.group(), s1x = ci => S1.x0 + (ci + 0.5) * S1.cw;
-  brk(S1.x0, S1.x0 + 4 * S1.cw, S1.ry[0] + 0.28, S1.ry[2] - 0.28, g1);
-  EC.forEach((q, ci) => { if (q !== null) txt(String(q), s1x(ci), 2.22, 20, D_, 'middle', g1); });
-  const rowHead = [0, 1, 2].map(r => txt('', S1.x0 - 0.2, S1.ry[r], 24, G, 'end', g1));
-  S1.ry.forEach(y => SP.hdots(P, s1x(2), y, g1));
-  SP.brace(P, S1.x0, S1.ry[2] - 0.36, S1.x0 + 4 * S1.cw, S1.ry[2] - 0.36, 'emb[' + ex + ']: 3 × 10', {parent: g1, fs: 26, depth: 0.14, gap: 0.2});
-  const g1b = g1.lastChild;   // the brace group, for the row number
-  // scene 2: embcat[i], one row of 30 (shown: 0, 1, dots, 9 | 10, 11, dots, 19 | 20, 21, dots, 29)
-  const S2 = {x0: -6.3, cw: 1.05, y: -0.95}, ES = [0, 1, null, 9, 10, 11, null, 19, 20, 21, null, 29], s2x = si => S2.x0 + (si + 0.5) * S2.cw;
-  const g2 = P.group();
-  brk(S2.x0, S2.x0 + ES.length * S2.cw, S2.y + 0.28, S2.y - 0.28, g2);
-  ES.forEach((q, si) => { if (q === null) SP.hdots(P, s2x(si), S2.y, g2); else txt(String(q), s2x(si), S2.y + 0.48, 20, D_, 'middle', g2); });
-  const b2 = SP.brace(P, S2.x0, S2.y - 0.36, S2.x0 + ES.length * S2.cw, S2.y - 0.36, '', {parent: g2, fs: 26, depth: 0.14, gap: 0.2});
-  // the 9 emb numbers on screen; they move from scene 1 to scene 2, then three of them to scene 3
-  const fly = [];
-  [0, 1, 2].forEach(r => [0, 1, 3].forEach(ci => { const i = r * 10 + EC[ci]; fly.push({r, ci, i, si: r * 4 + ci, e: keyed(txt('', 0, 0, 26, WH, 'middle'), 'emb:' + i)}); }));
-
-  // scene 3: embcat @ W1 + b1 = hpreact, with the row and the column of hpreact[J]
-  const J = A.J || 2, S3 = {ex0: -6.95, ecw: 0.7, y: 0.9, at: -3.83, wx0: -3.5, wcw: 0.78, rows: [0.9, 0.4, -0.1, -0.6], eq: 1.55, hx0: 1.85, hcw: 0.8, b1y: -0.25, idx: 1.4};
-  const E3 = [0, 1, null, 29], RW = [0, 1, null, 3], KC = [0, 1, 2, 3, null, 199], KI = [0, 1, 2, 3, null, 4];   // RW and KI: rows and columns of the stored W1 slice
-  const e3x = ci => S3.ex0 + (ci + 0.5) * S3.ecw, w3x = ci => S3.wx0 + (ci + 0.5) * S3.wcw, h3x = ci => S3.hx0 + (ci + 0.5) * S3.hcw;
-  const g3 = P.group();
-  brk(S3.ex0, S3.ex0 + 4 * S3.ecw, S3.y + 0.26, S3.y - 0.26, g3); SP.hdots(P, e3x(2), S3.y, g3);
-  E3.forEach((q, ci) => { if (q !== null) txt(String(q), e3x(ci), S3.idx, 20, D_, 'middle', g3); });
-  txt('embcat[' + ex + ']', S3.ex0 + 2 * S3.ecw, 1.82, 26, WH, 'middle', g3);
-  SP.brace(P, S3.ex0, S3.y - 0.34, S3.ex0 + 4 * S3.ecw, S3.y - 0.34, '(1, 30)', {parent: g3, fs: 26, depth: 0.14, gap: 0.2});
-  txt('@', S3.at, S3.y, 30, WH, 'middle', g3); txt('=', S3.eq, S3.y, 34, WH, 'middle', g3);
-  brk(S3.wx0, S3.wx0 + 6 * S3.wcw, 1.16, -0.86, g3); txt('W1', S3.wx0 + 3 * S3.wcw, 1.82, 26, WH, 'middle', g3);
-  SP.brace(P, S3.wx0, -0.94, S3.wx0 + 6 * S3.wcw, -0.94, '30 × 200', {parent: g3, fs: 26, depth: 0.14, gap: 0.2});
-  KC.forEach((q, ci) => { if (q === null) return; txt(String(q), w3x(ci), S3.idx, 20, D_, 'middle', g3); txt(String(q), h3x(ci), S3.idx, 20, D_, 'middle', g3); });
-  RW.forEach((ri, r) => KC.forEach((q, ci) => { const x = w3x(ci), y = S3.rows[r]; if (ri === null) { if (q !== null) SP.vdots(P, x, y, g3); return; } if (q === null) { SP.hdots(P, x, y, g3); return; }
-    const v = ((A.W1 || [])[ri] || [])[KI[ci]] || 0; txt(SP.sgn(v, 1), x, y, 22, SP.vc(v, 2), 'middle', g3); }));
-  RW.forEach((ri, r) => { if (ri !== null) txt(String([0, 1, 2, 29][ri]), S3.wx0 - 0.22, S3.rows[r], 20, D_, 'end', g3); });
-  brk(S3.hx0, S3.hx0 + 6 * S3.hcw, S3.y + 0.26, S3.y - 0.26, g3); txt('hpreact[' + ex + ']', S3.hx0 + 3 * S3.hcw, 1.82, 26, WH, 'middle', g3); SP.hdots(P, h3x(4), S3.y, g3);
-  txt('+ b1', S3.hx0 - 0.1, S3.b1y, 22, C_.Y, 'end', g3);
-  KC.forEach((q, ci) => { if (q === null) SP.hdots(P, h3x(ci), S3.b1y, g3); else { const v = (A.b1 || [])[KI[ci]] || 0; txt(SP.sgn(v, 1), h3x(ci), S3.b1y, 20, SP.vc(v, 2), 'middle', g3); } });
-  SP.brace(P, S3.hx0, -0.6, S3.hx0 + 6 * S3.hcw, -0.6, '(1, 200), b1 already in', {parent: g3, fs: 24, depth: 0.14, gap: 0.2});
-  const rBox = box(g3), cBox = box(g3), hBox = box(g3);
-  const sum3 = [txt('', -6.9, -1.85, 24, C_.Y, 'start', g3), txt('', -6.9, -2.3, 24, C_.Y, 'start', g3)];
-  const hp3 = KC.map((q, ci) => q === null ? null : keyed(txt('', 0, 0, 22, WH, 'middle'), 'hpreact:' + q));
-
-  // scene 4: tanh squeezes hpreact into -1..1; all 200 h as a strip, white where |h| > 0.99
-  const S4 = {x0: -3.6, cw: 1.2, y1: 1.65, y2: 0.55, sx: -6.0, sw: 12 / 200, sy: -0.75, sh: 0.36};
-  const h4x = ci => S4.x0 + (ci + 0.5) * S4.cw, g4 = P.group();
-  [S4.y1, S4.y2].forEach((y, j) => { brk(S4.x0, S4.x0 + 6 * S4.cw, y + 0.26, y - 0.26, g4); SP.hdots(P, h4x(4), y, g4); txt(j ? 'h' : 'hpreact', S4.x0 - 0.2, y, 26, j ? C_.Y : WH, 'end', g4); });
-  KC.forEach((q, ci) => { if (q !== null) txt(String(q), h4x(ci), S4.y1 + 0.48, 20, D_, 'middle', g4); });
-  const tArr = P.el('g', {}, g4); Q1_arrow(P, S4.x0 + 6 * S4.cw + 0.35, S4.y1, S4.x0 + 6 * S4.cw + 0.35, S4.y2 + 0.05, WH, tArr); txt('tanh', S4.x0 + 6 * S4.cw + 0.55, (S4.y1 + S4.y2) / 2, 26, C_.Y, 'start', tArr);
-  const stripG = P.el('g', {}, g4), strip = [...Array(200)].map((_, q) => keyed(SP.rect(P, S4.sx + q * S4.sw + 0.004, S4.sy + S4.sh / 2, S4.sw - 0.008, S4.sh, {}, stripG), 'h:' + q));
-  SP.brace(P, S4.sx, S4.sy - S4.sh / 2 - 0.06, S4.sx + 12, S4.sy - S4.sh / 2 - 0.06, 'h[' + ex + '], all 200 numbers', {parent: stripG, fs: 26, depth: 0.14, gap: 0.2});
-  const satT = txt('', 6.0, S4.sy - 0.95, 26, G, 'end', stripG);
-  const h4 = KC.map((q, ci) => q === null ? null : keyed(txt('', 0, 0, 22, WH, 'middle'), 'h:' + q));
-
-  // scene 5: h @ W2 + b2 = logits, with the column of the true letter. Built per true letter (the columns change).
-  const S5 = {hx0: -6.95, hcw: 0.78, y: 0.9, at: -1.98, wx0: -1.7, wcw: 0.66, rows: [0.9, 0.4, -0.1, -0.6, -1.1], eq: 2.0, lx0: 2.3, idx: 1.4, b2y: -0.25};
-  const RW2 = [0, 1, 2, null, 3], h5x = ci => S5.hx0 + (ci + 0.5) * S5.hcw;
-  const g5 = P.group(), g5s = {};
-  brk(S5.hx0, S5.hx0 + 6 * S5.hcw, S5.y + 0.26, S5.y - 0.26, g5); SP.hdots(P, h5x(4), S5.y, g5); txt('h[' + ex + ']', S5.hx0 + 3 * S5.hcw, 1.82, 26, WH, 'middle', g5);
-  KC.forEach((q, ci) => { if (q !== null) txt(String(q), h5x(ci), S5.idx, 20, D_, 'middle', g5); });
-  SP.brace(P, S5.hx0, S5.y - 0.34, S5.hx0 + 6 * S5.hcw, S5.y - 0.34, '(1, 200)', {parent: g5, fs: 26, depth: 0.14, gap: 0.2});
-  txt('@', S5.at, S5.y, 30, WH, 'middle', g5);
-  const sum5 = [txt('', -6.9, -2.25, 24, C_.Y, 'start', g5), txt('', -6.9, -2.7, 24, C_.Y, 'start', g5)];
-  const cols5 = y => y <= 2 || y === 26 ? [0, 1, 2, null, 26] : [0, 1, null, y, null, 26];
-  function scene5(y) {
-    if (g5s[y]) return g5s[y];
-    const g = P.el('g', {}, g5), C5 = cols5(y), n5 = C5.length, eqx = S5.wx0 + n5 * S5.wcw + 0.3, lx0 = eqx + 0.3, wx = ci => S5.wx0 + (ci + 0.5) * S5.wcw, lx = ci => lx0 + (ci + 0.5) * S5.wcw;
-    txt('=', eqx, S5.y, 34, WH, 'middle', g);
-    brk(S5.wx0, S5.wx0 + n5 * S5.wcw, 1.16, -1.36, g); txt('W2', S5.wx0 + n5 * S5.wcw / 2, 1.82, 26, WH, 'middle', g);
-    SP.brace(P, S5.wx0, -1.44, S5.wx0 + n5 * S5.wcw, -1.44, '200 × 27', {parent: g, fs: 26, depth: 0.14, gap: 0.2});
-    C5.forEach((c, ci) => { if (c === null) return; txt(Q1_ITOS[c], wx(ci), S5.idx, 22, c === y ? C_.Y : D_, 'middle', g); txt(Q1_ITOS[c], lx(ci), S5.idx, 22, c === y ? C_.Y : D_, 'middle', g); });
-    RW2.forEach((ri, r) => { if (ri !== null) txt(String([0, 1, 2, 199][ri]), S5.wx0 - 0.22, S5.rows[r], 20, D_, 'end', g);
-      C5.forEach((c, ci) => { const x = wx(ci), yy = S5.rows[r]; if (ri === null) { if (c !== null) SP.vdots(P, x, yy, g); return; } if (c === null) { SP.hdots(P, x, yy, g); return; }
-        const v = ((A.W2 || [])[ri] || [])[c] || 0; txt(SP.sgn(v, 1), x, yy, 22, SP.vc(v, 2), 'middle', g); }); });
-    brk(lx0, lx0 + n5 * S5.wcw, S5.y + 0.26, S5.y - 0.26, g); txt('logits[' + ex + ']', lx0 + n5 * S5.wcw / 2, 1.82, 26, WH, 'middle', g);
-    txt('+ b2', lx0 - 0.1, S5.b2y, 22, C_.Y, 'end', g);
-    const lg = C5.map((c, ci) => { if (c === null) { SP.hdots(P, lx(ci), S5.y, g); SP.hdots(P, lx(ci), S5.b2y, g); return null; } const v = (A.b2 || [])[c] || 0; txt(SP.sgn(v, 1), lx(ci), S5.b2y, 20, SP.vc(v, 2), 'middle', g); return keyed(txt('', lx(ci), S5.y, 22, WH, 'middle', g), 'logits:' + c); });
-    SP.brace(P, lx0, -0.6, lx0 + n5 * S5.wcw, -0.6, '(1, 27), b2 already in', {parent: g, fs: 24, depth: 0.14, gap: 0.2});
-    const yi = C5.indexOf(y), cB = box(g), lB = box(g), rB = box(g);
-    boxAt(cB, wx(yi) - S5.wcw / 2, 1.16, S5.wcw, 2.52); boxAt(lB, lx(yi) - S5.wcw / 2, S5.y + 0.24, S5.wcw, 0.48); boxAt(rB, S5.hx0 - 0.06, S5.y + 0.24, 6 * S5.hcw + 0.12, 0.48);
-    return (g5s[y] = {g, C5, lg, boxes: [cB, lB, rB]});
+  const T = Q1_T(P), src = Q1_map(P, 'loss');
+  let ex = 2;
+  // ---- the header: one line per beat, cut into pieces so the name a line uses can move into the next line ----
+  const LINES = [['Xb[0]', C_.W], ['emb = C[Xb]', C_.Y], ['embcat = emb.view(emb.shape[0], -1)', C_.Y], ['hpreact = embcat @ W1 + b1', C_.Y],
+    ['h = torch.tanh(hpreact)', C_.Y], ['logits = h @ W2 + b2', C_.Y], ['loss = F.cross_entropy(logits, Yb)', C_.R]];
+  const CARRY = [null, 'Xb', 'emb', 'embcat', 'hpreact', 'h', 'logits'];   // CARRY[k]: the name from line k-1 that line k uses
+  const HX = -6.66, HY = 3.45, HFS = 30 * 0.0115, CW = HFS * 0.6021;     // Menlo advance: 1233 / 2048 em
+  const hexRGB = h => /^#/.test(h) ? SP_HEX(h) : (h.match(/\d+/g) || [0, 0, 0]).map(Number);
+  const mixC = (a, b, e) => { const x = hexRGB(a), y = hexRGB(b); return 'rgb(' + x.map((c, j) => Math.round(SP.mix(c, y[j], e))).join(',') + ')'; };
+  const heads = LINES.map(([s, c], k) => {
+    const g = P.group(), cut = new Set([0, s.length]), roles = [];
+    if (k < 6) { cut.add(CARRY[k + 1].length); roles.push(['out', 0]); }
+    if (k > 0) { const i = s.indexOf(CARRY[k], s.indexOf('=') + 1); cut.add(i); cut.add(i + CARRY[k].length); roles.push(['in', i]); }
+    if (k === 6) { const i = s.indexOf('Yb'); cut.add(i); cut.add(i + 2); roles.push(['yb', i]); }
+    const at = [...cut].sort((a, b) => a - b), segs = [];
+    for (let j = 0; j + 1 < at.length; j++) {
+      const i = at[j], str = s.slice(i, at[j + 1]), r = roles.find(x => x[1] === i), lead = str.length - str.trimStart().length;
+      const t = P.text(str.trim(), HX + (i + lead) * CW, HY, 30, c, SP.MONO, 'start', g);
+      segs.push({t, i: i + lead, role: r ? r[0] : 'rest', c});
+    }
+    return {g, segs, c};
+  });
+  const segOf = (k, role) => heads[k].segs.find(x => x.role === role);
+  const place = (sg, x, dy, o, c) => { sg.t.setAttribute('x', x); sg.t.setAttribute('y', -(HY + dy)); SP.fade(sg.t, o); sg.t.setAttribute('fill', c || sg.c); };
+  function head(k, mv, t, w) {
+    heads.forEach((h, i) => { SP.fade(h.g, i === k || (i === k - 1 && mv === 0 && k > 0) ? 1 : 0); h.segs.forEach(sg => place(sg, HX + sg.i * CW, 0, 1)); });
+    if (!(k > 0 && mv === 0)) return;
+    const e = SP.part(w, t), A = heads[k - 1], B = heads[k];
+    const out = segOf(k - 1, 'out'), inn = segOf(k, 'in'), fi = Math.max(0, (e - 0.5) / 0.5);
+    A.segs.forEach(sg => { if (sg !== out) place(sg, HX + sg.i * CW, 0.2 * e, 1 - Math.min(1, e * 2.2)); });
+    place(out, HX + SP.mix(out.i, inn.i, e) * CW, -0.34 * Math.sin(Math.PI * e), 1, mixC(A.c, B.c, e));
+    B.segs.forEach(sg => { if (sg !== inn) place(sg, HX + sg.i * CW, -0.2 * (1 - fi), fi); });
+    place(inn, HX + inn.i * CW, 0, e >= 1 ? 1 : 0);
   }
-
-  // scene 6: the 27 logits as his list with bars, the true row boxed, and the loss
-  const lgG = P.group(); let LI = null, lgRows = '';
-  const lossT = txt('', -5.9, -1.15, 76, C_.R, 'start'), rowT = txt('', -5.9, -2.0, 30, G, 'start');
-  function buildList(y) {
-    if (lgRows === String(y)) return;
-    lgRows = String(y); lgG.textContent = '';
-    LI = Q1_list(P, Q1_rows([y], 5), {parent: lgG, pitch: 0.42, colw: 1.2, fs: 28, d: 1, bw: 1.6, scale: 1.6 / 40, hot: y});
-    SP.to(LI.g, 1.1, 0.7);
-  }
-  let ownLoss = null, ownShape = [];
-  const val = (key, i) => { const e = E[ex] || {emb: [], hp: [], lg: []}; return key === 'emb' || key === 'embcat' ? e.emb[i] : key === 'hpreact' ? e.hp[i] : key === 'h' ? Math.tanh(e.hp[i]) : e.lg[i]; };
-  const sceneOp = (at, s, k) => k < s ? 0 : k === s ? at(s, 0, [0, 0.35]) : k === s + 1 ? 1 - at(s + 1, 0, [0, 0.35]) : 0;
+  // ---- the four rows of one example, as v41 ----
+  const X0 = -5.45, WID = 12.2, RY = [2.0, 1.0, 0.05, -0.9], CH = 0.36, NY = [2.3, 1.98, 1.66, 1.28];   // NY: where the rows close up in beat 5
+  const NAMES = ['emb', 'embcat', 'hpreact', 'h', 'logits', 'loss'], SHAPES = ['(32, 3, 10)', '(32, 30)', '(32, 200)', '(32, 200)', '(32, 27)', '()'], sw = s => s.replace(/[()]/g, '').replace(/, /g, ' × ');
+  const all = P.group(), rowG = RY.map(() => P.el('g', {}, all));
+  const chT = [0, 1, 2].map(j => T('', X0 + j * 3.95 + 1.8, 2.72, 36, C_.W, 'middle', all));
+  const yT = T('', X0 + 3 * 3.95 - 0.2, 2.72, 36, C_.Y, 'start', all);
+  const cells = (g, N, x0, w, gap, y, key) => [...Array(N)].map((_, i) => { const r = SP.rect(P, x0 + i * w + (gap ? Math.floor(i / 10) * gap : 0), y + CH / 2, w, CH, {}, g); r.dataset.c = key + ':' + i; return r; });
+  const embC = cells(rowG[0], 30, X0, 0.36, 0.35, RY[0], 'emb');
+  const catC = cells(rowG[1], 30, X0, 0.36, 0, RY[1], 'embcat');
+  const hpC = cells(rowG[2], 200, X0, WID / 200, 0, RY[2], 'hpreact');
+  const hCG = P.el('g', {id: 'c3-hrow'}, rowG[3]), hC = cells(hCG, 200, X0, WID / 200, 0, RY[3], 'h');
+  const nameT = RY.map((y, i) => T(NAMES[i], X0 - 0.15, y, 30, C_.Y, 'end', rowG[i]));
+  const BRW = [X0 + 30 * 0.36 + 2 * 0.35, X0 + 30 * 0.36, X0 + WID, X0 + WID];
+  const braces = RY.map((y, i) => { const by = i === 3 ? y - 0.72 : y - CH / 2 - 0.04; return SP.brace(P, X0, by, BRW[i], by, sw(SHAPES[i]), {parent: rowG[i], fs: 26, depth: 0.14, gap: 0.2}); });
+  const NUMS = [0, 1, 2, 3, 4, 5, 198, 199], numX = i => X0 + 0.45 + (i < 6 ? i * 1.25 : 6 * 1.25 + 1.4 + (i - 6) * 1.25);
+  const numG = P.el('g', {}, rowG[3]), numT = NUMS.map((_, i) => T('', numX(i), RY[3] - 0.42, 28, WH, 'middle', numG));
+  SP.hdots(P, numX(5) + 1.3, RY[3] - 0.42, numG);
+  const satT = T('', X0 + WID, RY[3] - 1.2, 26, C_.G, 'end', rowG[3]);
+  // ---- the 27 logits as bars, one per letter in the original order; in beat 6 the probs row under them ----
+  const BW = WID / 27, BY = -0.45, LY = -1.75, LS = 0.035;
+  const ghostG = P.group(), ghosts = [...Array(27)].map(() => { const g = P.el('use', {}, ghostG); g.setAttribute('href', '#c3-hrow'); return g; });
+  const lgAll = P.group(), lgR = [...Array(27)].map((_, j) => { const r = SP.rect(P, X0 + j * BW + 0.05, 0, BW - 0.1, 0, {}, lgAll); r.dataset.c = 'logits:' + j; return r; });
+  const lgBase = P.el('line', {x1: X0, x2: X0 + WID, y1: -BY, y2: -BY, stroke: '#888888', 'stroke-width': 0.018}, lgAll);
+  // in beat 6 the logits row stays, lifts and shrinks; softmax makes a second row, probs, under it
+  const BYU = 0.45, LSU = 0.016, BYP = -1.35, PSP = 1.15;
+  const pAll = P.group(), pR = [...Array(27)].map((_, j) => { const r = SP.rect(P, X0 + j * BW + 0.05, 0, BW - 0.1, 0, {}, pAll); r.dataset.c = 'probs:' + j; return r; });
+  P.el('line', {x1: X0, x2: X0 + WID, y1: -BYP, y2: -BYP, stroke: '#888888', 'stroke-width': 0.018}, pAll);
+  const lgL = Q1_ITOS.map((c, j) => T(c, X0 + (j + 0.5) * BW, LY, 22, C_.D, 'middle', lgAll));
+  const lgName = T('logits', X0 - 0.15, BY, 30, C_.Y, 'end', lgAll), pName = T('probs', X0 - 0.15, BY, 30, C_.Y, 'end', lgAll);
+  const noteT = T('probs = softmax(logits), inside F.cross_entropy', X0 + WID, -2.45, 24, C_.G, 'end');
+  const slotBox = P.el('rect', {fill: 'none', stroke: C_.Y, 'stroke-width': 0.03}), slotT = T('', 0, BYP + 0.4, 28, C_.Y, 'start');
+  const fly = T('.', 0, 0, 36, C_.Y, 'start'), ring = P.el('circle', {r: 0.2, fill: 'none', stroke: C_.Y, 'stroke-width': 0.035});
+  // ---- the batch: 32 bars of -log p, one per row; the loss is their mean (the N2 ending) ----
+  const NB = 32, NX0 = X0, NBW = 8.6 / NB, NBY = -3.88, NS = 0.031, XR = NX0 + 8.6 + 0.35;
+  const nAll = P.group(), nR = [...Array(NB)].map((_, i) => { const r = SP.rect(P, NX0 + i * NBW + 0.03, 0, NBW - 0.06, 0, {}, nAll); r.dataset.c = 'nll:' + i; return r; });
+  P.el('line', {x1: NX0, x2: NX0 + 8.6, y1: -NBY, y2: -NBY, stroke: '#888888', 'stroke-width': 0.018}, nAll);
+  const nTitle = T('−log p, one bar per row', XR, -2.25, 22, C_.G, 'start');
+  const meanL = P.el('line', {x1: NX0, x2: NX0 + 8.6, stroke: C_.R, 'stroke-width': 0.035}), blindL = P.el('line', {x1: NX0, x2: NX0 + 8.6, stroke: C_.G, 'stroke-width': 0.03, 'stroke-dasharray': '0.12 0.09'});
+  const BLIND = Math.log(27), blindT = T('blind guess: ln 27 = ' + BLIND.toFixed(2), XR, NBY + BLIND * NS - 0.07, 22, C_.G, 'start');
+  const rowT = T('', X0 - 0.2, -2.45, 30, C_.G, 'start'), lossT = T('', XR, 0, 44, C_.R, 'start');
+  const meanT = T('the mean of the 32 bars', XR, 0, 22, C_.R, 'start');
+  let ownLoss = null, ownShape = [], from = null;
+  const probs = () => (A1.p || [])[ex] || [];   // the real softmax of this row, from the reference run
+  const pfmt = p => { if (p >= 0.001) return p.toFixed(4); const x = Math.floor(Math.log10(p)), m = p / Math.pow(10, x), sup = s => String(s).replace(/-/g, '⁻').replace(/\d/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]); return m.toFixed(1) + ' × 10' + sup(x); };
+  const val = (key, i) => { const e = E[ex] || {emb: [], hp: [], lg: []}; return key === 'emb' || key === 'embcat' ? e.emb[i] : key === 'hpreact' ? e.hp[i] : key === 'h' ? Math.tanh(e.hp[i]) : key === 'probs' ? probs(e)[i] : e.lg[i]; };
   function frame(k, mv, t) {
-    const at = Q1_A(k, mv, t), e = E[ex] || {x: [0, 0, 0], y: 0, emb: [], hp: [], lg: [], l: 0}, y = e.y;
-    Q1_head(heads, k, mv, t); buildList(y);
-    heads[0].querySelector('text').firstChild.textContent = 'Xb[' + ex + ']';
-    e.x.forEach((c, j) => { chT[j].textContent = Q1_ITOS[c]; chT[j].setAttribute('fill', k === 1 ? C_.Y : C_.W); });
-    yT.textContent = '→ ' + Q1_ITOS[y]; SP.fade(topG, k <= 2 ? 1 : 1 - at(3, 0, [0, 0.35]) + (k === 6 ? 0 : 0));
-    // scene 1 and 2 frames
-    SP.fade(g1, sceneOp(at, 1, k)); SP.fade(g2, k < 2 ? 0 : k === 2 ? at(2, 0, [0.3, 0.7]) : 1 - at(3, 0, [0, 0.35]));
-    rowHead.forEach((h, r) => { h.textContent = "C['" + Q1_ITOS[e.x[r]] + "']"; });
-    g1b.querySelector('text').textContent = 'emb[' + ex + ']: 3 × 10';
-    b2.words.textContent = 'embcat[' + ex + ']: 1 × 30, the 3 rows side by side';
-    fly.forEach(f => {
-      const v = e.emb[f.i] || 0; f.e.textContent = SP.sgn(v, 1); f.e.setAttribute('fill', SP.vc(v, 2));
-      const p1 = [s1x(f.ci), S1.ry[f.r]], p2 = [s2x(f.si), S2.y], k3 = f.i === 0 ? 0 : f.i === 1 ? 1 : f.i === 29 ? 3 : -1, p3 = k3 < 0 ? p2 : [e3x(k3), S3.y];
-      const m2 = at(2, 0, [0.05 + 0.2 * f.r, 0.45 + 0.2 * f.r]), m3 = at(3, 0, [0.1, 0.6]);
-      const p = k < 3 ? SP.mixG(p1, p2, m2) : SP.mixG(p2, p3, m3);
-      put(f.e, p[0], p[1]);
-      SP.fade(f.e, k < 1 ? 0 : k === 1 ? at(1, 0, [0.1 + 0.25 * f.r, 0.4 + 0.25 * f.r]) : k === 2 ? 1 : k === 3 ? (k3 < 0 ? 1 - m3 : 1) : k === 4 ? (k3 < 0 ? 0 : 1 - at(4, 0, [0, 0.35])) : 0);
+    const at = Q1_A(k, mv, t), e = E[ex] || {x: [0, 0, 0], y: 0, emb: [], hp: [], lg: [], l: 0};
+    head(k, mv, t, k <= 4 ? [0, 0.45] : [0, 1]);
+    e.x.forEach((c, j) => { chT[j].textContent = Q1_ITOS[c]; });
+    yT.textContent = '→ ' + Q1_ITOS[e.y];
+    // each row fades in left to right after the header has moved
+    const wave = (list, b, vals, m, white) => list.forEach((r, i) => {
+      const o = at(b, 0, [0.4 + 0.35 * i / list.length, 0.62 + 0.35 * i / list.length]), v = vals(i) || 0;
+      r.setAttribute('fill', white && Math.abs(v) > 0.99 ? C_.W : SP.vc(v, m));
+      SP.fade(r, o); r.setAttribute('stroke', o > 0 && o < 1 ? C_.Y : 'none'); r.setAttribute('stroke-width', 0.02);
     });
-    // scene 3: W1 fades in, hpreact fills left to right while the column box walks, then the sum of hpreact[J]
-    SP.fade(g3, k < 3 ? 0 : k === 3 ? at(3, 0, [0.35, 0.9]) : 1 - at(4, 0, [0, 0.35]));
-    const walk = at(3, 1), ci3 = k > 3 || mv > 1 ? KC.indexOf(J) : Math.min(5, Math.floor(walk * 6)), ciShow = ci3 === 4 ? 5 : ci3;
-    boxAt(rBox, S3.ex0 - 0.06, S3.y + 0.24, 4 * S3.ecw + 0.12, 0.48); boxAt(cBox, w3x(ciShow) - S3.wcw / 2, 1.16, S3.wcw, 2.02); boxAt(hBox, h3x(ciShow) - S3.hcw / 2, S3.y + 0.24, S3.hcw, 0.48);
-    [rBox, cBox, hBox].forEach(b => SP.fade(b, k === 3 && (mv >= 1) ? 1 : 0));
-    const jv = A.W1J || [], term = i => '(' + SP.sgn(e.emb[i] || 0, 2) + ')(' + SP.sgn(jv[i] || 0, 2) + ')';
-    sum3[0].textContent = 'hpreact[' + ex + ', ' + J + '] = embcat[0]·W1[0, ' + J + '] + embcat[1]·W1[1, ' + J + '] + … + embcat[29]·W1[29, ' + J + '] + b1[' + J + ']';
-    sum3[1].textContent = '= ' + term(0) + ' + ' + term(1) + ' + … + ' + term(29) + ' + (' + SP.sgn((A.b1 || [])[KC.indexOf(J)] || 0, 2) + ') = ' + SP.sgn(e.hp[J] || 0, 2);
-    sum3.forEach((s, i) => SP.fade(s, at(3, 2, [0.1 + 0.3 * i, 0.5 + 0.3 * i])));
-    // the hpreact numbers: fill in scene 3, move up in scene 4 and stay there, leave in scene 5
-    hp3.forEach((h, ci) => { if (!h) return; const q = KC[ci], v = e.hp[q] || 0; h.textContent = SP.sgn(v, 1); h.setAttribute('fill', SP.vc(v, 6));
-      const m4 = at(4, 0, [0.1, 0.6]), p = k < 4 ? [h3x(ci), S3.y] : SP.mixG([h3x(ci), S3.y], [h4x(ci), S4.y1], m4); put(h, p[0], p[1]);
-      SP.fade(h, k < 3 ? 0 : k === 3 ? at(3, 1, [0.1 + 0.13 * ci, 0.25 + 0.13 * ci]) : k === 4 ? 1 : k === 5 ? 1 - at(5, 0, [0, 0.35]) : 0); });
-    // scene 4: the h numbers drop from hpreact and squeeze; then the strip of all 200
-    SP.fade(g4, k < 4 ? 0 : k === 4 ? at(4, 0, [0.3, 0.8]) : 1 - at(5, 0, [0, 0.35]));
-    const sq = at(4, 1);
-    h4.forEach((h, ci) => { if (!h) return; const q = KC[ci], u = e.hp[q] || 0, v = SP.mix(u, Math.tanh(u), sq), d = at(4, 1, [0, 0.4]);
-      h.textContent = SP.sgn(v, sq > 0.5 ? 2 : 1); h.setAttribute('fill', sq > 0.95 ? hcol(v) : SP.vc(v, SP.mix(6, 1, sq)));
-      const m5 = at(5, 0, [0.1, 0.6]), base = SP.mixG([h4x(ci), S4.y1], [h4x(ci), S4.y2], d), p = k < 5 ? base : SP.mixG([h4x(ci), S4.y2], [h5x(ci), S5.y], m5); put(h, p[0], p[1]);
-      SP.fade(h, k < 4 ? 0 : k === 4 ? (mv >= 1 ? 1 : 0) : k === 5 ? 1 : k === 6 ? 1 - at(6, 0, [0, 0.35]) : 0); });
-    strip.forEach((r, q) => { const v = Math.tanh(e.hp[q] || 0); r.setAttribute('fill', Math.abs(v) > 0.99 ? WH : SP.vc(v, 1)); SP.fade(r, at(4, 2, [0.05 + 0.5 * q / 200, 0.35 + 0.5 * q / 200])); });
-    SP.fade(stripG.querySelector('g'), at(4, 2, [0.5, 0.9]));
+    wave(embC, 1, i => e.emb[i], 2); wave(catC, 2, i => e.emb[i], 2); wave(hpC, 3, i => e.hp[i], 6); wave(hC, 4, i => Math.tanh(e.hp[i]), 1, true);
+    // beat 5, move 1: the rows close up under the header; their notes go
+    const c = at(5, 1);
+    [embC, catC, hpC].forEach((list, i) => { const d = i < 2 ? at(i + 3, 0, [0, 0.35]) : c, h = CH * SP.mix(1, 0.5, d); list.forEach(r => { r.setAttribute('height', h); }); });
+    rowG.forEach((g, i) => { SP.to(g, 0, SP.mix(0, NY[i] - RY[i], c)); SP.fade(g, k < i + 1 ? 0 : i < 3 && k >= i + 3 ? SP.mix(1, 0.42, i < 2 ? at(i + 3, 0, [0, 0.35]) : c) : 1); });
+    nameT.forEach((x, i) => { x.setAttribute('fill', i + 1 === k ? C_.Y : C_.B); x.setAttribute('font-size', (i < 3 ? SP.mix(30, 22, c) : 30) * 0.0115); });
+    braces.forEach((B, i) => {
+      const o = ownShape[i]; B.words.textContent = sw(o || SHAPES[i]); B.words.setAttribute('fill', o && o !== SHAPES[i] ? C_.R : WH);
+      const a = (i === 3 ? at(4, 2) : at(i + 1, 1)) * (1 - c); SP.fade(B.path, a); SP.fade(B.words, a);
+    });
+    NUMS.forEach((j, i) => { const v = Math.tanh(e.hp[j] || 0); numT[i].textContent = SP.sgn(v, 2); numT[i].setAttribute('fill', Math.abs(v) > 0.99 ? C_.W : C_.D); });
+    SP.fade(numG, at(4, 1) * (1 - c));
     const sat = e.hp.filter(v => Math.abs(Math.tanh(v)) > 0.99).length;
-    satT.textContent = 'white: ' + sat + ' of 200 have |h| > 0.99'; SP.fade(satT, at(4, 2, [0.6, 1]));
-    // scene 5: W2, the logits fill, the column of the true letter and its sum
-    SP.fade(g5, k < 5 ? 0 : k === 5 ? at(5, 0, [0.35, 0.9]) : 1 - at(6, 0, [0, 0.35]));
-    const s5 = scene5(y); Object.keys(g5s).forEach(z => SP.fade(g5s[z].g, +z === y ? 1 : 0));
-    s5.lg.forEach((c, ci) => { if (!c) return; const v = e.lg[s5.C5[ci]] || 0; c.textContent = SP.sgn(v, 1); c.setAttribute('fill', SP.vc(v, 20)); SP.fade(c, at(5, 1, [0.1 + 0.12 * ci, 0.25 + 0.12 * ci])); });
-    s5.boxes.forEach(b => SP.fade(b, at(5, 2, [0, 0.3])));
-    const w2y = (A.W2y || {})[y] || [], ht = q => Math.tanh(e.hp[q] || 0), t5 = q => '(' + SP.sgn(ht(q), 2) + ')(' + SP.sgn(w2y[q] || 0, 2) + ')', L = "'" + Q1_ITOS[y] + "'";
-    sum5[0].textContent = 'logits[' + ex + ', ' + L + '] = h[0]·W2[0, ' + L + '] + h[1]·W2[1, ' + L + '] + … + h[199]·W2[199, ' + L + '] + b2[' + L + ']';
-    sum5[1].textContent = '= ' + t5(0) + ' + ' + t5(1) + ' + … + ' + t5(199) + ' + (' + SP.sgn((A.b2 || [])[y] || 0, 2) + ') = ' + SP.sgn(e.lg[y] || 0, 1);
-    sum5.forEach((s, i) => SP.fade(s, at(5, 2, [0.2 + 0.3 * i, 0.6 + 0.3 * i])));
-    // scene 6: the list, the loss
-    SP.fade(lgG, k < 6 ? 0 : at(6, 0, [0.2, 0.7]));
-    LI.setV(id => e.lg[id] || 0);
-    const Lo = ownLoss === null ? LOSS : ownLoss;
-    lossT.textContent = Lo.toFixed(2); SP.fade(lossT, at(6, 0, [0.4, 1]));
-    rowT.textContent = '−log p(' + Q1_ITOS[y] + ') = ' + e.l.toFixed(1); SP.fade(rowT, at(6, 1));
-    // shapes from the owner's run, as before: red when one is off
-    [b2.words].forEach(w => { const o = ownShape[1]; w.setAttribute('fill', o && o !== SHAPES[1] ? C_.R : WH); });
+    satT.textContent = 'white: ' + sat + ' of 200'; SP.fade(satT, at(4, 2) * (1 - c));
+    // beat 5, move 2: a copy of h slides down and gathers into 27 places; each logit grows there
+    const P6 = probs(e), s = at(6, 1), gm = k === 5 && mv === 2;
+    // each logit uses the whole of h: a faint copy of the h row narrows into each of the 27 places, left to right
+    ghosts.forEach((g, j) => {
+      const u = gm ? SP.part([0.4 * j / 27, 0.4 * j / 27 + 0.35], t) : 0, sx = SP.mix(WID, BW - 0.1, u) / WID, sy = SP.mix(1, 0.12, u);
+      const tx = SP.mix(X0, X0 + j * BW + 0.05, u) - sx * X0, yc = SP.mix(NY[3], BY + 0.03, u);
+      g.setAttribute('transform', 'translate(' + (u === 0 ? 0 : tx) + ' ' + (-yc + sy * RY[3]) + ') scale(' + sx + ' ' + sy + ')');
+      SP.fade(g, gm && u > 0 && u < 1 ? 0.45 : 0);
+    });
+    const lift = at(6, 1, [0, 0.4]), by = SP.mix(BY, BYU, lift), ls = SP.mix(LS, LSU, lift);
+    lgBase.setAttribute('y1', -by); lgBase.setAttribute('y2', -by); lgName.setAttribute('y', -by);
+    lgR.forEach((r, j) => {
+      const g = k < 5 ? 0 : k > 5 || mv > 2 ? 1 : mv < 2 ? 0 : SP.part([0.4 * j / 27 + 0.3, 0.4 * j / 27 + 0.45], t), lv = e.lg[j] || 0;
+      Q1_bar(r, null, by, by + lv * ls * g); SP.fade(r, 1); r.setAttribute('fill', SP.vc(lv, 20));
+    });
+    SP.fade(lgAll, k < 5 ? 0 : k === 5 && mv < 2 ? 0 : k === 5 && mv === 2 ? SP.part([0, 0.05], t) : 1);
+    // probs grow left to right, each one under its own logit
+    pR.forEach((r, j) => { const pv = P6[j] || 0, gp = at(6, 1, [0.4 + 0.4 * j / 27, 0.55 + 0.4 * j / 27]); Q1_bar(r, null, BYP, BYP + pv * PSP * gp); SP.fade(r, gp > 0 ? 1 : 0); r.setAttribute('fill', SP.vc(pv, 1)); });
+    SP.fade(pAll, at(6, 1, [0.35, 0.45]));
+    pName.setAttribute('y', -BYP); SP.fade(lgName, 1); SP.fade(pName, at(6, 1, [0.4, 0.55])); lgName.setAttribute('fill', k === 5 ? C_.Y : C_.B);
+    pName.setAttribute('fill', C_.Y);
+    SP.fade(noteT, s * (1 - at(6, 4, [0, 0.2])));
+    // beat 6, move 2: the label flies from "→ ." to its slot; Yb in the header flashes
+    const u = at(6, 2, [0.15, 0.65]), land = at(6, 2, [0.65, 0.8]), ri = at(6, 2, [0, 0.15]);
+    if (k === 6 && !from) { try { const q = yT.getStartPositionOfChar(2); from = [q.x + 0.06, -q.y]; } catch (er) { from = null; } }
+    const F = from || [X0 + 3 * 3.95 + 0.48, 2.72], G = [X0 + (e.y + 0.5) * BW, LY], Cc = [F[0], G[1] - 0.9];
+    const qb = (a, b, cc) => (1 - u) * (1 - u) * a + 2 * (1 - u) * u * cc + u * u * b;
+    fly.textContent = Q1_ITOS[e.y]; fly.setAttribute('text-anchor', 'middle');
+    fly.setAttribute('x', qb(F[0], G[0], Cc[0])); fly.setAttribute('y', -qb(F[1], G[1], Cc[1])); fly.setAttribute('font-size', SP.mix(36, 28, u) * 0.0115);
+    SP.fade(fly, ri > 0 && land < 1 ? 1 : 0);
+    ring.setAttribute('cx', qb(F[0], G[0], Cc[0])); ring.setAttribute('cy', -(qb(F[1], G[1], Cc[1]) - SP.mix(0.13, 0.1, u))); ring.setAttribute('r', SP.mix(0.2, 0.16, u)); SP.fade(ring, ri * (1 - land));
+    lgL.forEach((x, j) => { const hot = j === e.y && land > 0; x.setAttribute('fill', hot ? C_.Y : C_.D); x.setAttribute('font-size', (hot ? SP.mix(22, 28, land) : 22) * 0.0115); });
+    const yb = segOf(6, 'yb'); if (k === 6 && mv === 2) yb.t.setAttribute('fill', mixC(C_.R, C_.Y, Math.sin(Math.PI * Math.min(1, t / 0.65))));
+    const bx = X0 + e.y * BW + 0.01, top = BYP + 0.62;
+    slotBox.setAttribute('x', bx); slotBox.setAttribute('y', -top); slotBox.setAttribute('width', BW - 0.02); slotBox.setAttribute('height', top - (LY - 0.22)); SP.fade(slotBox, land);
+    slotT.textContent = 'p(' + Q1_ITOS[e.y] + ') = ' + pfmt(P6[e.y] || Math.exp(-e.l));
+    const left = e.y < 14; slotT.setAttribute('text-anchor', left ? 'start' : 'end'); slotT.setAttribute('x', left ? bx + BW + 0.1 : bx - 0.1); SP.fade(slotT, at(6, 2, [0.75, 0.95]));
+    // beat 6, move 3: this row's -log p; move 4: it moves to the side as this row's bar grows, then the other 31 bars
+    const go = at(6, 4, [0, 0.3]);
+    rowT.textContent = (go > 0 ? 'row ' + ex + ': ' : '') + '−log p(' + Q1_ITOS[e.y] + ') = ' + e.l.toFixed(1);
+    rowT.setAttribute('x', SP.mix(X0 - 0.2, XR, go)); rowT.setAttribute('y', -SP.mix(-2.45, -2.6, go)); rowT.setAttribute('font-size', SP.mix(30, 23, go) * 0.0115);
+    rowT.setAttribute('fill', go > 0 ? C_.Y : C_.G); SP.fade(rowT, at(6, 3));
+    SP.fade(nAll, at(6, 4, [0, 0.1])); SP.fade(nTitle, at(6, 4, [0.3, 0.5]));
+    nR.forEach((r, i) => {   // a row with -log p = 0 still shows a thin bar
+      const own = i === ex, gb = own ? at(6, 4, [0.05, 0.3]) : at(6, 4, [0.3 + 0.5 * i / NB, 0.45 + 0.5 * i / NB]);
+      const lev = at(6, 5, [0, 0.3]) * (1 - at(6, 5, [0.6, 0.85])), hv = SP.mix(NLL[i] || 0, LOSS, lev);
+      Q1_bar(r, null, NBY, NBY + Math.max(0.025, hv * NS) * gb); SP.fade(r, gb > 0 ? 1 : 0); r.setAttribute('fill', own ? C_.Y : C_.B);
+    });
+    // move 5: the mean line, the loss; move 6: a blind guess for scale
+    const L = LOSS, my = NBY + L * NS, m5 = at(6, 5, [0.3, 0.5]);   // the bars are the reference batch, so the line is their mean; a learner's own loss shows in the source line
+    meanL.setAttribute('y1', -my); meanL.setAttribute('y2', -my); meanL.setAttribute('x2', NX0 + 8.6 * m5); SP.fade(meanL, m5 > 0 ? 1 : 0);
+    lossT.textContent = L.toFixed(2); lossT.setAttribute('y', -(my - 0.15)); SP.fade(lossT, at(6, 5, [0.45, 0.65]));
+    meanT.setAttribute('y', -(my - 0.45)); SP.fade(meanT, at(6, 5, [0.55, 0.75]));
+    const by6 = NBY + BLIND * NS, b6 = at(6, 6, [0, 0.5]);
+    blindL.setAttribute('y1', -by6); blindL.setAttribute('y2', -by6); SP.fade(blindL, b6); SP.fade(blindT, at(6, 6, [0.3, 0.8]));
     src.textContent = ownLoss === null ? 'reference run: the batch of seed 2147483647, 32 rows' : 'your loss: ' + ownLoss.toFixed(4) + (Math.abs(ownLoss - LOSS) < 1e-3 ? ', the same as the reference' : ', the reference is ' + LOSS.toFixed(4));
     src.setAttribute('fill', ownLoss !== null && Math.abs(ownLoss - LOSS) >= 1e-3 ? C_.R : C_.G);
   }
   function own() { ownLoss = Q1_one(n, 'a1', 'loss'); ownShape = NAMES.map(s => Q1_shape(n, 'a1', s)); }
-  const pl = Q1_plays(P, frame, {1: [[1300, 0, 300]], 2: [[1600, 0, 300]], 3: [[1300, 0, 300], [1800, 1, 300], [1300, 2]], 4: [[1200, 0, 300], [1300, 1, 300], [1100, 2]], 5: [[1200, 0, 300], [1400, 1, 300], [1300, 2]], 6: [[900, 0, 500], [500, 1]]},
+  const pl = Q1_plays(P, frame, {1: [[1600, 0, 300], [500, 1]], 2: [[1600, 0, 300], [500, 1]], 3: [[1700, 0, 300], [500, 1]], 4: [[1700, 0, 300], [600, 1, 200], [500, 2]],
+    5: [[1200, 0, 250], [1000, 1, 300], [3200, 2, 500], [400, 3]], 6: [[1200, 0, 300], [2400, 1, 800], [1600, 2, 900], [700, 3, 600], [2200, 4, 400], [3200, 5, 700], [900, 6]]},
     k => { if (k === 6) P.say('loss <em>' + (ownLoss === null ? LOSS : ownLoss).toFixed(4) + '</em>: the mean of 32 rows'); });
   const exB = Q1_button(P, 'row 2 of 32', () => {
     ex = (ex + 1) % Math.max(E.length, 1); exB.textContent = 'row ' + ex + ' of 32'; exB.setAttribute('aria-pressed', String(ex !== 2));
-    P.svg.querySelectorAll('text').forEach(t => { t.textContent = t.textContent.replace(/(emb|embcat|hpreact|h|logits)\[\d+\]/g, '$1[' + ex + ']'); });
     pl.rest();
     const e = E[ex]; if (e) P.say('Row ' + ex + ': <em>' + e.x.map(c => Q1_ITOS[c]).join('') + '</em> → <em>' + Q1_ITOS[e.y] + '</em>');
   });
   const read = ev => {
-    const h = ev.target.closest && ev.target.closest('[data-h]'), d = ev.target.dataset && ev.target.dataset.c;
-    if (h && h.dataset.h[0] === 'L') { const j = +h.dataset.h.slice(1); P.say("logits[" + ex + ", '" + Q1_ITOS[j] + "'] = <em>" + Q1_f(val('logits', j), 2) + '</em>'); return; }
+    const d = ev.target.dataset && ev.target.dataset.c;
     if (!d || +ev.target.getAttribute('opacity') === 0) { P.say(null); return; }
-    const [key, i] = d.split(':'), v = val(key, +i);
-    P.say(key + '[' + ex + ', ' + (key === 'logits' ? "'" + Q1_ITOS[+i] + "'" : i) + '] = <em>' + Q1_f(v, key === 'h' ? 3 : 2) + '</em>' + (key === 'h' && Math.abs(v) > 0.99 ? ': saturated' : ''));
+    const [key, i] = d.split(':');
+    if (key === 'nll') { P.say('−log p of row ' + i + ' = <em>' + (NLL[+i] || 0).toFixed(2) + '</em>'); return; }
+    const v = val(key, +i), lt = key === 'logits' || key === 'probs';
+    P.say(key + '[' + ex + ', ' + (lt ? "'" + Q1_ITOS[+i] + "'" : i) + '] = <em>' + (key === 'probs' ? pfmt(v) : Q1_f(v, key === 'h' ? 3 : 2)) + '</em>' + (key === 'h' && Math.abs(v) > 0.99 ? ': saturated' : ''));
   };
   P.svg.addEventListener('pointermove', read); P.svg.addEventListener('click', read);
   own(); P.press(0); frame(0, Q1_REST, 1);
@@ -845,13 +824,8 @@ STEPVIS['4:d2'] = n => {
   const scT = T('', -4.15, 2.65, 36, C_.W, 'start');
   const refT = T('yours', -6.45, 2.65, 32, C_.R, 'start');
   // why the gain: the std of h after each of 5 tanh layers, gain 1 (grey) and this gain (yellow). It comes last.
-  const DEEP = (Q1_D.d2 || {}).deep || [], IX = L => 2.45 + L * 0.7, IY = v => -3.35 + v * 1.2, plot = P.group();
-  P.el('line', {x1: 2.25, x2: 5.3, y1: -IY(0), y2: -IY(0), stroke: C_.D, 'stroke-width': 0.02}, plot);
-  // the y axis: what the lines measure, and which shape is good
-  P.el('line', {x1: 2.25, x2: 2.25, y1: -IY(0), y2: -IY(0.9), stroke: C_.D, 'stroke-width': 0.02}, plot);
-  P.el('line', {x1: 2.18, x2: 2.25, y1: -IY(0.5), y2: -IY(0.5), stroke: C_.D, 'stroke-width': 0.02}, plot);
-  T('0', 2.17, IY(0) - 0.07, 20, C_.G, 'end', plot); T('0.5', 2.17, IY(0.5) - 0.07, 20, C_.G, 'end', plot);
-  T('std of h: flat = the signal holds', 2.25, -2.02, 22, C_.G, 'start', plot);
+  const DEEP = (Q1_D.d2 || {}).deep || [], IX = L => 2.3 + L * 0.72, IY = v => -3.35 + v * 1.45, plot = P.group();
+  P.el('line', {x1: 2.1, x2: 5.3, y1: -IY(0), y2: -IY(0), stroke: C_.D, 'stroke-width': 0.02}, plot);
   [0, 4].forEach(L => T(String(L + 1), IX(L), IY(0) - 0.24, 24, C_.G, 'middle', plot));
   T('tanh layer', IX(2), IY(0) - 0.24, 24, C_.G, 'middle', plot);
   const line1 = P.el('polyline', {fill: 'none', stroke: C_.D, 'stroke-width': 0.04}, plot), lineG = P.el('polyline', {fill: 'none', stroke: C_.Y, 'stroke-width': 0.05}, plot);

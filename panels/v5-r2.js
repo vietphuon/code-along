@@ -917,6 +917,8 @@ STEPVIS['5:b15'] = n => {
     db1T.textContent = 'largest |db1|' + (own ? ', yours: ' + (mx ? R2_e(mx) : '< 1e−5') : ': ' + R2_e(mx));
     SP.fade(db1T, k === 3 ? at(3, 3) : 0);
     R2_own(src, n, 'b15', ['dembcat', 'dW1', 'db1']);
+    const chT = (R2_run(n, 'b15') || {}).checks;
+    if (chT && chT[3] && !chT[3][1]) { src.textContent = 'your run: db1 wrong, see the checks'; src.setAttribute('fill', R2_C.R); }
   }
   const pl = R2_plays(P, frame, {1: [[600, 1], [900, 2], [400, 3]], 2: [[800, 0], [600, 1], [900, 2], [400, 3]], 3: [[800, 0], [600, 1], [1100, 2], [400, 3]]},
     k => { if (k === 3) P.say('Batchnorm takes the mean out, so db1 is about 0.'); });
@@ -930,7 +932,7 @@ UNLOCK['5:b15'] = {beats: [
   [/\bdW1\s*=.*\b(embcat|dhprebn)\b/],
   [/\bdb1\s*=.*\bdhprebn\b/]],
   show: ['dembcat = dhprebn @ W1.T', 'dW1 = embcat.T @ dhprebn', 'db1 = dhprebn.sum(0)'],
-  checks: [1, 2, 3]};
+  checks: [1, 2, 3, 3]};
 
 
 // ---------- b16 · demb: back through the view (1:21:11) ----------
@@ -1140,4 +1142,3 @@ UNLOCK['5:b17'] = {beats: [
   [/\bdC\s*\[.*=.*\bdemb\b/, R2_INDEXADD]],
   show: ['dC = torch.zeros_like(C)', 'for k in range(Xb.shape[0]):', 'for j in range(Xb.shape[1]):', 'ix = Xb[k, j]', 'dC[ix] += demb[k, j]'],
   checks: [5]};
-

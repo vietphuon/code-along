@@ -352,37 +352,6 @@ STEPVIS['4:f3'] = n => {
   place(ghost, F4.xm, F4.xs);
   const xL = P.text('x', xa(F4.xm + 1.7 * F4.xs), HB + 0.55, 30, C_.B, F, 'start', resG);
   const hL = P.text('', 2.95, -0.35, 28, C_.Y, F, 'start', resG);
-  // the effect, at the else beat: one example, x = 6.7, in three batches and alone. The example never moves; the ruler it
-  // is measured with does. Training: each batch's own mean and std, so the output jumps; alone, the variance is nan.
-  // Eval: the buffers 2 and 9 for every row, so the output holds at (6.7 - 2) / 3.
-  const TK = D.track || {ex: 0, batches: [], eval: 0}, TR = [...(TK.batches || []), {x: [TK.ex], mean: TK.ex, var: NaN, xhat: NaN}];
-  const SX0 = 1.15, SX1 = 4.95, sxa = v => SX0 + (v + 8) / 20 * (SX1 - SX0), SYR = TR.map((_, i) => -1.35 - i * 0.68);
-  const stripG = P.group();
-  P.text('the same x = ' + TK.ex + ' in 3 batches, then alone', SX0 - 0.35, -0.72, 28, C_.G, F, 'start', stripG);
-  const rows = TR.map((B, i) => {
-    const y = SYR[i], g = P.el('g', {}, stripG);
-    Q3_ln(P, SX0, y, SX1, y, {}, g);
-    P.text(i < 3 ? 'batch ' + (i + 1) : 'alone', SX0 - 0.12, y - 0.1, 28, C_.G, F, 'end', g);
-    B.x.slice(1).forEach(v => Q3_ln(P, sxa(v), y - 0.11, sxa(v), y + 0.11, {stroke: C_.G, 'stroke-width': 0.025}, g));
-    const br = Q3_ln(P, 0, y - 0.2, 0, y - 0.2, {stroke: C_.B, 'stroke-width': 0.04}, g), mk = Q3_ln(P, 0, y - 0.28, 0, y + 0.2, {stroke: C_.B, 'stroke-width': 0.045}, g);
-    P.el('circle', {cx: sxa(TK.ex), cy: -y, r: 0.12, fill: C_.Y}, g);
-    const out = P.text('', SX1 + 0.2, y - 0.12, 32, C_.Y, F, 'start', g);
-    const hit = Q3_rect(P, SX0 - 1.3, y + 0.3, SX1 - SX0 + 3.2, 0.6, {fill: 'transparent'}, g);
-    return {br, mk, out, hit};
-  });
-  P.text('blue: the mean ± std in use', (SX0 + SX1) / 2, SYR[3] - 0.5, 24, C_.B, F, 'middle', stripG);
-  let tw = null;   // the toggle's tween: 0 = training rulers, 1 = eval rulers
-  function stripAt(e) {
-    TR.forEach((B, i) => {
-      const S = rows[i], y = SYR[i], m = SP.mix(B.mean, 2, e), sd = Math.sqrt(isNaN(B.var) ? 9 : SP.mix(B.var, 9, e));
-      const lone = isNaN(B.var) && e < 0.5, xh = e < 0.5 ? B.xhat : TK.eval;
-      S.mk.setAttribute('x1', sxa(m)); S.mk.setAttribute('x2', sxa(m));
-      S.br.setAttribute('x1', sxa(m - sd)); S.br.setAttribute('x2', sxa(m + sd)); SP.fade(S.br, isNaN(B.var) ? e : 1);
-      Q3_set(S.out, lone ? [['→ nan', C_.R]] : [['→ ', C_.D], [Q3_f(xh, 2), C_.Y]]);
-      S.hit.dataset.c = (e < 0.5 ? (lone ? 'one example alone: x.var() of one number is nan' : 'batch ' + (i + 1) + ': mean ' + Q3_f(B.mean, 2) + ', var ' + Q3_f(B.var, 2) + ', so xhat = ' + Q3_f(B.xhat, 2))
-        : 'buffers: mean 2, var 9, so xhat = (6.7 - 2) / 3 = ' + Q3_f(TK.eval, 2));
-    });
-  }
   function frame(k, mv, t) {
     const at = SP.at(mv, t), Q = (b, i, w) => k > b ? 1 : k < b ? 0 : at(i, w || [0, 1]), tr = k >= 4 ? train : true;
     heads.forEach((g, i) => SP.fade(g, i === k ? (k && mv === 0 ? SP.part([0, 0.3], t) : 1) : 0));
@@ -423,9 +392,7 @@ STEPVIS['4:f3'] = n => {
     const c = tr ? 0 : (F4.xm - 2) / Math.sqrt(9 + 1e-5), w = tr ? 1 : F4.xs / Math.sqrt(9 + 1e-5), e3 = Q(3, 3);
     const back = k === 4 ? Q(4, 2) : 1, c0 = 0, w0 = 1, cc = k === 4 ? SP.mix(tr ? c : c0, c, back) : SP.mix(F4.xm, c, e3), ww = k === 4 ? SP.mix(tr ? w : w0, w, back) : SP.mix(F4.xs, w, e3);
     place(bars, cc, ww); bars.forEach(r => SP.fade(r, e3 > 0 ? 1 : 0));
-    SP.fade(resG, k < 4 ? Q(3, 2) : 1 - Q(4, 0));
-    SP.fade(stripG, k === 4 ? Q(4, 0) : 0); stripG.style.pointerEvents = k === 4 ? 'auto' : 'none';
-    stripAt(tw !== null ? tw : train ? 0 : Q(4, 3));
+    SP.fade(resG, Q(3, 2));
     hL.textContent = 'xhat: mean ' + Q3_f(c, 2) + ', std ' + w.toFixed(2); SP.fade(hL, e3);
     Q3_noteChk(strip, n, 'f3', 'reference: seeded x');
   }
@@ -434,12 +401,10 @@ STEPVIS['4:f3'] = n => {
     1: [[1, () => { train = true; cyc.to(0); }, 0], [1000, mm(1, 0), 500], [500, mm(1, 1), 300], [700, mm(1, 2)]],
     2: [[1, () => { train = true; cyc.to(0); }, 0], [500, mm(2, 0), 200], [2200, mm(2, 1)]],
     3: [[1, () => { train = true; cyc.to(0); }, 0], [500, mm(3, 0), 200], [2200, mm(3, 1), 500], [600, mm(3, 2), 400], [1000, mm(3, 3)]],
-    4: [[1, () => { train = false; tw = null; cyc.to(1); }, 0], [700, mm(4, 0), 300], [600, mm(4, 1), 400], [1100, mm(4, 2), 1200], [1300, mm(4, 3)]]})[k];
+    4: [[1, () => { train = false; cyc.to(1); }, 0], [700, mm(4, 0), 300], [600, mm(4, 1), 400], [1100, mm(4, 2)]]})[k];
   const go = Q3_player(P, plan, frame, REST);
   const cyc = Q3_cycle(P, ['training = True', 'training = False'], 0, i => {
-    train = !i; if (Q3_locked(P, 4)) return; if (P.at < 4) P.press(4); clearTimeout(P.timer);
-    const a = train ? 1 : 0, b = 1 - a, t0 = performance.now(), step = () => { const u = Math.min(1, (performance.now() - t0) / 900); tw = SP.mix(a, b, u * u * (3 - 2 * u)); frame(P.at, REST, 1); if (u < 1) P.timer = setTimeout(step, 16); else tw = null; };
-    step();
+    train = !i; if (Q3_locked(P, 4)) return; if (P.at < 4) P.press(4); clearTimeout(P.timer); frame(P.at, REST, 1);
     P.say(train ? 'Training: <em>the mean and the variance of this batch</em>' : 'Eval: <em>the stored running_mean and running_var</em>');
   });
   const read = e => { const d = e.target.dataset && e.target.dataset.c; P.say(d ? '<em>' + d + '</em>' : null); };
@@ -941,7 +906,13 @@ STEPVIS['4:f9'] = n => {
   const P = stepPanel(['std(lr·grad) / std(data)', '.log10()', 'for p in parameters'], 'Point at a point or a line to read it.', k => go(k));
   P.zero = true;
   const strip = SP.strip(P, [], '');
-  let li = 2, own = null, ownCut = false, lineT = null;
+  let li = 2, own = null, ownCut = false, lineT = null, off = false;
+  const OPT = 'B', SRC = () => off && D.no01 ? D.no01 : D, DS = () => (SRC().ds || [])[li] || [[], []];
+  const E2 = v => Q3_f(v, 2), rng = (r, js) => { const v = js.map(j => r[j]).filter(x => x !== null && x !== undefined); return E2(Math.min(...v)) + ' to ' + E2(Math.max(...v)); };
+  // the standing line under the canvas once the lines are drawn: why W6 sits high, from this lr's real numbers
+  const why = () => { const rows = SRC().series[li] || [], r0 = rows[0] || [], rl = rows[rows.length - 1] || [], w6 = W2D.length - 1, mid = [2, 3, 4, 5];
+    if (!off) return 'W6 sits high: <em>× 0.1</em> at init (f7) made its weights small, so the same step looks big. W2 to W5, the same shape, end together: <em>' + rng(rl, mid) + '</em>.';
+    const R = (D.series[li] || [])[0] || []; return 'Without × 0.1: W6 starts at <em>' + E2(r0[w6]) + '</em>, not ' + E2(R[w6]) + '. The other lines start <em>1 higher</em>: × 0.1 also made their updates 10× smaller. W6 still sits <em>' + E2(r0[w6] - Math.max(...mid.map(j => r0[j]))) + '</em> above W2 to W5.'; };
   const heads = Q3_heads(P, [
     [['p.data += -lr * p.grad', C_.W]],
     [['(', C_.W], ['(lr*p.grad)', C_.Y], ['.std() / ', C_.W], ['p.data', C_.B], ['.std())', C_.W]],
@@ -982,7 +953,7 @@ STEPVIS['4:f9'] = n => {
   const lrT = P.text('', RX1, RY1 + 0.25, 32, C_.Y, F, 'end', rG), ndT = P.text('p.ndim == 2', RX0 + 0.1, RY1 + 0.25, 28, C_.D, F, 'start', rG);
   const fly = W2D.map(i => P.el('circle', {r: 0.09, fill: LCOL(i)}));
   fly.forEach(c => { c.style.pointerEvents = 'none'; });
-  const first = () => (D.first || [])[li] || [];
+  const first = () => (SRC().first || [])[li] || [];
   function frame(k, mv, t) {
     const at = SP.at(mv, t), Q = (b, i, w) => k > b ? 1 : k < b ? 0 : at(i, w || [0, 1]), F1 = first(), lr = LRV[li], us = W1.us * lr / 0.1;
     heads.forEach((g, i) => SP.fade(g, i === k ? (k && mv === 0 ? SP.part([0, 0.3], t) : 1) : 0));
@@ -995,20 +966,20 @@ STEPVIS['4:f9'] = n => {
     // beat 2: they shrink aside; the strip's axis, then W1's point on the -3 guide
     const sh = Q(2, 0), s = SP.mix(1, 0.58, sh);
     SP.to(hG, SP.mix(-4, -6.7, sh), SP.mix(0.95, 1.85, sh), s);
-    SP.fade(hG, SP.mix(1, 0.55, Q(3, 1)));
+    SP.fade(hG, off ? 0 : SP.mix(1, 0.55, Q(3, 1)));
     const bo = Q(2, 1); SP.fade(bG, bo * SP.mix(1, 0.4, Q(3, 1)));
     pt.forEach((c, i) => {
       const v = F1[i] === undefined ? 0 : F1[i], show = i === 1 ? Q(2, 2) : Q(3, 0, [i * 0.05, 0.3 + i * 0.05]);
       c.setAttribute('cx', bx(i)); c.setAttribute('cy', -SP.mix(by(-6), by(v), show)); SP.fade(c, show > 0 ? 1 : 0);
       if (stem[i]) { stem[i].setAttribute('y2', -SP.mix(by(-6), by(v), show)); SP.fade(stem[i], show > 0 ? 1 : 0); }
-      const o = own && li === 2 && i < own.length ? own[i] : null;
+      const o = own && li === 2 && !off && i < own.length ? own[i] : null;
       ownC[i].setAttribute('cx', bx(i)); ownC[i].setAttribute('cy', -by(o === null ? v : o));
       ownC[i].setAttribute('stroke', o !== null && Math.abs(o - v) > 0.01 ? C_.R : C_.Y); SP.fade(ownC[i], o !== null && k >= 3 ? 1 : 0);
       SP.fade(nmT[i], show > 0 ? 1 : 0);
     });
     // beat 3: the strip dims, the chart's axes, the 7 points fly to step 0, the lines draw, each named at its end
     SP.fade(rG, Q(3, 1));
-    const fl = Q(3, 2), rows = (D.series || [])[li] || [], e4 = lineT !== null ? lineT : k > 3 ? 1 : k < 3 ? 0 : mv < 3 ? 0 : mv > 3 ? 1 : t, upto = Math.floor(e4 * rows.length);
+    const fl = Q(3, 2), rows = (SRC().series || [])[li] || [], e4 = lineT !== null ? lineT : k > 3 ? 1 : k < 3 ? 0 : mv < 3 ? 0 : mv > 3 ? 1 : t, upto = Math.floor(e4 * rows.length);
     fly.forEach((c, j) => { const i = W2D[j], v = F1[i] === undefined ? 0 : F1[i], y0 = rows[0] && rows[0][j] !== null ? rows[0][j] : v; c.setAttribute('cx', SP.mix(bx(i), RX0, fl)); c.setAttribute('cy', -SP.mix(by(v), ry(y0), fl)); SP.fade(c, k === 3 && fl > 0 && e4 < 0.02 ? 1 : 0); });
     lines.forEach((p, j) => p.setAttribute('d', upto > 1 ? Q3_path(rows.slice(0, upto).map((row, st) => [rx(st * D.every), ry(row[j] === null ? 1 : row[j])])) : ''));
     const lastR = rows[rows.length - 1] || [], ends = W2D.map((_, j) => ({j, y: ry(lastR[j] === null || lastR[j] === undefined ? 1 : lastR[j])})).sort((a, b) => a.y - b.y);
@@ -1016,7 +987,9 @@ STEPVIS['4:f9'] = n => {
     const over = Math.max(0, low - GAP - RY1); ends.forEach(e => { e.y -= over; });
     const to = lineT !== null ? (lineT >= 1 ? 1 : 0) : Q(3, 4);
     ends.forEach(e => { tips[e.j].setAttribute('y', -e.y); SP.fade(tips[e.j], to); });
-    lrT.textContent = 'lr ' + D.lrs[li];
+    lrT.textContent = 'lr ' + D.lrs[li] + (off ? ', no × 0.1' : '');
+    const hint = k === 3 && (lineT !== null ? lineT >= 1 : mv >= 4) ? why() : 'Point at a point or a line to read it.';
+    if (P.hint !== hint) { const info = P.box.querySelector('.sp-info'), showing = !info || info.innerHTML === P.hint; P.hint = hint; if (showing) P.say(null); }
     if (!own) Q3_note(strip, 'reference run: the given net; lines: 1000 steps of training', false);
     else {
       const bad = own.some((v, i) => Math.abs(v - (D.first[2] || [])[i]) > 0.01);
@@ -1034,13 +1007,18 @@ STEPVIS['4:f9'] = n => {
   Q3_cycle(P, ORDER.map(j => 'lr ' + D.lrs[j]), 0, i => {
     li = ORDER[i]; if (Q3_locked(P, 3)) return; if (P.at < 3) P.press(3);
     P.tween(2400, t => { lineT = t; frame(P.at, REST, 1); if (t >= 1) lineT = null; });
-    const last = ((D.series || [])[li] || []).slice(-10), all = [].concat(...last).filter(v => v !== null), mid = all.reduce((a, v) => a + v, 0) / Math.max(1, all.length);
-    P.say('lr ' + D.lrs[li] + ': guess where the lines land. They end near <em>' + Q3_f(mid, 1) + '</em>' + (mid < -4 ? ': far below −3, <em>not trained fast enough</em>.' : mid > -2 ? ': far above −3, <em>steps too big</em>.' : '.'));
+    const last = ((SRC().series || [])[li] || []).slice(-10), all = [].concat(...last.map(r => r.slice(0, -1))).filter(v => v !== null), mid = all.reduce((a, v) => a + v, 0) / Math.max(1, all.length);
+    P.say('lr ' + D.lrs[li] + ': guess where the lines land. C to W5 end near <em>' + Q3_f(mid, 1) + '</em>' + (mid < -4 ? ': far below −3, <em>not trained fast enough</em>.' : mid > -2 ? ': far above −3, <em>steps too big</em>.' : '.'));
+  });
+  if (OPT === 'B' && D.no01) Q3_cycle(P, ['× 0.1 on', '× 0.1 off'], 0, i => {
+    off = !!i; if (Q3_locked(P, 3)) return; if (P.at < 3) P.press(3);
+    P.tween(2400, t => { lineT = t; frame(P.at, REST, 1); if (t >= 1) lineT = null; });
   });
   const read = e => {
     const p = e.target.dataset && e.target.dataset.p; if (p === undefined) { P.say(null); return; }
-    const i = +p, v = first()[i], o = own && i < own.length ? own[i] : null;
-    P.say(NM[i] + ' ' + JSON.stringify((D.shapes || [])[i] || []) + ': log10 ratio <em>' + Q3_f(v, 2) + '</em> after one step' + (o !== null && li === 2 ? ', yours <em>' + Q3_f(o, 2) + '</em>' : '') + ((D.nd || [])[i] === 1 ? ': a bias, it started at 0' : ''));
+    const i = +p, v = first()[i], o = own && !off && i < own.length ? own[i] : null, j = W2D.indexOf(i), ds = DS();
+    const sd = j < 0 ? '' : '. std(data) <em>' + ds[0][j] + '</em> at step 0, ' + ds[1][j] + ' at the end' + (i === 11 ? (off ? ' (no × 0.1)' : ': small, from × 0.1 at init (f7)') : '');
+    P.say(NM[i] + ' ' + JSON.stringify((D.shapes || [])[i] || []) + ': log10 ratio <em>' + Q3_f(v, 2) + '</em> after one step' + (o !== null && li === 2 && !off ? ', yours <em>' + Q3_f(o, 2) + '</em>' : '') + ((D.nd || [])[i] === 1 ? ': a bias, it started at 0' : '') + sd);
   };
   P.svg.addEventListener('pointermove', read); P.svg.addEventListener('click', read);
   function ownRead() {
