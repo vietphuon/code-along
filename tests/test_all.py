@@ -193,9 +193,10 @@ class TestPhoneServer(unittest.TestCase):
                 st3, _, _ = req('GET', '/pair?token=wrong')
                 self.assertEqual(st3, 403)
 
-                # 3. Valid /pair sets HttpOnly cookie and redirects to /
-                st4, hdrs4, _ = req('GET', f'/pair?token={tok}')
-                self.assertEqual(st4, 303)
+                # 3. Valid /pair sets HttpOnly cookie and returns redirect HTML to /
+                st4, hdrs4, body4 = req('GET', f'/pair?token={tok}')
+                self.assertEqual(st4, 200)
+                self.assertIn(b'location.replace("/")', body4)
                 set_cookie = hdrs4.get('Set-Cookie', '')
                 self.assertIn('HttpOnly', set_cookie)
                 cookie_kv = set_cookie.split(';', 1)[0]

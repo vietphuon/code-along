@@ -130,11 +130,14 @@ def make_handler(store: ProgressStore, token: str, app_html: pathlib.Path):
                     self._send_json(403, {'error': 'Invalid pairing token.'})
                     return
                 cookie = f'{COOKIE_NAME}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000'
-                self.send_response(303)
-                self.send_header('Set-Cookie', cookie)
-                self.send_header('Location', '/')
-                self.send_header('Content-Length', '0')
-                self.end_headers()
+                body = (
+                    b'<!doctype html><html><head><meta charset="utf-8">'
+                    b'<meta http-equiv="refresh" content="0;url=/">'
+                    b'<title>Paired</title></head><body>'
+                    b'<p>Paired. <a href="/">Open Code-Along</a></p>'
+                    b'<script>location.replace("/");</script></body></html>'
+                )
+                self._send_bytes(200, body, 'text/html; charset=utf-8', {'Set-Cookie': cookie})
                 return
 
             if not self._require_auth():
