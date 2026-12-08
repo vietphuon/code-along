@@ -77,6 +77,7 @@ from style_3b1b import (
     lerp_hex,
     make_gate_box,
     make_numeric_vector,
+    make_tensor_prism as _make_tensor_prism,
     make_token_chip,
     make_vector_column,
 )
@@ -1387,39 +1388,6 @@ def _make_proj_group(axes: Axes, origin_pt: np.ndarray, qv: np.ndarray, kv: np.n
     seg = Line(origin_pt, p_pt, color=col, stroke_width=4.2, stroke_opacity=0.85)
     pt = Dot(p_pt, color=col, radius=0.055)
     return VGroup(drop, seg, pt)
-
-
-def _make_tensor_prism(
-    dims: tuple[float, float, float] = (2.4, 1.4, 0.34),
-    color: str = C_BLUE,
-    fill_opacity: float = 0.34,
-    stroke_width: float = 1.4,
-    n_rows: int = 4,
-    n_cols: int = 6,
-) -> VGroup:
-    """3D (T, C) tensor slab with subtle (T x C) matrix grid lines etched on its top face."""
-    w, h, d = dims
-    slab = Prism(dimensions=[w, h, d])
-    slab.set_fill(color, opacity=fill_opacity)
-    slab.set_stroke(color, width=stroke_width)
-
-    z_top = d / 2.0 + 0.004
-    grid_lines = VGroup()
-    for r in range(1, n_rows):
-        y = -h / 2.0 + r * (h / n_rows)
-        grid_lines.add(
-            Line([-w / 2.0, y, z_top], [w / 2.0, y, z_top], color=color, stroke_width=0.9, stroke_opacity=0.52)
-        )
-    for c in range(1, n_cols):
-        x = -w / 2.0 + c * (w / n_cols)
-        grid_lines.add(
-            Line([x, -h / 2.0, z_top], [x, h / 2.0, z_top], color=color, stroke_width=0.9, stroke_opacity=0.52)
-        )
-
-    grp = VGroup(slab, grid_lines)
-    grp.slab = slab
-    grp.grid_lines = grid_lines
-    return grp
 
 
 # ===========================================================================

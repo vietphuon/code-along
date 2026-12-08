@@ -32,6 +32,7 @@ from manim import (
     Line,
     MathTex,
     MovingCameraScene,
+    Prism,
     Rectangle,
     Scene,
     Text,
@@ -575,7 +576,7 @@ def make_gate_box(
 
 
 class AttentionGrid(VGroup):
-    """3b1b T x T sharp-corner matrix grid with individually addressable cells & MathTex labels."""
+    """3b1b R x C (default n x n) sharp-corner matrix grid with individually addressable cells & MathTex labels."""
 
     def __init__(
         self,
@@ -584,19 +585,22 @@ class AttentionGrid(VGroup):
         cell_h: float = 0.60,
         gap: float = 0.05,
         stroke_color: str = C_DIM,
+        n_cols: int | None = None,
     ) -> None:
         super().__init__()
         self.n = n
+        self.n_rows = n
+        self.n_cols = n if n_cols is None else int(n_cols)
         self.cell_w = cell_w
         self.cell_h = cell_h
         self.rects: list[list[Rectangle]] = []
         self.texts: list[list[VMobject | None]] = []
 
         grid_group = VGroup()
-        for r in range(n):
+        for r in range(self.n_rows):
             row_rects = []
             row_texts: list[VMobject | None] = []
-            for c in range(n):
+            for c in range(self.n_cols):
                 rect = Rectangle(
                     width=cell_w,
                     height=cell_h,
@@ -607,8 +611,8 @@ class AttentionGrid(VGroup):
                 )
                 rect.move_to(
                     [
-                        (c - (n - 1) / 2.0) * (cell_w + gap),
-                        ((n - 1) / 2.0 - r) * (cell_h + gap),
+                        (c - (self.n_cols - 1) / 2.0) * (cell_w + gap),
+                        ((self.n_rows - 1) / 2.0 - r) * (cell_h + gap),
                         0.0,
                     ]
                 )
@@ -629,3 +633,115 @@ class AttentionGrid(VGroup):
         m = MathTex(tex, font_size=font_size, color=color)
         m.move_to(self.cell_center(r, c))
         return m
+
+
+def make_tensor_prism(
+    dims: tuple[float, float, float] = (2.4, 1.4, 0.34),
+    color: str = C_BLUE,
+    fill_opacity: float = 0.34,
+    stroke_width: float = 1.4,
+    n_rows: int = 4,
+    n_cols: int = 6,
+) -> VGroup:
+    """3D (T, C) tensor slab with subtle (T x C) matrix grid lines etched on its top face."""
+    w, h, d = dims
+    slab = Prism(dimensions=[w, h, d])
+    slab.set_fill(color, opacity=fill_opacity)
+    slab.set_stroke(color, width=stroke_width)
+
+    z_top = d / 2.0 + 0.004
+    grid_lines = VGroup()
+    for r in range(1, n_rows):
+        y = -h / 2.0 + r * (h / n_rows)
+        grid_lines.add(
+            Line([-w / 2.0, y, z_top], [w / 2.0, y, z_top], color=color, stroke_width=0.9, stroke_opacity=0.52)
+        )
+    for c in range(1, n_cols):
+        x = -w / 2.0 + c * (w / n_cols)
+        grid_lines.add(
+            Line([x, -h / 2.0, z_top], [x, h / 2.0, z_top], color=color, stroke_width=0.9, stroke_opacity=0.52)
+        )
+
+    grp = VGroup(slab, grid_lines)
+    grp.slab = slab
+    grp.grid_lines = grid_lines
+    return grp
+
+
+def make_embedding_table(
+    title_tex: str,
+    row_labels: Sequence[str],
+    highlight_indices: Sequence[int] = (),
+    color: str = C_BLUE,
+    width: float = 2.05,
+    row_h: float = 0.42,
+    gap: float = 0.04,
+    font_size: int = 18,
+) -> VGroup:
+    """Sharp-corner 3b1b lookup table (e.g. token_embedding or position_embedding)."""
+    hi_set = set(highlight_indices)
+    rows_grp = VGroup()
+    row_boxes: list[VGroup] = []
+    for idx, label in enumerate(row_labels):
+        is_hi = idx in hi_set
+        box = Rectangle(
+            width=width,
+            height=row_h,
+            fill_color=lerp_hex(C_CELL_BG, color, 0.24 if is_hi else 0.04),
+            fill_opacity=1.0,
+            stroke_color=color if is_hi else C_DIM,
+            stroke_width=1.6 if is_hi else 0.9,
+        )
+        lbl = MathTex(label, font_size=font_size, color=C_YELLOW if is_hi else C_SILVER).move_to(box)
+        row = VGroup(box, lbl)
+        rows_grp.add(row)
+        row_boxes.append(row)
+    rows_grp.arrange(DOWN, buff=gap)
+    frame = Rectangle(
+        width=rows_grp.width + 0.14,
+        height=rows_grp.height + 0.14,
+        fill_opacity=0.0,
+        stroke_color=color,
+        stroke_width=1.4,
+    ).move_to(rows_grp)
+    title = MathTex(title_tex, font_size=font_size + 2, color=color).next_to(frame, UP, buff=0.14)
+    grp = VGroup(title, frame, rows_grp)
+    grp.title = title
+    grp.frame = frame
+    grp.rows = row_boxes
+    return grp
+
+
+def make_vocab_spectrum(
+    heights: Sequence[float],
+    highlight_idx: int,
+    bar_w: float = 0.068,
+    gap: float = 0.022,
+    max_h: float = 2.25,
+    base_color: str = C_BLUE_D,
+    hi_color: str = C_YELLOW,
+) -> VGroup:
+    """Sharp-corner vocabulary logit/probability bar spectrum (supports full 65-token Tiny Shakespeare)."""
+    n = len(heights)
+    bars = VGroup()
+    norm = max(max(abs(v) for v in heights), 1e-6)
+    total_w = n * bar_w + max(0, n - 1) * gap
+    x0 = -total_w / 2.0 + bar_w / 2.0
+    baseline = Line([x0 - bar_w, 0.0, 0.0], [x0 + total_w, 0.0, 0.0], color=C_DIM, stroke_width=1.2)
+    for i, val in enumerate(heights):
+        h = max(0.06, (max(0.0, float(val)) / norm) * max_h)
+        is_hi = i == highlight_idx
+        bar = Rectangle(
+            width=bar_w,
+            height=h,
+            fill_color=hi_color if is_hi else lerp_hex("#142230", base_color, 0.25 + 0.75 * (h / max_h)),
+            fill_opacity=1.0,
+            stroke_color=hi_color if is_hi else C_BLUE,
+            stroke_width=1.4 if is_hi else 0.5,
+        )
+        bar.move_to([x0 + i * (bar_w + gap), h / 2.0, 0.0])
+        bars.add(bar)
+    grp = VGroup(baseline, bars)
+    grp.baseline = baseline
+    grp.bars = bars
+    return grp
