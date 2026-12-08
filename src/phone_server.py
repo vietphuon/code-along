@@ -12,6 +12,7 @@ import hmac
 import http.cookies
 import http.server
 import json
+import math
 import os
 import pathlib
 import secrets
@@ -27,6 +28,7 @@ ROOT = SRC_DIR.parent
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+import mission_control  # noqa: E402
 import runner  # noqa: E402
 from store import ProgressStore  # noqa: E402
 
@@ -90,7 +92,16 @@ def make_handler(store: ProgressStore, token: str, app_html: pathlib.Path):
             self.wfile.write(body)
 
         def _send_json(self, status: int, payload: Any) -> None:
-            body = json.dumps(payload).encode('utf-8')
+            def _clean(obj: Any) -> Any:
+                if isinstance(obj, float):
+                    return obj if math.isfinite(obj) else None
+                if isinstance(obj, (list, tuple)):
+                    return [_clean(x) for x in obj]
+                if isinstance(obj, dict):
+                    return {k: _clean(v) for k, v in obj.items()}
+                return obj
+
+            body = json.dumps(_clean(payload), allow_nan=False).encode('utf-8')
             self._send_bytes(status, body, 'application/json; charset=utf-8')
 
         def _read_json(self) -> dict[str, Any]:
@@ -150,6 +161,72 @@ def make_handler(store: ProgressStore, token: str, app_html: pathlib.Path):
                 self._send_bytes(200, app_html.read_bytes(), 'text/html; charset=utf-8')
                 return
 
+            if path.startswith('/cdn/manim/'):
+                name = path[len('/cdn/manim/'):]
+                if '/' in name or '\\' in name or name in ('', '.', '..') or not name.endswith('.mp4'):
+                    self._send_json(400, {'error': 'Invalid Manim video path.'})
+                    return
+                manim_dir = (app_html.parent / 'cdn' / 'manim').resolve()
+                p = (manim_dir / name).resolve()
+                if p.parent != manim_dir or not p.is_file():
+                    self._send_json(404, {'error': 'Manim video not found.'})
+                    return
+                data = p.read_bytes()
+                total = len(data)
+                rng = self.headers.get('Range')
+                if rng and rng.startswith('bytes='):
+                    spec = rng[6:].split(',', 1)[0].strip()
+                    parts = spec.split('-', 1)
+                    try:
+                        start = int(parts[0]) if parts[0] else 0
+                        end = int(parts[1]) if len(parts) > 1 and parts[1] else total - 1
+                    except ValueError:
+                        self._send_bytes(416, b'', 'text/plain', {'Content-Range': f'bytes */{total}'})
+                        return
+                    if start < 0 or end >= total or start > end:
+                        self._send_bytes(416, b'', 'text/plain', {'Content-Range': f'bytes */{total}'})
+                        return
+                    chunk = data[start : end + 1]
+                    self._send_bytes(
+                        206,
+                        chunk,
+                        'video/mp4',
+                        {
+                            'Accept-Ranges': 'bytes',
+                            'Content-Range': f'bytes {start}-{end}/{total}',
+                            'Cache-Control': 'private, max-age=31536000, immutable',
+                        },
+                    )
+                    return
+                self._send_bytes(
+                    200,
+                    data,
+                    'video/mp4',
+                    {
+                        'Accept-Ranges': 'bytes',
+                        'Cache-Control': 'private, max-age=31536000, immutable',
+                    },
+                )
+                return
+
+            if path.startswith('/cdn/'):
+                name = path[len('/cdn/'):]
+                if '/' in name or '\\' in name or name in ('', '.', '..') or not name.endswith('.js'):
+                    self._send_json(400, {'error': 'Invalid CDN asset path.'})
+                    return
+                cdn_dir = (app_html.parent / 'cdn').resolve()
+                p = (cdn_dir / name).resolve()
+                if p.parent != cdn_dir or not p.is_file():
+                    self._send_json(404, {'error': 'CDN asset not found.'})
+                    return
+                self._send_bytes(
+                    200,
+                    p.read_bytes(),
+                    'application/javascript; charset=utf-8',
+                    {'Cache-Control': 'private, max-age=31536000, immutable'},
+                )
+                return
+
             if path.startswith('/memes/'):
                 name = path[len('/memes/'):]
                 if '/' in name or '\\' in name or name in ('', '.', '..'):
@@ -187,6 +264,36 @@ def make_handler(store: ProgressStore, token: str, app_html: pathlib.Path):
                 self._send_json(200, {'videos': videos})
                 return
 
+            if path == '/api/colab/usage':
+                qs = urllib.parse.parse_qs(parsed.query)
+                refresh = (qs.get('refresh') or ['0'])[0] in ('1', 'true', 'yes')
+                self._send_json(200, runner.get_colab_usage(refresh=refresh))
+                return
+
+            if path == '/api/mc/snapshot':
+                qs = urllib.parse.parse_qs(parsed.query)
+                probe_cdn = (qs.get('probe_cdn') or ['0'])[0] in ('1', 'true', 'yes')
+                refresh_colab = (qs.get('refresh_colab') or ['0'])[0] in ('1', 'true', 'yes')
+                self._send_json(
+                    200,
+                    mission_control.get_snapshot(
+                        store,
+                        runner_mod=runner,
+                        include_cdn_probe=probe_cdn,
+                        refresh_colab=refresh_colab,
+                    ),
+                )
+                return
+
+            if path == '/api/mc/qa_image':
+                qs = urllib.parse.parse_qs(parsed.query)
+                name = (qs.get('name') or [''])[0]
+                try:
+                    self._send_json(200, mission_control.get_qa_image(name))
+                except (ValueError, FileNotFoundError) as e:
+                    self._send_json(404, {'error': str(e)})
+                return
+
             self._send_json(404, {'error': 'Not found.'})
 
         def do_POST(self) -> None:
@@ -210,6 +317,50 @@ def make_handler(store: ProgressStore, token: str, app_html: pathlib.Path):
                     return
                 if path == '/api/run':
                     res = runner.run_step(body['video'], body['step'], body['code'])
+                    self._send_json(200, res)
+                    return
+                if path == '/api/train/start':
+                    res = runner.start_train_job(
+                        body['video'],
+                        body['step'],
+                        body['code'],
+                        backend=body.get('backend', 'local'),
+                        gpu=body.get('gpu', 'T4'),
+                        max_secs=body.get('max_secs'),
+                        fresh_run=bool(body.get('fresh_run', False)),
+                    )
+                    self._send_json(200, res)
+                    return
+                if path == '/api/train/poll':
+                    res = runner.poll_train_job(body['job_id'])
+                    self._send_json(200, res)
+                    return
+                if path == '/api/train/extend':
+                    res = runner.extend_train_job(body['job_id'], add_secs=int(body.get('add_secs', 900)))
+                    self._send_json(200, res)
+                    return
+                if path == '/api/train/finish':
+                    res = runner.finish_train_job(body['job_id'])
+                    self._send_json(200, res)
+                    return
+                if path == '/api/train/cancel':
+                    res = runner.cancel_train_job(body['job_id'])
+                    self._send_json(200, res)
+                    return
+                if path == '/api/mc/check':
+                    res = mission_control.run_check(body['target'])
+                    self._send_json(200, res)
+                    return
+                if path == '/api/mc/relay_send':
+                    res = mission_control.relay_send(body['message'], to=body.get('to'))
+                    self._send_json(200, res)
+                    return
+                if path == '/api/mc/decision':
+                    res = mission_control.save_decision(store, body['id'], body['choice'], body.get('note', ''))
+                    self._send_json(200, res)
+                    return
+                if path == '/api/mc/kill_colab':
+                    res = mission_control.kill_colab_vms(runner)
                     self._send_json(200, res)
                     return
             except Exception as e:

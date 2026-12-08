@@ -6,6 +6,7 @@ Documents use the same keys as the legacy Claude Artifact DB:
   - codealong/code-02 .. codealong/code-09
   - codealong/grade-02 .. codealong/grade-09
   - codealong/results-02 .. codealong/results-09
+  - codealong/runs, codealong/runs-02 .. codealong/runs-09 (personal training curves)
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ import re
 import tempfile
 from typing import Any
 
-KEY_RE = re.compile(r'^codealong/(code|grade|results)(?:-0[2-9])?$')
+KEY_RE = re.compile(r'^codealong/(code|grade|results|runs)(?:-0[2-9])?$')
 
 
 def default_data_dir() -> pathlib.Path:

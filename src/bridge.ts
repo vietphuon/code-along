@@ -2,8 +2,7 @@ import {
   App,
   applyDocumentTheme,
   applyHostStyleVariables,
-} from '@modelcontextprotocol/ext-apps';
-import { z } from 'zod';
+} from '@modelcontextprotocol/ext-apps/app-with-deps';
 
 type AnyObj = Record<string, any>;
 
@@ -13,7 +12,18 @@ interface ToolResultLike {
   content?: Array<{ type: string; text?: string }>;
 }
 
-const AuxPaneResultSchema = z.object({ isError: z.boolean().optional() }).passthrough();
+interface AssetConfig {
+  cdnOrigin?: string;
+  localAssets?: boolean;
+}
+
+const AuxPaneResultSchema = {
+  safeParse: (v: unknown) => ({
+    success: true as const,
+    data: (v && typeof v === 'object' ? v : {}) as { isError?: boolean },
+  }),
+  parse: (v: unknown) => (v && typeof v === 'object' ? v : {}) as { isError?: boolean },
+} as any;
 
 function unwrap(res: ToolResultLike | null | undefined): AnyObj {
   if (!res) throw new Error('Empty response from MCP server.');
@@ -75,10 +85,57 @@ async function httpJson(url: string, init?: RequestInit): Promise<AnyObj> {
 function createBridge() {
   const isMcp = window.parent !== window;
   const memeCache = new Map<string, Promise<string | null>>();
-  let navHandler: ((video?: number, step?: string) => void) | null = null;
-  let pendingNav: { video?: number; step?: string } | null = null;
+  const manimCache = new Map<string, Promise<string | null>>();
+  const qaImgCache = new Map<string, Promise<string | null>>();
+  const chapterCache = new Map<number, Promise<void>>();
+  let navHandler: ((video?: number, step?: string, nav?: AnyObj) => void) | null = null;
+  let pendingNav: { video?: number; step?: string; view?: string; tab?: string } | null = null;
   let app: App | null = null;
   let hostCaps: AnyObj = {};
+
+  function getAssetConfig(): AssetConfig {
+    const raw = (window as any).__CA_ASSET_CONFIG__;
+    if (!raw || typeof raw !== 'object') return {};
+    return {
+      cdnOrigin: typeof raw.cdnOrigin === 'string' ? raw.cdnOrigin.replace(/\/+$/, '') : '',
+      localAssets: Boolean(raw.localAssets),
+    };
+  }
+
+  function loadExternalScript(url: string, timeoutMs = 15000): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      let done = false;
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        s.remove();
+        reject(new Error('Script load timeout: ' + url));
+      }, timeoutMs);
+      s.onload = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      s.onerror = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        s.remove();
+        reject(new Error('Script load failed: ' + url));
+      };
+      s.src = url;
+      document.head.appendChild(s);
+    });
+  }
+
+  function execInlineScript(code: string): void {
+    const s = document.createElement('script');
+    s.textContent = code;
+    document.head.appendChild(s);
+    s.remove();
+  }
 
   // Antigravity caps an MCP App at 4 concurrent serverTool calls; queue above 3 in flight.
   const MAX_IN_FLIGHT = 3;
@@ -104,9 +161,12 @@ function createBridge() {
     if (!payload) return;
     const video = typeof payload.video === 'number' ? payload.video : undefined;
     const step = typeof payload.step === 'string' && payload.step ? payload.step : undefined;
-    if (!video && !step) return;
-    if (navHandler) navHandler(video, step);
-    else pendingNav = { video, step };
+    const view = typeof payload.view === 'string' && payload.view ? payload.view : undefined;
+    const tab = typeof payload.tab === 'string' && payload.tab ? payload.tab : undefined;
+    if (!video && !step && !view) return;
+    const navObj = { video, step, view, tab };
+    if (navHandler) navHandler(video, step, navObj);
+    else pendingNav = navObj;
   }
 
   const ready: Promise<boolean> = (async () => {
@@ -183,7 +243,91 @@ function createBridge() {
     }
   }
 
-  function memeUrl(name: string): Promise<string | null> {
+  async function startTrainJob(args: {
+    video: string;
+    step: string;
+    code: string;
+    backend?: string;
+    gpu?: string;
+    max_secs?: number;
+    fresh_run?: boolean;
+  }): Promise<{ job?: AnyObj; off?: string }> {
+    try {
+      if (isMcp) {
+        const job = await callToolQueued('start_train_job', args);
+        return { job };
+      }
+      const job = await httpJson('/api/train/start', { method: 'POST', body: JSON.stringify(args) });
+      return { job };
+    } catch (e: any) {
+      return { off: String(e?.message || e) };
+    }
+  }
+
+  async function getColabUsage(refresh = false): Promise<AnyObj> {
+    try {
+      if (isMcp) {
+        return await callToolQueued('colab_usage', { refresh });
+      }
+      return await httpJson('/api/colab/usage' + (refresh ? '?refresh=1' : ''));
+    } catch (e: any) {
+      return { available: false, balance: null, active: null, gpus: ['T4', 'L4', 'A100'], error: String(e?.message || e) };
+    }
+  }
+
+  async function pollTrainJob(job_id: string): Promise<{ job?: AnyObj; off?: string }> {
+    try {
+      if (isMcp) {
+        const job = await callToolQueued('poll_train_job', { job_id });
+        return { job };
+      }
+      const job = await httpJson('/api/train/poll', { method: 'POST', body: JSON.stringify({ job_id }) });
+      return { job };
+    } catch (e: any) {
+      return { off: String(e?.message || e) };
+    }
+  }
+
+  async function extendTrainJob(job_id: string, add_secs = 900): Promise<{ job?: AnyObj; off?: string }> {
+    try {
+      if (isMcp) {
+        const job = await callToolQueued('extend_train_job', { job_id, add_secs });
+        return { job };
+      }
+      const job = await httpJson('/api/train/extend', { method: 'POST', body: JSON.stringify({ job_id, add_secs }) });
+      return { job };
+    } catch (e: any) {
+      return { off: String(e?.message || e) };
+    }
+  }
+
+  async function finishTrainJob(job_id: string): Promise<{ job?: AnyObj; off?: string }> {
+    try {
+      if (isMcp) {
+        const job = await callToolQueued('finish_train_job', { job_id });
+        return { job };
+      }
+      const job = await httpJson('/api/train/finish', { method: 'POST', body: JSON.stringify({ job_id }) });
+      return { job };
+    } catch (e: any) {
+      return { off: String(e?.message || e) };
+    }
+  }
+
+  async function cancelTrainJob(job_id: string): Promise<{ job?: AnyObj; off?: string }> {
+    try {
+      if (isMcp) {
+        const job = await callToolQueued('cancel_train_job', { job_id });
+        return { job };
+      }
+      const job = await httpJson('/api/train/cancel', { method: 'POST', body: JSON.stringify({ job_id }) });
+      return { job };
+    } catch (e: any) {
+      return { off: String(e?.message || e) };
+    }
+  }
+
+  function memeFallbackUrl(name: string): Promise<string | null> {
     if (!isMcp) return Promise.resolve('memes/' + encodeURIComponent(name));
     let p = memeCache.get(name);
     if (!p) {
@@ -198,6 +342,77 @@ function createBridge() {
         }
       })();
       memeCache.set(name, p);
+    }
+    return p;
+  }
+
+  function memeUrl(name: string): Promise<string | null> {
+    if (!isMcp) return Promise.resolve('memes/' + encodeURIComponent(name));
+    const cfg = getAssetConfig();
+    if (cfg.cdnOrigin && !cfg.localAssets) {
+      return Promise.resolve(cfg.cdnOrigin + '/memes/' + encodeURIComponent(name));
+    }
+    return memeFallbackUrl(name);
+  }
+
+  function manimFallbackUrl(name: string): Promise<string | null> {
+    if (!isMcp) return Promise.resolve('/cdn/manim/' + encodeURIComponent(name));
+    let p = manimCache.get(name);
+    if (!p) {
+      p = (async () => {
+        try {
+          const r = await callToolQueued('get_manim_video', { name });
+          if (!r.b64) return null;
+          return b64ToBlobUrl(String(r.b64), String(r.mime || 'video/mp4'));
+        } catch (e) {
+          console.error('[code-along] get_manim_video failed:', name, e);
+          return null;
+        }
+      })();
+      manimCache.set(name, p);
+    }
+    return p;
+  }
+
+  function manimUrl(name: string): Promise<string | null> {
+    if (!isMcp) return Promise.resolve('/cdn/manim/' + encodeURIComponent(name));
+    const cfg = getAssetConfig();
+    if (cfg.cdnOrigin && !cfg.localAssets) {
+      return Promise.resolve(cfg.cdnOrigin + '/manim/' + encodeURIComponent(name));
+    }
+    return manimFallbackUrl(name);
+  }
+
+  function loadChapterBundle(video: number, bundleFile: string): Promise<void> {
+    if ((window as any).__CA_CHAPTER_LOADED__?.[video]) {
+      return Promise.resolve();
+    }
+    let p = chapterCache.get(video);
+    if (!p) {
+      p = (async () => {
+        if (!isMcp) {
+          await loadExternalScript('/cdn/' + encodeURIComponent(bundleFile));
+          return;
+        }
+        const cfg = getAssetConfig();
+        if (cfg.cdnOrigin && !cfg.localAssets) {
+          try {
+            await loadExternalScript(cfg.cdnOrigin + '/' + encodeURIComponent(bundleFile));
+            if ((window as any).__CA_CHAPTER_LOADED__?.[video]) return;
+          } catch (e) {
+            console.warn('[code-along] CDN chapter load failed, falling back to local MCP tool:', video, e);
+          }
+        }
+        const r = await callToolQueued('get_chapter_bundle', { video });
+        if (!r || typeof r.code !== 'string') {
+          throw new Error('Local chapter bundle missing for video ' + video);
+        }
+        execInlineScript(r.code);
+      })().catch((e) => {
+        chapterCache.delete(video);
+        throw e;
+      });
+      chapterCache.set(video, p);
     }
     return p;
   }
@@ -245,6 +460,10 @@ function createBridge() {
     return isMcp && Boolean(hostCaps?.updateModelContext);
   }
 
+  function canSendMessage(): boolean {
+    return isMcp && Boolean(hostCaps?.message);
+  }
+
   async function sendStepToChat(text: string): Promise<boolean> {
     if (!isMcp || !app || !canUpdateContext()) return false;
     try {
@@ -256,12 +475,120 @@ function createBridge() {
     }
   }
 
-  function onNavigate(cb: (video?: number, step?: string) => void): void {
+  async function sendChatMessage(text: string): Promise<'sent' | 'attached' | 'unavailable'> {
+    if (!isMcp || !app) return 'unavailable';
+    await ready;
+    if (hostCaps?.message) {
+      try {
+        await (app as any).sendMessage({ role: 'user', content: [{ type: 'text', text }] });
+        return 'sent';
+      } catch (e) {
+        console.warn('[code-along] sendMessage failed, falling back to context:', e);
+      }
+    }
+    if (hostCaps?.updateModelContext) {
+      try {
+        await app.updateModelContext({ content: [{ type: 'text', text }] });
+        return 'attached';
+      } catch (e) {
+        console.error('[code-along] updateModelContext fallback failed:', e);
+      }
+    }
+    return 'unavailable';
+  }
+
+  async function openWorkspaceFile(absPath: string): Promise<boolean> {
+    if (!isMcp || !absPath) return false;
+    await ready;
+    if (!app) return false;
+    const uri = absPath.startsWith('file://') ? absPath : 'file://' + absPath;
+    try {
+      const res = await app.request(
+        {
+          method: 'com.google.antigravity/toggle-aux-pane',
+          params: { tabType: 'fileView', uri },
+        },
+        AuxPaneResultSchema,
+      );
+      return !res?.isError;
+    } catch {
+      return false;
+    }
+  }
+
+  async function openObsidian(relPath: string): Promise<boolean> {
+    if (!isMcp) return false;
+    await ready;
+    if (!app) return false;
+    try {
+      unwrap(await app.callServerTool({ name: 'open_obsidian', arguments: { path: relPath } }));
+      return true;
+    } catch (e) {
+      console.error('[code-along] open_obsidian failed:', relPath, e);
+      return false;
+    }
+  }
+
+  async function mcSnapshot(opts: boolean | { probeCdn?: boolean; refreshColab?: boolean } = false): Promise<AnyObj> {
+    const probeCdn = typeof opts === 'boolean' ? opts : Boolean(opts?.probeCdn);
+    const refreshColab = typeof opts === 'object' && opts !== null ? Boolean(opts.refreshColab) : false;
+    if (isMcp) return await callToolQueued('mc_snapshot', { probe_cdn: probeCdn, refresh_colab: refreshColab });
+    const qs = new URLSearchParams();
+    if (probeCdn) qs.set('probe_cdn', '1');
+    if (refreshColab) qs.set('refresh_colab', '1');
+    const q = qs.toString();
+    return await httpJson('/api/mc/snapshot' + (q ? '?' + q : ''));
+  }
+
+  async function mcRunCheck(target: string): Promise<AnyObj> {
+    if (isMcp) return await callToolQueued('mc_run_check', { target });
+    return await httpJson('/api/mc/check', { method: 'POST', body: JSON.stringify({ target }) });
+  }
+
+  function mcQaImageUrl(name: string): Promise<string | null> {
+    let p = qaImgCache.get(name);
+    if (!p) {
+      p = (async () => {
+        try {
+          const r = isMcp
+            ? await callToolQueued('mc_get_qa_image', { name })
+            : await httpJson('/api/mc/qa_image?name=' + encodeURIComponent(name));
+          if (!r?.b64) return null;
+          return b64ToBlobUrl(String(r.b64), String(r.mime || 'image/png'));
+        } catch (e) {
+          console.error('[code-along] mc_get_qa_image failed:', name, e);
+          return null;
+        }
+      })();
+      qaImgCache.set(name, p);
+    }
+    return p;
+  }
+
+  async function mcRelaySend(message: string, to?: string): Promise<AnyObj> {
+    const args: AnyObj = { message };
+    if (to) args.to = to;
+    if (isMcp) return await callToolQueued('mc_relay_send', args);
+    return await httpJson('/api/mc/relay_send', { method: 'POST', body: JSON.stringify(args) });
+  }
+
+  async function mcSaveDecision(id: string, choice: string, note = ''): Promise<AnyObj> {
+    const args = { id, choice, note };
+    if (isMcp) return await callToolQueued('mc_save_decision', args);
+    return await httpJson('/api/mc/decision', { method: 'POST', body: JSON.stringify(args) });
+  }
+
+  async function mcKillColabVms(): Promise<AnyObj> {
+    if (isMcp) return await callToolQueued('mc_kill_colab_vms', {});
+    return await httpJson('/api/mc/kill_colab', { method: 'POST', body: JSON.stringify({}) });
+  }
+
+  function onNavigate(cb: (video?: number, step?: string, nav?: AnyObj) => void): void {
     navHandler = cb;
     if (pendingNav) {
       const p = pendingNav;
       pendingNav = null;
-      cb(p.video, p.step);
+      cb(p.video, p.step, p);
     }
   }
 
@@ -270,11 +597,31 @@ function createBridge() {
     ready,
     db,
     runStep,
+    startTrainJob,
+    pollTrainJob,
+    extendTrainJob,
+    finishTrainJob,
+    cancelTrainJob,
+    getColabUsage,
     memeUrl,
+    memeFallbackUrl,
+    manimUrl,
+    manimFallbackUrl,
+    loadChapterBundle,
     openExternal,
     openBuildAlong,
+    openWorkspaceFile,
+    openObsidian,
     canUpdateContext,
+    canSendMessage,
     sendStepToChat,
+    sendChatMessage,
+    mcSnapshot,
+    mcRunCheck,
+    mcQaImageUrl,
+    mcRelaySend,
+    mcSaveDecision,
+    mcKillColabVms,
     onNavigate,
   };
 }

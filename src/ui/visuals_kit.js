@@ -252,7 +252,15 @@ function memeWire(box, key) {
   const clear = () => { if (ob) ob.disconnect(); ob = null; clearTimeout(tm); st.querySelectorAll('.sp-meme').forEach(e => e.remove()); };
   const show = k => L.filter(m => m.k === k).forEach(m => {
     const i = el('img', 'sp-meme'); i.alt = m.alt; i.style.cssText = 'left:' + m.l + '%;top:' + m.t + '%;width:' + m.w + '%';
-    i.onerror = () => i.remove(); st.append(i);
+    let triedFallback = false;
+    i.onerror = () => {
+      const B = window.__CA_BRIDGE__;
+      if (!triedFallback && B && B.mode === 'mcp' && typeof B.memeFallbackUrl === 'function') {
+        triedFallback = true;
+        B.memeFallbackUrl(m.f).then(u => { if (u && u !== i.src) i.src = u; else i.remove(); });
+      } else i.remove();
+    };
+    st.append(i);
     (window.__CA_BRIDGE__ ? window.__CA_BRIDGE__.memeUrl(m.f) : Promise.resolve('memes/' + m.f)).then(u => { if (u) i.src = u; else i.remove(); });
     if (m.ring) { const s = sv('svg', {viewBox: '0 0 698 393', class: 'sp-meme sp-ring'}, st); sv('ellipse', {cx: m.ring[0], cy: m.ring[1], rx: m.ring[2], ry: m.ring[3], fill: 'none', stroke: '#FF2A1F', 'stroke-width': 3}, s); }
   });
@@ -307,3 +315,219 @@ function unlockWire(box, n, s, ta) {
 
 
 const ROWSUM = c => new RegExp('\\b' + c + '\\s*=\\s*(counts\\s*/\\s*(counts\\.sum\\(|torch\\.sum\\(\\s*counts)|F\\.softmax\\(|torch\\.softmax\\()');
+
+// ---------- 3b1b Manim beat-chapter player (real Manim CE 0.22.1 720p60 MP4) ----------
+function manimPanel(spec) {
+  const beats = Array.isArray(spec.beats) ? spec.beats : [];
+  const totalDur = Number(spec.duration) || (beats.length ? Number(beats[beats.length - 1].end) || 1 : 1);
+  const hasAudio = !!spec.audio;
+  const MUTE_KEY = 'ca_manim_muted';
+  const getSavedMuted = () => { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; } };
+  const setSavedMuted = v => { try { localStorage.setItem(MUTE_KEY, v ? '1' : '0'); } catch {} };
+
+  const box = el('div', 'sp mp');
+  const stage = el('div', 'mp-stage');
+  const vd = document.createElement('video');
+  vd.muted = hasAudio ? getSavedMuted() : true;
+  vd.playsInline = true;
+  vd.setAttribute('playsinline', '');
+  vd.preload = 'metadata';
+  vd.className = 'mp-video';
+
+  const overlay = el('button', 'mp-play-ov', '▶');
+  overlay.type = 'button';
+  overlay.setAttribute('aria-label', 'Play animation');
+  const badge = el('span', 'mp-badge', 'Manim 3b1b');
+  stage.append(vd, overlay, badge);
+
+  // Scrubber with beat notches
+  const rail = el('div', 'mp-rail');
+  rail.setAttribute('role', 'slider');
+  rail.setAttribute('aria-label', 'Animation timeline');
+  const fill = el('div', 'mp-fill');
+  rail.appendChild(fill);
+  beats.forEach((b, i) => {
+    if (i === 0) return;
+    const tick = el('span', 'mp-tick');
+    tick.style.left = Math.min(99, Math.max(1, (b.start / totalDur) * 100)).toFixed(2) + '%';
+    rail.appendChild(tick);
+  });
+
+  // Transport controls
+  const ctrl = el('div', 'mp-ctrl');
+  const playBtn = el('button', 'mp-btn', '▶ Play'); playBtn.type = 'button';
+  const loopBtn = el('button', 'mp-btn', '↻ Beat'); loopBtn.type = 'button'; loopBtn.setAttribute('aria-pressed', 'false'); loopBtn.title = 'Loop current beat';
+  const speeds = [1, 1.5, 0.5, 0.75]; let spIdx = 0;
+  const spdBtn = el('button', 'mp-btn', '1×'); spdBtn.type = 'button'; spdBtn.title = 'Playback speed';
+  let muteBtn = null;
+  if (hasAudio) {
+    muteBtn = el('button', 'mp-btn', vd.muted ? '🔇' : '🔊');
+    muteBtn.type = 'button';
+    muteBtn.title = 'Toggle narration audio (remembered across steps)';
+    muteBtn.setAttribute('aria-pressed', String(!vd.muted));
+    muteBtn.addEventListener('click', () => {
+      vd.muted = !vd.muted;
+      setSavedMuted(vd.muted);
+      muteBtn.textContent = vd.muted ? '🔇' : '🔊';
+      muteBtn.setAttribute('aria-pressed', String(!vd.muted));
+    });
+  }
+  const timeEl = el('span', 'mp-time', '0:00 / ' + fmtSec(totalDur));
+  const expBtn = el('button', 'mp-btn mp-exp', '⤢'); expBtn.type = 'button'; expBtn.title = 'Expand animation';
+  if (muteBtn) ctrl.append(playBtn, loopBtn, spdBtn, muteBtn, timeEl, expBtn);
+  else ctrl.append(playBtn, loopBtn, spdBtn, timeEl, expBtn);
+
+  // Synced 1-line beat caption + freely clickable beat chapter pills
+  const cap = el('div', 'mp-cap', beats[0] ? esc(beats[0].caption) : '');
+  cap.setAttribute('aria-live', 'polite');
+  const bar = el('div', 'sp-beats mp-beats');
+  let curBeat = 0, loopBeat = false, triedFallback = false, isPreview = true;
+  const previewT = beats[0] ? Math.min(Math.max(0.5, beats[0].end - 0.35), beats[0].start + 2.2) : 0.5;
+
+  function fmtSec(s) {
+    const t = Math.max(0, Math.floor(s || 0));
+    return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+  }
+  function beatAt(t) {
+    for (let i = beats.length - 1; i >= 0; i--) {
+      if (t >= beats[i].start - 0.08) return i;
+    }
+    return 0;
+  }
+  function syncUI() {
+    const dur = Number.isFinite(vd.duration) && vd.duration > 0 ? vd.duration : totalDur;
+    const t = vd.currentTime || 0;
+    fill.style.width = Math.min(100, Math.max(0, (t / dur) * 100)).toFixed(2) + '%';
+    timeEl.textContent = fmtSec(t) + ' / ' + fmtSec(dur);
+    const idx = beatAt(t);
+    if (idx !== curBeat) {
+      curBeat = idx;
+      highlightBeat(idx);
+    }
+  }
+  function highlightBeat(idx) {
+    bar.querySelectorAll('button[data-b]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.b === idx)));
+    if (beats[idx]) cap.textContent = beats[idx].caption;
+  }
+  function syncPlayState() {
+    const playing = !vd.paused && !vd.ended;
+    playBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
+    stage.classList.toggle('playing', playing);
+  }
+  function togglePlay() {
+    if (vd.paused || vd.ended) {
+      if (hasAudio) {
+        vd.muted = getSavedMuted();
+        if (muteBtn) { muteBtn.textContent = vd.muted ? '🔇' : '🔊'; muteBtn.setAttribute('aria-pressed', String(!vd.muted)); }
+      }
+      if (vd.ended || isPreview) { isPreview = false; vd.currentTime = 0; }
+      vd.play().catch(() => {});
+    } else {
+      vd.pause();
+    }
+  }
+  function jumpToBeat(idx) {
+    const b = beats[idx]; if (!b) return;
+    isPreview = false;
+    curBeat = idx;
+    highlightBeat(idx);
+    if (hasAudio) {
+      vd.muted = getSavedMuted();
+      if (muteBtn) { muteBtn.textContent = vd.muted ? '🔇' : '🔊'; muteBtn.setAttribute('aria-pressed', String(!vd.muted)); }
+    }
+    const seek = () => {
+      vd.currentTime = Math.max(0, b.start + 0.02);
+      vd.play().catch(() => {});
+    };
+    if (vd.readyState >= 1) seek();
+    else vd.addEventListener('loadedmetadata', seek, {once: true});
+  }
+
+  beats.forEach((b, i) => {
+    const btn = el('button', null, (i + 1) + ' · ' + esc(b.title));
+    btn.type = 'button';
+    btn.dataset.b = String(i);
+    btn.setAttribute('aria-pressed', String(i === 0));
+    btn.addEventListener('click', () => jumpToBeat(i));
+    bar.appendChild(btn);
+  });
+
+  stage.addEventListener('click', togglePlay);
+  playBtn.addEventListener('click', togglePlay);
+  loopBtn.addEventListener('click', () => {
+    loopBeat = !loopBeat;
+    loopBtn.setAttribute('aria-pressed', String(loopBeat));
+  });
+  spdBtn.addEventListener('click', () => {
+    spIdx = (spIdx + 1) % speeds.length;
+    vd.playbackRate = speeds[spIdx];
+    spdBtn.textContent = speeds[spIdx] + '×';
+  });
+  rail.addEventListener('click', e => {
+    isPreview = false;
+    const r = rail.getBoundingClientRect();
+    const frac = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    const dur = Number.isFinite(vd.duration) && vd.duration > 0 ? vd.duration : totalDur;
+    vd.currentTime = frac * dur;
+    syncUI();
+  });
+
+  // Expand / lightbox modal
+  expBtn.addEventListener('click', () => {
+    if (box.classList.contains('mp-modal-inner')) return;
+    const hostParent = box.parentNode;
+    const anchor = document.createComment('mp-anchor');
+    hostParent.insertBefore(anchor, box);
+    const modal = el('div', 'mp-modal');
+    const closeBtn = el('button', 'mp-close', '✕ Close (Esc)'); closeBtn.type = 'button';
+    const card = el('div', 'mp-modal-card');
+    card.append(closeBtn, box);
+    box.classList.add('mp-modal-inner');
+    modal.appendChild(card);
+    document.body.appendChild(modal);
+    const close = () => {
+      document.removeEventListener('keydown', onKey);
+      box.classList.remove('mp-modal-inner');
+      if (anchor.parentNode) { anchor.parentNode.insertBefore(box, anchor); anchor.remove(); }
+      modal.remove();
+    };
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    closeBtn.addEventListener('click', close);
+    modal.addEventListener('click', e => { if (e.target === modal) close(); });
+    document.addEventListener('keydown', onKey);
+  });
+
+  vd.addEventListener('timeupdate', () => {
+    if (loopBeat && beats[curBeat]) {
+      const b = beats[curBeat];
+      if (vd.currentTime >= b.end - 0.08) {
+        vd.currentTime = Math.max(0, b.start + 0.02);
+        return;
+      }
+    }
+    syncUI();
+  });
+  vd.addEventListener('play', syncPlayState);
+  vd.addEventListener('pause', syncPlayState);
+  vd.addEventListener('ended', syncPlayState);
+  vd.addEventListener('loadedmetadata', () => {
+    if (isPreview && vd.paused && vd.currentTime < 0.05) {
+      vd.currentTime = Math.min(previewT, Math.max(0.1, (vd.duration || totalDur) - 0.1));
+    }
+    syncUI();
+  });
+  vd.addEventListener('error', () => {
+    const B = window.__CA_BRIDGE__;
+    if (!triedFallback && B && B.mode === 'mcp' && typeof B.manimFallbackUrl === 'function') {
+      triedFallback = true;
+      B.manimFallbackUrl(spec.file).then(u => { if (u && u !== vd.src) { vd.src = u; vd.load(); } });
+    }
+  });
+
+  const B = window.__CA_BRIDGE__;
+  const urlP = B && typeof B.manimUrl === 'function' ? B.manimUrl(spec.file) : Promise.resolve('/cdn/manim/' + encodeURIComponent(spec.file));
+  urlP.then(u => { if (u) vd.src = u; });
+
+  box.append(stage, rail, ctrl, cap, bar);
+  return box;
+}

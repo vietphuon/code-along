@@ -1,0 +1,167 @@
+{
+  "step": "7:c4",
+  "title": "Version 4: affinities from queries and keys",
+  "duration": 106.5333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_why_qk",
+      "title": "Why Q & K",
+      "caption": "Uniform past averaging ignores what a token wants, so each token emits a Query and a Key.",
+      "start": 0.0,
+      "end": 27.6
+    },
+    {
+      "index": 2,
+      "id": "ch2_dot_product",
+      "title": "Dot Product",
+      "caption": "Dot products score Q\u2013K alignment across every pair, filling the T \u00d7 T affinity grid.",
+      "start": 27.6,
+      "end": 52.3
+    },
+    {
+      "index": 3,
+      "id": "ch3_mask_softmax",
+      "title": "Mask & Softmax",
+      "caption": "Future entries are masked to \u2212\u221e, then row softmax turns past affinities into weights summing to 1.",
+      "start": 52.3,
+      "end": 77.2667
+    },
+    {
+      "index": 4,
+      "id": "ch4_value_blend",
+      "title": "Value Blend",
+      "caption": "Weights multiply each token's Value vector v to gather a custom, data-dependent blend.",
+      "start": 77.2667,
+      "end": 106.5333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_uniform",
+      "start": 0.0,
+      "end": 5.6,
+      "target": 5.6
+    },
+    {
+      "index": 2,
+      "id": "b1b_vowel",
+      "start": 5.6,
+      "end": 11.1833,
+      "target": 5.6
+    },
+    {
+      "index": 3,
+      "id": "b2a_data_dep",
+      "start": 11.1833,
+      "end": 15.6333,
+      "target": 4.45
+    },
+    {
+      "index": 4,
+      "id": "b2b_query",
+      "start": 15.6333,
+      "end": 22.4,
+      "target": 6.75
+    },
+    {
+      "index": 5,
+      "id": "b2c_key",
+      "start": 22.4,
+      "end": 27.6,
+      "target": 5.2
+    },
+    {
+      "index": 6,
+      "id": "b3a_dot_intro",
+      "start": 27.6,
+      "end": 32.8667,
+      "target": 5.267
+    },
+    {
+      "index": 7,
+      "id": "b3b_rotate",
+      "start": 32.8667,
+      "end": 39.85,
+      "target": 6.983
+    },
+    {
+      "index": 8,
+      "id": "b4a_grid",
+      "start": 39.85,
+      "end": 45.8667,
+      "target": 6.017
+    },
+    {
+      "index": 9,
+      "id": "b4b_zoom",
+      "start": 45.8667,
+      "end": 52.3,
+      "target": 6.433
+    },
+    {
+      "index": 10,
+      "id": "b5a_no_peek",
+      "start": 52.3,
+      "end": 57.4167,
+      "target": 5.117
+    },
+    {
+      "index": 11,
+      "id": "b5b_mask_inf",
+      "start": 57.4167,
+      "end": 64.3667,
+      "target": 6.95
+    },
+    {
+      "index": 12,
+      "id": "b6a_exp_zero",
+      "start": 64.3667,
+      "end": 70.6333,
+      "target": 6.267
+    },
+    {
+      "index": 13,
+      "id": "b6b_norm_one",
+      "start": 70.6333,
+      "end": 77.2667,
+      "target": 6.633
+    },
+    {
+      "index": 14,
+      "id": "b7a_private_x",
+      "start": 77.2667,
+      "end": 84.3667,
+      "target": 7.1
+    },
+    {
+      "index": 15,
+      "id": "b7b_shared_v",
+      "start": 84.3667,
+      "end": 91.5667,
+      "target": 7.2
+    },
+    {
+      "index": 16,
+      "id": "b8a_gather",
+      "start": 91.5667,
+      "end": 99.6,
+      "target": 8.033
+    },
+    {
+      "index": 17,
+      "id": "b8b_result",
+      "start": 99.6,
+      "end": 106.5333,
+      "target": 6.445
+    }
+  ],
+  "video": "v07_c4.mp4",
+  "bytes": 5143426,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

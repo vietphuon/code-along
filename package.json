@@ -6,7 +6,8 @@
   "description": "Karpathy Zero to Hero Code-Along as a local Antigravity MCP App and token-gated LAN phone server.",
   "scripts": {
     "build:bridge": "esbuild src/bridge.ts --bundle --platform=browser --target=es2022 --format=iife --minify --outfile=dist/bridge.js",
-    "build": "npm run build:bridge && python3 src/build.py"
+    "build": "npm run build:bridge && python3 src/build.py",
+    "deploy:cdn": "npm run build && python3 src/deploy_cdn.py"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "1.0.1"

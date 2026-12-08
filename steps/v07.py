@@ -1,8 +1,9 @@
-"""Video 7, Let's build GPT: 23 code-along steps from build-along 07-build-gpt step01 to step09.
+"""Video 7, Let's build GPT: 31 code-along steps (23 coding + 8 live training bridges) from build-along 07-build-gpt step01 to step09.
 
 Times come from those files and from the chapter transcripts. Reference code is Andrej Karpathy's (MIT).
 The step ids a1 ... i4 are keys in the owner's saved code (db codealong/code): do not rename them.
-Parts D to I use a tiny config and random token ids, so no step trains a model.
+Coding steps in Parts D to I use a tiny config and random token ids for instant checks; live training
+bridges (b4, d4, e2, f2, g2, h3, i5, i6) train real models on tiny Shakespeare on M1 MPS or Colab GPU.
 """
 from ca_lib import Video, cut
 
@@ -366,6 +367,256 @@ _chk('the original prompt tokens stay unchanged at the front', lambda: _gen.shap
 _chk('each new token is sampled with multinomial from logits[:, -1, :]', lambda: torch.equal(_gen, _ref))
 ''')
 
+# ---------- Part B bridge: train bigram & diagnose plateau ----------
+TRAIN_BASE = READ + SPLIT + '\n\n' + GET_BATCH + '''
+
+device = _ca_device()
+'''
+B4_GIVEN = TRAIN_BASE + '\n' + BIGRAM
+B4_CODE = '''batch_size = 32
+block_size = 8
+max_iters = 3000
+eval_interval = 300
+learning_rate = 1e-2
+eval_iters = 200
+if _CA_SELFTEST_STEPS:
+    max_iters = min(max_iters, _CA_SELFTEST_STEPS)
+    eval_interval = max(1, max_iters // 2)
+    eval_iters = 4
+
+@torch.no_grad()
+def estimate_loss(model):
+    out = {}
+    model.eval()
+    for split in ["train", "val"]:
+        losses = torch.zeros(eval_iters)
+        for k in range(eval_iters):
+            X, Y = get_batch(split, batch_size, block_size, device)
+            logits, loss = model(X, Y)
+            losses[k] = loss.item()
+        out[split] = losses.mean().item()
+    model.train()
+    return out
+
+torch.manual_seed(1337)
+m = BigramLanguageModel(vocab_size).to(device)
+ctx = torch.zeros((1, 1), dtype=torch.long, device=device)
+before_txt = decode(m.generate(ctx, max_new_tokens=120)[0].tolist())
+
+optimizer = torch.optim.AdamW(m.parameters(), lr=learning_rate)
+for step in range(max_iters):
+    if step % eval_interval == 0 or step == max_iters - 1:
+        losses = estimate_loss(m)
+        _ca_tick(step, max_iters, losses["train"], losses["val"])
+    xb, yb = get_batch("train", batch_size, block_size, device)
+    logits, loss = m(xb, yb)
+    optimizer.zero_grad(set_to_none=True)
+    loss.backward()
+    optimizer.step()
+
+after_txt = decode(m.generate(ctx, max_new_tokens=240)[0].tolist())
+_ca_sample(before_txt, after_txt)'''
+B4_A1 = '''    model.eval()
+    for split in ["train", "val"]:
+        losses = torch.zeros(eval_iters)
+        for k in range(eval_iters):
+            X, Y = get_batch(split, batch_size, block_size, device)
+            logits, loss = model(X, Y)
+            losses[k] = loss.item()
+        out[split] = losses.mean().item()
+    model.train()'''
+B4_M1 = '    # your code: switch to eval(), average eval_iters losses for train and val, switch back to train()'
+B4_A2 = '''optimizer = torch.optim.AdamW(m.parameters(), lr=learning_rate)
+for step in range(max_iters):
+    if step % eval_interval == 0 or step == max_iters - 1:
+        losses = estimate_loss(m)
+        _ca_tick(step, max_iters, losses["train"], losses["val"])
+    xb, yb = get_batch("train", batch_size, block_size, device)
+    logits, loss = m(xb, yb)
+    optimizer.zero_grad(set_to_none=True)
+    loss.backward()
+    optimizer.step()'''
+B4_M2 = '# your code: create AdamW optimizer and run the training loop (emit _ca_tick at eval_interval)'
+V.step(kind='train', id='b4', part='B', at='0:34:53', title='Train the bigram model with AdamW and estimate_loss',
+  say='Write <code>estimate_loss</code> (under <code>@torch.no_grad()</code>) and the <code>AdamW</code> training loop. Run the full 3,000-step M1 training and inspect why the bigram model plateaus around 2.49 before moving into Part C.',
+  given=B4_GIVEN,
+  box=cut(cut(B4_CODE, B4_A1, B4_M1), B4_A2, B4_M2),
+  blanks=[(B4_M1, B4_A1), (B4_M2, B4_A2)],
+  hint='<code>estimate_loss</code> loops over <code>["train", "val"]</code>, averages <code>eval_iters</code> losses, and restores <code>model.train()</code>. In the loop: <code>zero_grad(set_to_none=True)</code>, <code>loss.backward()</code>, <code>optimizer.step()</code>.',
+  holes='''    model.____()
+    for split in ["train", "val"]:
+        losses = torch.zeros(eval_iters)
+        for k in range(eval_iters):
+            X, Y = get_batch(split, batch_size, block_size, device)
+            logits, loss = model(X, Y)
+            losses[k] = loss.item()
+        out[split] = losses.mean().item()
+    model.____()
+
+optimizer = torch.optim.____(m.parameters(), lr=learning_rate)
+for step in range(max_iters):
+    if step % eval_interval == 0 or step == max_iters - 1:
+        losses = estimate_loss(m)
+        _ca_tick(step, max_iters, losses["train"], losses["val"])
+    xb, yb = get_batch("train", batch_size, block_size, device)
+    logits, loss = m(xb, yb)
+    optimizer.____(set_to_none=True)
+    loss.____()
+    optimizer.____()''',
+  train_meta={
+    'label': 'Bigram',
+    'order': 1,
+    'mode': 'code',
+    'est_secs': 17,
+    'ref_csv': '07-build-gpt/out/step02_bigram_loss.csv',
+    'ref_sample': 'Shisacas le\nHeiet havenuke g h hough jooo me s mimerdndoun ave t.\nThtl!\nLApu is yfond es nigond atonthy',
+    'target_val': 2.49,
+    'bridge_title': 'Why Part C starts with a "bag of words" (xbow)',
+    'bridge_body': 'Training longer will not beat ~2.49 and the text stays gibberish because tokens never talk to each other. In Part C, you build the simplest way for token t to average past tokens 0..t, then turn that math into self-attention.',
+  },
+  checks='''
+_chk('estimate_loss returns train and val floats', lambda: 'train' in losses and 'val' in losses and isinstance(losses['val'], float))
+_chk('streaming training loop recorded loss ticks and lowered loss', lambda: len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
+_chk('val loss drops below target threshold (2.70)', lambda: len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'] and (True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.70))
+_chk('after-training sample generated after training lowered loss', lambda: len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'] and isinstance(after_txt, str) and len(after_txt) >= 100 and after_txt != before_txt)
+''')
+
+TRAIN_HARNESS = TRAIN_BASE + '''
+@torch.no_grad()
+def estimate_loss(model, eval_iters, batch_size, block_size):
+    out = {}
+    model.eval()
+    for split in ["train", "val"]:
+        losses = torch.zeros(eval_iters)
+        for k in range(eval_iters):
+            X, Y = get_batch(split, batch_size, block_size, device)
+            _, loss = model(X, Y)
+            losses[k] = loss.item()
+        out[split] = losses.mean().item()
+    model.train()
+    return out
+
+def run_train_loop(model, max_iters, eval_interval, learning_rate, batch_size, block_size, eval_iters=200):
+    import os as _os
+    if _CA_SELFTEST_STEPS:
+        max_iters = min(max_iters, _CA_SELFTEST_STEPS)
+        eval_interval = max(1, max_iters // 2)
+        eval_iters = 4
+    model = model.to(device)
+    ctx = torch.zeros((1, 1), dtype=torch.long, device=device)
+    before_txt = decode(model.generate(ctx, max_new_tokens=120)[0].tolist())
+    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
+
+    _ctrl_path = '' if _CA_SELFTEST_STEPS else _os.environ.get('CODEALONG_CONTROL_FILE', '').strip()
+    _ckpt_path = '' if _CA_SELFTEST_STEPS else _os.environ.get('CODEALONG_CKPT_PATH', '').strip()
+    _fresh_run = _os.environ.get('CODEALONG_FRESH_RUN', '').strip().lower() in ('1', 'true', 'yes')
+    _soft_deadline = 0.0 if _CA_SELFTEST_STEPS else float(_os.environ.get('CODEALONG_SOFT_DEADLINE_EPOCH', '0') or '0')
+    _arch_sig = [[k, list(v.shape)] for k, v in model.state_dict().items()]
+    _last_ctrl_mtime = 0.0
+
+    def _log(msg):
+        print('@@LOG@@' + str(msg), flush=True)
+
+    def _save_ckpt(step_idx, val_loss):
+        if not _ckpt_path:
+            return
+        try:
+            d = _os.path.dirname(_ckpt_path)
+            if d:
+                _os.makedirs(d, exist_ok=True)
+            tmp_p = _ckpt_path + '.tmp'
+            torch.save({
+                'step': int(step_idx),
+                'max_iters': int(max_iters),
+                'val': None if val_loss is None else float(val_loss),
+                'arch_sig': _arch_sig,
+                'model': model.state_dict(),
+                'optimizer': optimizer.state_dict(),
+                'history': list(_CA_HISTORY),
+                'before_txt': before_txt,
+            }, tmp_p)
+            _os.replace(tmp_p, _ckpt_path)
+            mb = _os.path.getsize(_ckpt_path) / (1024 * 1024)
+            _log(f'[ckpt] Saved step {step_idx}/{max_iters} ({mb:.1f} MB)')
+        except Exception as _ce:
+            _log(f'[ckpt] Save skipped ({_ce})')
+
+    def _check_control():
+        nonlocal _soft_deadline, _last_ctrl_mtime
+        if _ctrl_path and _os.path.isfile(_ctrl_path):
+            try:
+                mt = _os.path.getmtime(_ctrl_path)
+                if mt != _last_ctrl_mtime:
+                    _last_ctrl_mtime = mt
+                    with open(_ctrl_path, 'r', encoding='utf-8') as _cf:
+                        _cmd = _ca_json.load(_cf)
+                    if isinstance(_cmd, dict):
+                        if _cmd.get('soft_deadline_epoch'):
+                            new_dl = float(_cmd['soft_deadline_epoch'])
+                            if new_dl > _soft_deadline:
+                                _soft_deadline = new_dl
+                                rem = max(0, int(_soft_deadline - _ca_time.time()))
+                                _log(f'[train] Live deadline extended (~{rem // 60}m {rem % 60}s remaining)')
+                        if _cmd.get('action') == 'finish_now':
+                            return 'finish_now'
+            except Exception:
+                pass
+        if _soft_deadline > 0 and _ca_time.time() >= _soft_deadline:
+            return 'soft_deadline'
+        return ''
+
+    start_step = 0
+    if _ckpt_path and not _fresh_run and _os.path.isfile(_ckpt_path):
+        try:
+            _ck = torch.load(_ckpt_path, map_location=device, weights_only=False)
+            _ck_step = int(_ck.get('step', -1))
+            if _ck.get('arch_sig') != _arch_sig:
+                _log('[ckpt] Architecture changed — starting fresh from step 0.')
+            elif _ck_step + 1 >= max_iters:
+                _log(f'[ckpt] Prior checkpoint already reached step {_ck_step + 1}/{max_iters} — starting fresh.')
+            else:
+                model.load_state_dict(_ck['model'])
+                optimizer.load_state_dict(_ck['optimizer'])
+                if _ck.get('before_txt'):
+                    before_txt = _ck['before_txt']
+                for _h in (_ck.get('history') or []):
+                    _CA_HISTORY.append(_h)
+                    print('@@TICK@@' + _ca_json.dumps(_h, allow_nan=False), flush=True)
+                start_step = _ck_step + 1
+                _vl = _ck.get('val')
+                _vtxt = f' (val {_vl:.4f})' if isinstance(_vl, (int, float)) else ''
+                _log(f'[ckpt] Resumed from step {_ck_step}{_vtxt} — continuing to {max_iters}.')
+        except Exception as _re:
+            _log(f'[ckpt] Could not load prior checkpoint ({_re}) — starting fresh.')
+
+    last_eval_step = -1
+    for step in range(start_step, max_iters):
+        if step % eval_interval == 0 or step == max_iters - 1:
+            losses = estimate_loss(model, eval_iters, batch_size, block_size)
+            _ca_tick(step, max_iters, losses["train"], losses["val"])
+            last_eval_step = step
+            if step > 0:
+                _save_ckpt(step, losses["val"])
+        if step >= start_step and step < max_iters - 1 and (step % 10 == 0 or step == last_eval_step):
+            _stop_reason = _check_control()
+            if _stop_reason:
+                _lbl = 'Finish & Grade Now' if _stop_reason == 'finish_now' else 'soft safety deadline'
+                _log(f'[train] Graceful stop ({_lbl}) at step {step}/{max_iters} — finalizing eval, checkpoint & sample…')
+                if last_eval_step != step:
+                    losses = estimate_loss(model, eval_iters, batch_size, block_size)
+                    _ca_tick(step, max_iters, losses["train"], losses["val"])
+                    _save_ckpt(step, losses["val"])
+                break
+        xb, yb = get_batch("train", batch_size, block_size, device)
+        _, loss = model(xb, yb)
+        optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        optimizer.step()
+    after_txt = decode(model.generate(ctx, max_new_tokens=240)[0].tolist())
+    _ca_sample(before_txt, after_txt)
+    return model, before_txt, after_txt
+'''
+
 # ---------- Part C: the trick in self-attention ----------
 TOY = '''import torch
 import torch.nn as nn
@@ -571,6 +822,68 @@ _chk('the output matches torch scaled causal attention', lambda: torch.allclose(
 _chk('a shorter input, T = 5, also matches', lambda: torch.allclose(h(_x[:, :5]), _ref(_x[:, :5]), atol=1e-5))
 ''')
 
+# ---------- Part D bridge: train 1-head self-attention ----------
+D4_CODE = '''# Editable training knobs (Karpathy video defaults)
+batch_size = 32
+block_size = 8
+max_iters = 5000
+eval_interval = 500
+learning_rate = 1e-3
+n_embd = 32
+
+class SingleHeadLM(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.token_embedding_table = nn.Embedding(vocab_size, n_embd)
+        self.position_embedding_table = nn.Embedding(block_size, n_embd)
+        self.sa_head = Head(n_embd)
+        self.lm_head = nn.Linear(n_embd, vocab_size)
+
+    def forward(self, idx, targets=None):
+        B, T = idx.shape
+        x = self.token_embedding_table(idx) + self.position_embedding_table(torch.arange(T, device=idx.device))
+        x = self.sa_head(x)
+        logits = self.lm_head(x)
+        loss = None if targets is None else F.cross_entropy(logits.view(B * T, -1), targets.view(B * T))
+        return logits, loss
+
+    def generate(self, idx, max_new_tokens):
+        for _ in range(max_new_tokens):
+            logits, _ = self(idx[:, -block_size:])
+            probs = F.softmax(logits[:, -1, :], dim=-1)
+            idx = torch.cat((idx, torch.multinomial(probs, num_samples=1)), dim=1)
+        return idx
+
+torch.manual_seed(1337)
+m, before_txt, after_txt = run_train_loop(SingleHeadLM(), max_iters, eval_interval, learning_rate, batch_size, block_size)'''
+D4_A1 = '        self.sa_head = Head(n_embd)'
+D4_M1 = '        # your code: wire one Head of size n_embd into self.sa_head'
+D4_A2 = '        x = self.sa_head(x)'
+D4_M2 = '        # your code: pass x through self.sa_head before lm_head'
+V.step(kind='train', id='d4', part='D', at='1:19:50', title='Train the 1-head self-attention model and beat bigram',
+  say='Wire your <code>Head(n_embd)</code> into the model and run full M1 training (you can also edit the hyperparameters at the top). Compare the curve against your Bigram baseline (~2.49).',
+  given=TRAIN_HARNESS + '\n' + HEAD,
+  box=cut(cut(D4_CODE, D4_A1, D4_M1), D4_A2, D4_M2),
+  blanks=[(D4_M1, D4_A1), (D4_M2, D4_A2)],
+  hint='Create <code>self.sa_head = Head(n_embd)</code> in <code>__init__</code> and call <code>x = self.sa_head(x)</code> in <code>forward</code>.',
+  holes='''        self.sa_head = Head(____)
+        x = self.____(x)''',
+  train_meta={
+    'label': '1-Head',
+    'order': 2,
+    'mode': 'tune',
+    'est_secs': 41,
+    'ref_csv': '07-build-gpt/out/step04_single_head_loss.csv',
+    'target_val': 2.41,
+    'bridge_title': 'Why Part E adds multiple parallel heads',
+    'bridge_body': 'One self-attention head beats Bigram (2.49 -> ~2.41) because tokens can finally query past context. Running 4 smaller heads in parallel lets each token attend to multiple patterns at once.',
+  },
+  checks='''
+_chk('model wires Head(n_embd) as self.sa_head', lambda: hasattr(m, 'sa_head') and isinstance(m.sa_head, Head))
+_chk('training lowered val loss', lambda: hasattr(m, 'sa_head') and isinstance(m.sa_head, Head) and len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
+_chk('full run beats the Bigram 2.49 floor', lambda: hasattr(m, 'sa_head') and isinstance(m.sa_head, Head) and (True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.47))
+''')
+
 # ---------- Part E: multi-head attention ----------
 E1_A1 = '        self.heads = nn.ModuleList([Head(head_size) for _ in range(num_heads)])'
 E1_A2 = '        return torch.cat([h(x) for h in self.heads], dim=-1)'
@@ -592,6 +905,66 @@ _chk('4 heads of size 8 give 4 x 8 x 32', lambda: mh(_x).shape == (4, 8, 32))
 _chk('the output matches all 4 heads concatenated on the last dim', lambda: torch.allclose(mh(_x), torch.cat([h(_x) for h in mh.heads], dim=-1)))
 ''')
 
+# ---------- Part E bridge: train multi-head attention ----------
+E2_CODE = '''# Editable training knobs
+batch_size = 32
+block_size = 8
+max_iters = 5000
+eval_interval = 500
+learning_rate = 1e-3
+n_embd = 32
+n_head = 4
+
+class MultiHeadLM(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.token_embedding_table = nn.Embedding(vocab_size, n_embd)
+        self.position_embedding_table = nn.Embedding(block_size, n_embd)
+        self.sa_heads = MultiHeadAttention(n_head, n_embd // n_head)
+        self.lm_head = nn.Linear(n_embd, vocab_size)
+
+    def forward(self, idx, targets=None):
+        B, T = idx.shape
+        x = self.token_embedding_table(idx) + self.position_embedding_table(torch.arange(T, device=idx.device))
+        x = self.sa_heads(x)
+        logits = self.lm_head(x)
+        loss = None if targets is None else F.cross_entropy(logits.view(B * T, -1), targets.view(B * T))
+        return logits, loss
+
+    def generate(self, idx, max_new_tokens):
+        for _ in range(max_new_tokens):
+            logits, _ = self(idx[:, -block_size:])
+            probs = F.softmax(logits[:, -1, :], dim=-1)
+            idx = torch.cat((idx, torch.multinomial(probs, num_samples=1)), dim=1)
+        return idx
+
+torch.manual_seed(1337)
+m, before_txt, after_txt = run_train_loop(MultiHeadLM(), max_iters, eval_interval, learning_rate, batch_size, block_size)'''
+E2_A1 = '        self.sa_heads = MultiHeadAttention(n_head, n_embd // n_head)'
+E2_M1 = '        # your code: replace single head with MultiHeadAttention(n_head, n_embd // n_head)'
+V.step(kind='train', id='e2', part='E', at='1:23:40', title='Train 4-head MultiHeadAttention and compare',
+  say='Swap in <code>MultiHeadAttention</code> with 4 parallel heads of size <code>n_embd // n_head</code> and train on M1 MPS. Watch the validation curve pull cleanly below 1-Head (~2.41 -> ~2.28).',
+  given=TRAIN_HARNESS + '\n' + HEAD + '\n\n' + MHA5,
+  box=cut(E2_CODE, E2_A1, E2_M1),
+  blanks=[(E2_M1, E2_A1)],
+  hint='Pass <code>n_head</code> and <code>n_embd // n_head</code> to <code>MultiHeadAttention</code>.',
+  holes='''        self.sa_heads = MultiHeadAttention(____, ____ // ____)''',
+  train_meta={
+    'label': 'Multi-Head',
+    'order': 3,
+    'mode': 'tune',
+    'est_secs': 60,
+    'ref_csv': '07-build-gpt/out/step05_multi_head_loss.csv',
+    'target_val': 2.28,
+    'bridge_title': 'Why Part F adds a Feed-Forward MLP',
+    'bridge_body': 'Four parallel heads drop val loss from ~2.41 to ~2.28. Tokens now gather information from multiple channels, but they go straight to logits without time to think per token — Part F adds FeedFoward.',
+  },
+  checks='''
+_chk('model uses MultiHeadAttention with n_head parallel heads', lambda: isinstance(m.sa_heads, MultiHeadAttention) and len(m.sa_heads.heads) == n_head)
+_chk('training lowered val loss', lambda: len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
+_chk('full run beats 1-Head (< 2.36)', lambda: True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.36)
+''')
+
 # ---------- Part F: feed-forward ----------
 F1_ANS = '''            nn.Linear(n_embd, n_embd),
             nn.ReLU(),'''
@@ -610,6 +983,71 @@ ff = FeedFoward(32)
 _x = torch.randn(4, 8, 32)
 _chk('a 4 x 8 x 32 input gives 4 x 8 x 32, and nothing is below 0', lambda: ff(_x).shape == (4, 8, 32) and (ff(_x) >= 0).all().item())
 _chk('the output is relu of the linear layer', lambda: torch.allclose(ff(_x), torch.relu(ff.net[0](_x))))
+''')
+
+# ---------- Part F bridge: train attention + feed-forward ----------
+F2_CODE = '''# Editable training knobs
+batch_size = 32
+block_size = 8
+max_iters = 5000
+eval_interval = 500
+learning_rate = 1e-3
+n_embd = 32
+n_head = 4
+
+class AttnFfwdLM(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.token_embedding_table = nn.Embedding(vocab_size, n_embd)
+        self.position_embedding_table = nn.Embedding(block_size, n_embd)
+        self.sa_heads = MultiHeadAttention(n_head, n_embd // n_head)
+        self.ffwd = FeedFoward(n_embd)
+        self.lm_head = nn.Linear(n_embd, vocab_size)
+
+    def forward(self, idx, targets=None):
+        B, T = idx.shape
+        x = self.token_embedding_table(idx) + self.position_embedding_table(torch.arange(T, device=idx.device))
+        x = self.sa_heads(x)
+        x = self.ffwd(x)
+        logits = self.lm_head(x)
+        loss = None if targets is None else F.cross_entropy(logits.view(B * T, -1), targets.view(B * T))
+        return logits, loss
+
+    def generate(self, idx, max_new_tokens):
+        for _ in range(max_new_tokens):
+            logits, _ = self(idx[:, -block_size:])
+            probs = F.softmax(logits[:, -1, :], dim=-1)
+            idx = torch.cat((idx, torch.multinomial(probs, num_samples=1)), dim=1)
+        return idx
+
+torch.manual_seed(1337)
+m, before_txt, after_txt = run_train_loop(AttnFfwdLM(), max_iters, eval_interval, learning_rate, batch_size, block_size)'''
+F2_A1 = '        self.ffwd = FeedFoward(n_embd)'
+F2_M1 = '        # your code: attach FeedFoward(n_embd) as self.ffwd'
+F2_A2 = '        x = self.ffwd(x)'
+F2_M2 = '        # your code: run self.ffwd(x) right after attention'
+V.step(kind='train', id='f2', part='F', at='1:25:45', title='Train Multi-Head + Feed-Forward and compare',
+  say='Add <code>FeedFoward(n_embd)</code> right after multi-head attention and run full M1 training. Observe the gain (~2.28 -> ~2.25) when tokens compute on what they gathered.',
+  given=TRAIN_HARNESS + '\n' + HEAD + '\n\n' + MHA5 + '\n\n' + FF6,
+  box=cut(cut(F2_CODE, F2_A1, F2_M1), F2_A2, F2_M2),
+  blanks=[(F2_M1, F2_A1), (F2_M2, F2_A2)],
+  hint='Store <code>self.ffwd = FeedFoward(n_embd)</code> in <code>__init__</code> and apply <code>x = self.ffwd(x)</code> after <code>self.sa_heads(x)</code>.',
+  holes='''        self.ffwd = FeedFoward(____)
+        x = self.____(x)''',
+  train_meta={
+    'label': 'FFWD',
+    'order': 4,
+    'mode': 'tune',
+    'est_secs': 63,
+    'ref_csv': '07-build-gpt/out/step06_feed_forward_loss.csv',
+    'target_val': 2.25,
+    'bridge_title': 'Why Part G adds Residual Blocks',
+    'bridge_body': 'A single attention + FFWD layer reaches ~2.25. If you simply stack many blocks deep, gradients vanish — Part G adds residual skip connections and a 4x wider FFWD projection.',
+  },
+  checks='''
+_chk('model includes FeedFoward(n_embd)', lambda: hasattr(m, 'ffwd') and isinstance(m.ffwd, FeedFoward))
+_chk('training lowered val loss', lambda: hasattr(m, 'ffwd') and isinstance(m.ffwd, FeedFoward) and len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
+_chk('full run beats 2.30 val loss', lambda: hasattr(m, 'ffwd') and isinstance(m.ffwd, FeedFoward) and (True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.30))
 ''')
 
 # ---------- Part G: blocks with residual connections ----------
@@ -652,6 +1090,67 @@ _chk('4 heads of size 8 inside the block', lambda: len(blk.sa.heads) == 4 and bl
 _chk('the output matches attention residual followed by feed-forward residual', lambda: _y.shape == (4, 8, 32) and torch.allclose(_y, _ref, atol=1e-5))
 _chk('with only sa weights at 0, ffwd still runs and changes x', lambda: not torch.allclose(_sa_zeroed(), _x))
 _chk('with every weight at 0, the block gives back x (the residual path)', lambda: len(list(blk.parameters())) > 0 and torch.allclose(_zeroed(), _x))
+''')
+
+# ---------- Part G bridge: train 3 residual blocks ----------
+G2_CODE = '''# Editable training knobs
+batch_size = 32
+block_size = 8
+max_iters = 5000
+eval_interval = 500
+learning_rate = 1e-3
+n_embd = 32
+n_head = 4
+n_layer = 3
+
+class ResidualBlocksLM(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.token_embedding_table = nn.Embedding(vocab_size, n_embd)
+        self.position_embedding_table = nn.Embedding(block_size, n_embd)
+        self.blocks = nn.Sequential(*[Block(n_embd, n_head=n_head) for _ in range(n_layer)])
+        self.lm_head = nn.Linear(n_embd, vocab_size)
+
+    def forward(self, idx, targets=None):
+        B, T = idx.shape
+        x = self.token_embedding_table(idx) + self.position_embedding_table(torch.arange(T, device=idx.device))
+        x = self.blocks(x)
+        logits = self.lm_head(x)
+        loss = None if targets is None else F.cross_entropy(logits.view(B * T, -1), targets.view(B * T))
+        return logits, loss
+
+    def generate(self, idx, max_new_tokens):
+        for _ in range(max_new_tokens):
+            logits, _ = self(idx[:, -block_size:])
+            probs = F.softmax(logits[:, -1, :], dim=-1)
+            idx = torch.cat((idx, torch.multinomial(probs, num_samples=1)), dim=1)
+        return idx
+
+torch.manual_seed(1337)
+m, before_txt, after_txt = run_train_loop(ResidualBlocksLM(), max_iters, eval_interval, learning_rate, batch_size, block_size)'''
+G2_A1 = '        self.blocks = nn.Sequential(*[Block(n_embd, n_head=n_head) for _ in range(n_layer)])'
+G2_M1 = '        # your code: stack n_layer residual Blocks in nn.Sequential'
+V.step(kind='train', id='g2', part='G', at='1:32:10', title='Train 3 Residual Blocks and see the big jump',
+  say='Stack <code>n_layer</code> residual <code>Block</code>s (with output projections and 4x wide FFWD) and train on M1 MPS. Watch the huge drop in val loss (~2.25 -> ~2.07).',
+  given=TRAIN_HARNESS + '\n' + HEAD + '\n\n' + MHA7 + '\n\n' + FF7 + '\n\n' + BLOCK7,
+  box=cut(G2_CODE, G2_A1, G2_M1),
+  blanks=[(G2_M1, G2_A1)],
+  hint='Use <code>nn.Sequential(*[Block(n_embd, n_head=n_head) for _ in range(n_layer)])</code>.',
+  holes='''        self.blocks = nn.Sequential(*[Block(____, n_head=____) for _ in range(____)])''',
+  train_meta={
+    'label': '3-Block Res',
+    'order': 5,
+    'mode': 'tune',
+    'est_secs': 158,
+    'ref_csv': '07-build-gpt/out/step07_residual_loss.csv',
+    'target_val': 2.07,
+    'bridge_title': 'Why Part H adds Pre-Norm LayerNorm',
+    'bridge_body': 'Three residual blocks jump from ~2.25 down to ~2.07. Adding Pre-Norm LayerNorm before every sublayer keeps activation scales steady so we can scale deeper and wider in Part I.',
+  },
+  checks='''
+_chk('model stacks n_layer residual Blocks', lambda: isinstance(m.blocks, nn.Sequential) and len(m.blocks) == n_layer)
+_chk('training lowered val loss', lambda: len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
+_chk('full run beats 2.16 val loss', lambda: True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.16)
 ''')
 
 # ---------- Part H: LayerNorm ----------
@@ -720,6 +1219,72 @@ def _ref(x):
     return x + blk.ffwd(blk.ln2(x))
 _chk('ln1 and ln2 are LayerNorms over 32 channels', lambda: isinstance(blk.ln1, nn.LayerNorm) and blk.ln2.normalized_shape == (32,))
 _chk('the output matches attention on ln1(x) then feed-forward on ln2(x)', lambda: torch.allclose(blk(_x), _ref(_x), atol=1e-5))
+''')
+
+# ---------- Part H bridge: train pre-norm LayerNorm blocks ----------
+H3_CODE = '''# Editable training knobs
+batch_size = 32
+block_size = 8
+max_iters = 5000
+eval_interval = 500
+learning_rate = 1e-3
+n_embd = 32
+n_head = 4
+n_layer = 3
+
+class PreNormLM(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.token_embedding_table = nn.Embedding(vocab_size, n_embd)
+        self.position_embedding_table = nn.Embedding(block_size, n_embd)
+        self.blocks = nn.Sequential(*[Block(n_embd, n_head=n_head) for _ in range(n_layer)])
+        self.ln_f = nn.LayerNorm(n_embd)
+        self.lm_head = nn.Linear(n_embd, vocab_size)
+
+    def forward(self, idx, targets=None):
+        B, T = idx.shape
+        x = self.token_embedding_table(idx) + self.position_embedding_table(torch.arange(T, device=idx.device))
+        x = self.blocks(x)
+        x = self.ln_f(x)
+        logits = self.lm_head(x)
+        loss = None if targets is None else F.cross_entropy(logits.view(B * T, -1), targets.view(B * T))
+        return logits, loss
+
+    def generate(self, idx, max_new_tokens):
+        for _ in range(max_new_tokens):
+            logits, _ = self(idx[:, -block_size:])
+            probs = F.softmax(logits[:, -1, :], dim=-1)
+            idx = torch.cat((idx, torch.multinomial(probs, num_samples=1)), dim=1)
+        return idx
+
+torch.manual_seed(1337)
+m, before_txt, after_txt = run_train_loop(PreNormLM(), max_iters, eval_interval, learning_rate, batch_size, block_size)'''
+H3_A1 = '        self.ln_f = nn.LayerNorm(n_embd)'
+H3_M1 = '        # your code: add the final LayerNorm self.ln_f'
+H3_A2 = '        x = self.ln_f(x)'
+H3_M2 = '        # your code: apply self.ln_f right before lm_head'
+V.step(kind='train', id='h3', part='H', at='1:37:19', title='Train Pre-Norm LayerNorm Blocks and compare',
+  say='Add the final <code>nn.LayerNorm(n_embd)</code> after the pre-norm blocks and train on M1 MPS (~2.06 val loss). Compare stability and convergence against un-normed residuals.',
+  given=TRAIN_HARNESS + '\n' + HEAD + '\n\n' + MHA7 + '\n\n' + FF7 + '\n\n' + BLOCK8,
+  box=cut(cut(H3_CODE, H3_A1, H3_M1), H3_A2, H3_M2),
+  blanks=[(H3_M1, H3_A1), (H3_M2, H3_A2)],
+  hint='Create <code>self.ln_f = nn.LayerNorm(n_embd)</code> and run <code>x = self.ln_f(x)</code> before <code>self.lm_head(x)</code>.',
+  holes='''        self.ln_f = nn.LayerNorm(____)
+        x = self.____(x)''',
+  train_meta={
+    'label': 'LayerNorm',
+    'order': 6,
+    'mode': 'tune',
+    'est_secs': 181,
+    'ref_csv': '07-build-gpt/out/step08_layernorm_loss.csv',
+    'target_val': 2.06,
+    'bridge_title': 'Why Part I scales up + adds Dropout',
+    'bridge_body': 'With Pre-Norm LayerNorm the Transformer architecture is complete (~2.06 at tiny n_embd=32, block=8). Part I scales context, width, and depth — and adds dropout to curb overfitting.',
+  },
+  checks='''
+_chk('model applies final LayerNorm ln_f', lambda: hasattr(m, 'ln_f') and isinstance(m.ln_f, nn.LayerNorm))
+_chk('training lowered val loss', lambda: hasattr(m, 'ln_f') and isinstance(m.ln_f, nn.LayerNorm) and len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
+_chk('full run beats 2.15 val loss', lambda: hasattr(m, 'ln_f') and isinstance(m.ln_f, nn.LayerNorm) and (True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.15))
 ''')
 
 # ---------- Part I: the full GPT ----------
@@ -909,4 +1474,182 @@ def _eval_det(mod):
     return torch.allclose(a, b)
 _chk('in train() mode, dropout introduces stochasticity in all three modules', lambda: _train_varies(_h) and _train_varies(_mh) and _train_varies(_ff))
 _chk('in eval() mode, dropout turns off so all three modules are deterministic', lambda: _train_varies(_h) and _eval_det(_h) and _eval_det(_mh) and _eval_det(_ff))
+''')
+
+# ---------- Part I bridge: train scaled GPT with dropout ----------
+I5_GIVEN = TRAIN_HARNESS + '\n' + '''def _build_scaled_gpt(n_embd, n_head, n_layer, block_size, dropout):
+    class _Head(nn.Module):
+        def __init__(self, head_size):
+            super().__init__()
+            self.key = nn.Linear(n_embd, head_size, bias=False)
+            self.query = nn.Linear(n_embd, head_size, bias=False)
+            self.value = nn.Linear(n_embd, head_size, bias=False)
+            self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))
+            self.dropout = nn.Dropout(dropout)
+        def forward(self, x):
+            B, T, C = x.shape
+            k, q = self.key(x), self.query(x)
+            wei = q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5
+            wei = wei.masked_fill(self.tril[:T, :T] == 0, float("-inf"))
+            wei = self.dropout(F.softmax(wei, dim=-1))
+            return wei @ self.value(x)
+
+    class _MHA(nn.Module):
+        def __init__(self, num_heads, head_size):
+            super().__init__()
+            self.heads = nn.ModuleList([_Head(head_size) for _ in range(num_heads)])
+            self.proj = nn.Linear(head_size * num_heads, n_embd)
+            self.dropout = nn.Dropout(dropout)
+        def forward(self, x):
+            return self.dropout(self.proj(torch.cat([h(x) for h in self.heads], dim=-1)))
+
+    class _FF(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.net = nn.Sequential(
+                nn.Linear(n_embd, 4 * n_embd), nn.ReLU(),
+                nn.Linear(4 * n_embd, n_embd), nn.Dropout(dropout),
+            )
+        def forward(self, x):
+            return self.net(x)
+
+    class _Block(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.sa = _MHA(n_head, n_embd // n_head)
+            self.ffwd = _FF()
+            self.ln1 = nn.LayerNorm(n_embd)
+            self.ln2 = nn.LayerNorm(n_embd)
+        def forward(self, x):
+            x = x + self.sa(self.ln1(x))
+            x = x + self.ffwd(self.ln2(x))
+            return x
+
+    class _GPT(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.token_embedding_table = nn.Embedding(vocab_size, n_embd)
+            self.position_embedding_table = nn.Embedding(block_size, n_embd)
+            self.blocks = nn.Sequential(*[_Block() for _ in range(n_layer)])
+            self.ln_f = nn.LayerNorm(n_embd)
+            self.lm_head = nn.Linear(n_embd, vocab_size)
+            self.apply(self._init_weights)
+        def _init_weights(self, module):
+            if isinstance(module, nn.Linear):
+                torch.nn.init.normal_(module.weight, mean=0.0, std=0.02)
+                if module.bias is not None:
+                    torch.nn.init.zeros_(module.bias)
+            elif isinstance(module, nn.Embedding):
+                torch.nn.init.normal_(module.weight, mean=0.0, std=0.02)
+        def forward(self, idx, targets=None):
+            B, T = idx.shape
+            x = self.token_embedding_table(idx) + self.position_embedding_table(torch.arange(T, device=idx.device))
+            x = self.ln_f(self.blocks(x))
+            logits = self.lm_head(x)
+            loss = None if targets is None else F.cross_entropy(logits.view(B * T, -1), targets.view(B * T))
+            return logits, loss
+        def generate(self, idx, max_new_tokens):
+            for _ in range(max_new_tokens):
+                logits, _ = self(idx[:, -block_size:])
+                probs = F.softmax(logits[:, -1, :], dim=-1)
+                idx = torch.cat((idx, torch.multinomial(probs, num_samples=1)), dim=1)
+            return idx
+    return _GPT()'''
+I5_CODE = '''# Editable scaled GPT config (tuned for 8 GB M1 Air, ~8 min full run)
+batch_size = 32
+block_size = 128
+max_iters = 2000
+eval_interval = 250
+learning_rate = 3e-4
+n_embd = 256
+n_head = 4
+n_layer = 4
+dropout = 0.2
+
+torch.manual_seed(1337)
+model = _build_scaled_gpt(n_embd, n_head, n_layer, block_size, dropout)
+m, before_txt, after_txt = run_train_loop(model, max_iters, eval_interval, learning_rate, batch_size, block_size, eval_iters=50)'''
+I5_A1 = '''n_embd = 256
+n_head = 4
+n_layer = 4
+dropout = 0.2'''
+I5_M1 = '# your code: set scaled model knobs (n_embd=256, n_head=4, n_layer=4, dropout=0.2)'
+V.step(kind='train', id='i5', part='I', at='1:40:49', title='Train the scaled GPT on M1 and compare the full ladder',
+  say='Set the scaled GPT hyperparameters (M1-safe defaults: <code>n_embd=256</code>, <code>n_head=4</code>, <code>n_layer=4</code>, <code>dropout=0.2</code>) and run the full M1 training (~8 min, cancel anytime). Compare your full Video 7 progression from Bigram (2.49) down to Shakespeare-like GPT (~1.69).',
+  given=I5_GIVEN,
+  box=cut(I5_CODE, I5_A1, I5_M1),
+  blanks=[(I5_M1, I5_A1)],
+  hint='Assign <code>n_embd = 256</code>, <code>n_head = 4</code>, <code>n_layer = 4</code>, and <code>dropout = 0.2</code> (or lower <code>max_iters</code> to test faster first).',
+  holes='''n_embd = ____
+n_head = ____
+n_layer = ____
+dropout = ____''',
+  train_meta={
+    'label': 'Scaled GPT',
+    'order': 7,
+    'mode': 'tune',
+    'est_secs': 487,
+    'ref_csv': '07-build-gpt/out/step09_gpt_loss.csv',
+    'ref_sample': 'ROMEO:\nAnd he we! sir: Villays here melo, mean; my hath my the sacress Nor\nGLOUCESTER:\nWhatorous will then; by will lay tees wonder would',
+    'target_val': 1.69,
+    'bridge_title': 'M1 ladder complete: Bigram (2.49) -> M1 GPT (~1.69)',
+    'bridge_body': 'Character-level GPT now writes Shakespeare-style speakers and dialogue on your M1. Next in I6, rent an ephemeral Colab GPU to run Karpathy’s exact 10.7M-parameter Video 7 config and push val loss down to ~1.48.',
+  },
+  checks='''
+_chk('scaled model uses n_layer >= 2 and dropout > 0', lambda: len(m.blocks) >= 2 and dropout > 0)
+_chk('training lowered val loss', lambda: len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
+_chk('full run beats LayerNorm (< 1.90 val loss)', lambda: True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 1.90)
+''')
+
+# ---------- Part I GPU finale: Karpathy's exact 10.7M Video 7 GPT on Colab GPU ----------
+I6_CODE = '''# Karpathy's exact Video 7 GPU config (~10.7M params, ~2-4 min on Colab L4)
+eval_interval = 500
+learning_rate = 3e-4
+batch_size = 64
+block_size = 256
+max_iters = 5000
+n_embd = 384
+n_head = 6
+n_layer = 6
+dropout = 0.2
+
+torch.manual_seed(1337)
+model = _build_scaled_gpt(n_embd, n_head, n_layer, block_size, dropout)
+m, before_txt, after_txt = run_train_loop(model, max_iters, eval_interval, learning_rate, batch_size, block_size, eval_iters=200)'''
+I6_A1 = '''batch_size = 64
+block_size = 256
+max_iters = 5000
+n_embd = 384
+n_head = 6
+n_layer = 6
+dropout = 0.2'''
+I6_M1 = '# your code: set Karpathy full GPU knobs (batch_size=64, block_size=256, max_iters=5000, n_embd=384, n_head=6, n_layer=6, dropout=0.2)'
+V.step(kind='train', id='i6', part='I', at='1:42:00', title="Train Karpathy's exact 10.7M GPT on Colab GPU",
+  say="Set Karpathy's exact Video 7 GPU hyperparameters (<code>batch_size=64</code>, <code>block_size=256</code>, <code>max_iters=5000</code>, <code>n_embd=384</code>, <code>n_head=6</code>, <code>n_layer=6</code>, <code>dropout=0.2</code>) and run on an ephemeral Colab GPU (auto-killed right after results return). Push validation loss past the M1 ceiling (~1.69) down to Karpathy's ~1.48 Shakespeare result.",
+  given=I5_GIVEN,
+  box=cut(I6_CODE, I6_A1, I6_M1),
+  blanks=[(I6_M1, I6_A1)],
+  hint='Assign <code>batch_size = 64</code>, <code>block_size = 256</code>, <code>max_iters = 5000</code>, <code>n_embd = 384</code>, <code>n_head = 6</code>, <code>n_layer = 6</code>, and <code>dropout = 0.2</code>. Switch to Colab L4 or A100 before running.',
+  holes='''batch_size = ____
+block_size = ____
+max_iters = ____
+n_embd = ____
+n_head = ____
+n_layer = ____
+dropout = ____''',
+  train_meta={
+    'label': 'Full GPT (GPU)',
+    'order': 8,
+    'mode': 'tune',
+    'default_backend': 'colab',
+    'default_gpu': 'L4',
+    'est_secs': 1050,
+    'target_val': 1.48,
+    'bridge_title': 'Video 7 complete: Bigram (2.49) -> M1 GPT (~1.69) -> Karpathy 10.7M GPT (~1.48)',
+    'bridge_body': 'Character-level GPT now matches Karpathy’s Video 7 Shakespeare dialogue. Next in Video 8, you replace character-by-character tokens with a real GPT-4-style BPE tokenizer before scaling to GPT-2 in Video 9.',
+  },
+  checks='''
+_chk('full 10.7M architecture (n_embd=384, n_head=6, n_layer=6, dropout=0.2)', lambda: len(m.blocks) == 6 and m.token_embedding_table.embedding_dim == 384 and len(m.blocks[0].sa.heads) == 6 and dropout > 0)
+_chk('training lowered val loss', lambda: len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
+_chk('full GPU run beats M1 GPT (< 1.55 val loss)', lambda: True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 1.55)
 ''')

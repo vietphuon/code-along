@@ -39,6 +39,9 @@ class TestProgressStore(unittest.TestCase):
             st.set('codealong/grade-06', {'passed': 16, 'total': 16, 'steps': {}})
             self.assertEqual(st.get('codealong/grade-06')['passed'], 16)
 
+            st.update('codealong/runs-07', {'steps': {'b4': {'final_val': 2.49}}})
+            self.assertEqual(st.get('codealong/runs-07')['steps']['b4']['final_val'], 2.49)
+
             for bad in ('../etc/passwd', 'codealong/code-10', 'codealong/code-01', 'other/key'):
                 with self.assertRaises(ValueError):
                     st.get(bad)
@@ -82,6 +85,142 @@ class TestRunner(unittest.TestCase):
         self.assertGreater(r_ok['total'], 0)
         self.assertEqual(r_ok['pass'], r_ok['total'])
 
+    def test_async_train_job_stream_and_cancel(self) -> None:
+        v7 = runner.get_video('v07')
+        s_b4 = next(x for x in v7.steps if x['id'] == 'b4')
+
+        # Instant syntax failure before spawning PyTorch
+        t0 = time.time()
+        j_syn = runner.start_train_job('v07', 'b4', 'for x in (:\n  pass')
+        self.assertIsNone(j_syn['job_id'])
+        self.assertEqual(j_syn['status'], 'done')
+        self.assertIn('SyntaxError', j_syn['result']['error'])
+        self.assertLess(time.time() - t0, 0.5)
+
+        # Short real streaming run (capped via CODEALONG_SELFTEST_STEPS)
+        j = runner.start_train_job('v07', 'b4', s_b4['ref'], extra_env={'CODEALONG_SELFTEST_STEPS': '6'})
+        jid = j['job_id']
+        self.assertTrue(jid)
+        deadline = time.time() + 30.0
+        while j['status'] == 'running' and time.time() < deadline:
+            time.sleep(0.2)
+            j = runner.poll_train_job(jid)
+        self.assertEqual(j['status'], 'done')
+        self.assertEqual(j['result']['error'], '')
+        self.assertEqual(j['result']['pass'], j['result']['total'])
+        self.assertGreaterEqual(len(j['ticks']), 2)
+        self.assertIsNotNone(j['sample'])
+
+        # Cancel an active full training run cleanly
+        j2 = runner.start_train_job('v07', 'b4', s_b4['ref'])
+        jid2 = j2['job_id']
+        self.assertTrue(jid2)
+        time.sleep(0.3)
+        jc = runner.cancel_train_job(jid2)
+        self.assertEqual(jc['status'], 'cancelled')
+
+    def test_readable_traceback_and_train_error_cleanup(self) -> None:
+        v7 = runner.get_video('v07')
+        s_b4 = next(x for x in v7.steps if x['id'] == 'b4')
+        code = 'a = 1\nb = 2\nc = 3\n'
+        off = (runner.ca_lib.TRAIN_HEAD + s_b4['given'] + '\n' + runner.ca_lib.MARK).count('\n')
+
+        raw_tb = (
+            '@@BOX@@\n'
+            'Traceback (most recent call last):\n'
+            f'  File "/tmp/x/step.py", line {off + 2}, in <module>\n'
+            '    b = 2\n'
+            f'  File "step.py", line {off - 1}, in helper\n'
+            '    pass\n'
+            f'  File "step.py", line {off + 20}, in <lambda>\n'
+            '    pass\n'
+            '  File "/venv/site-packages/torch/nn/modules/container.py", line 102, in __init__\n'
+            '    self.add_module(str(idx), module)\n'
+            '  File "/venv/site-packages/torch/nn/modules/module.py", line 640, in add_module\n'
+            '    raise TypeError("bad")\n'
+            f'SyntaxError: oops (step.py, line {off + 3})\n'
+        )
+        cleaned = runner.readable(raw_tb, s_b4, code)
+        self.assertNotIn('@@BOX@@', cleaned)
+        self.assertNotIn('on in the code', cleaned)
+        self.assertIn('your code, on line 2, in <module>', cleaned)
+        self.assertIn('your code, in the code from earlier steps, in helper', cleaned)
+        self.assertIn('your code, in the check, in <lambda>', cleaned)
+        self.assertIn('container.py", line 102, in __init__', cleaned)
+        self.assertIn('module.py", line 640, in add_module', cleaned)
+        self.assertIn('(your code, on line 3)', cleaned)
+
+        # Real train-job runtime error: strip @@BOX@@, keep print in out, don't duplicate traceback in out
+        err_code = 'print("before boom")\nraise RuntimeError("boom")\n'
+        j = runner.start_train_job('v07', 'b4', err_code)
+        jid = j['job_id']
+        self.assertTrue(jid)
+        deadline = time.time() + 30.0
+        while j['status'] == 'running' and time.time() < deadline:
+            time.sleep(0.2)
+            j = runner.poll_train_job(jid)
+        self.assertEqual(j['status'], 'done')
+        res = j['result']
+        self.assertNotIn('@@BOX@@', res['error'])
+        self.assertNotIn('on in the code', res['error'])
+        self.assertIn('your code, on line 2, in <module>', res['error'])
+        self.assertIn('RuntimeError: boom', res['error'])
+        self.assertEqual(res['out'], 'before boom')
+
+    def test_colab_validation_and_v07_i6_step(self) -> None:
+        bal, rate, act = runner._parse_colab_usage(
+            'Current balance: 1013.22 compute units\nUsage rate: 0.00/hr\nActive assignments: 0\n'
+        )
+        self.assertEqual(bal, 1013.22)
+        self.assertEqual(rate, 0.0)
+        self.assertEqual(act, 0)
+
+        with self.assertRaises(ValueError):
+            runner.start_train_job('v07', 'i6', 'x = 1', backend='invalid')
+        with self.assertRaises(ValueError):
+            runner.start_train_job('v07', 'i6', 'x = 1', backend='colab', gpu='B200')
+
+        v7 = runner.get_video('v07')
+        s_i6 = next((x for x in v7.steps if x['id'] == 'i6'), None)
+        self.assertIsNotNone(s_i6)
+        assert s_i6 is not None
+        self.assertEqual(s_i6['train_meta']['default_backend'], 'colab')
+        self.assertEqual(s_i6['train_meta']['default_gpu'], 'L4')
+
+        # Syntax error check on colab backend fails fast without allocating a VM
+        t0 = time.time()
+        j_syn = runner.start_train_job('v07', 'i6', 'batch_size = (', backend='colab', gpu='L4')
+        self.assertIsNone(j_syn['job_id'])
+        self.assertEqual(j_syn['backend'], 'colab')
+        self.assertIn('SyntaxError', j_syn['result']['error'])
+        self.assertLess(time.time() - t0, 0.5)
+
+        # Colab CU ledger round-trip (isolated temp file via CODEALONG_COLAB_LEDGER)
+        with tempfile.TemporaryDirectory() as td:
+            ledger = pathlib.Path(td) / 'colab_usage.jsonl'
+            old = os.environ.get('CODEALONG_COLAB_LEDGER')
+            os.environ['CODEALONG_COLAB_LEDGER'] = str(ledger)
+            try:
+                now_iso = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+                runner.append_colab_ledger({
+                    'ts': now_iso,
+                    'video': 'v07',
+                    'step': 'i6',
+                    'gpu': 'L4',
+                    'cu_spent': 0.125,
+                    'cu_measured': True,
+                    'vm_secs': 92.0,
+                })
+                s = runner.summarize_colab_ledger()
+                self.assertEqual(s['mtd_runs'], 1)
+                self.assertAlmostEqual(s['mtd_cu_spent'], 0.125, places=4)
+                self.assertEqual(s['today_runs'], 1)
+            finally:
+                if old is None:
+                    os.environ.pop('CODEALONG_COLAB_LEDGER', None)
+                else:
+                    os.environ['CODEALONG_COLAB_LEDGER'] = old
+
 
 class TestMcpServer(unittest.TestCase):
     def test_mcp_stdio_protocol_and_tools(self) -> None:
@@ -97,6 +236,9 @@ class TestMcpServer(unittest.TestCase):
             )
             assert proc.stdin and proc.stdout
 
+            def _reject_nonstandard(tok: str) -> None:
+                raise ValueError(f'Non-standard JSON token emitted on MCP stdout: {tok!r}')
+
             def rpc(id_: int, method: str, params: dict | None = None) -> dict:
                 req = {'jsonrpc': '2.0', 'id': id_, 'method': method}
                 if params is not None:
@@ -105,7 +247,7 @@ class TestMcpServer(unittest.TestCase):
                 proc.stdin.flush()
                 line = proc.stdout.readline()
                 self.assertTrue(line, 'MCP server closed stdout unexpectedly')
-                return json.loads(line)
+                return json.loads(line, parse_constant=_reject_nonstandard)
 
             try:
                 init = rpc(1, 'initialize', {'protocolVersion': '2025-06-18'})
@@ -116,15 +258,31 @@ class TestMcpServer(unittest.TestCase):
                 by_name = {t['name']: t for t in tl}
                 self.assertIn('open_code_along', by_name)
                 self.assertEqual(by_name['open_code_along']['_meta']['ui']['resourceUri'], 'ui://code-along/app.html')
-                for app_only in ('db_get', 'db_status', 'db_update', 'db_set', 'run_step', 'get_meme', 'open_obsidian'):
+                for app_only in ('db_get', 'db_status', 'db_update', 'db_set', 'run_step', 'start_train_job', 'poll_train_job', 'cancel_train_job', 'colab_usage', 'get_meme', 'get_chapter_bundle', 'open_obsidian'):
                     self.assertEqual(by_name[app_only]['_meta']['ui']['visibility'], ['app'])
+
+                rlist = rpc(30, 'resources/list')['result']['resources'][0]
+                cdn_cfg = json.loads((ROOT / 'cdn.json').read_text(encoding='utf-8')) if (ROOT / 'cdn.json').is_file() else {}
+                cdn_origin = cdn_cfg.get('cdnOrigin', '')
+                if cdn_origin:
+                    self.assertEqual(rlist['_meta']['ui']['csp']['resourceDomains'], [cdn_origin])
 
                 res = rpc(3, 'resources/read', {'uri': 'ui://code-along/app.html'})['result']['contents'][0]
                 self.assertEqual(res['mimeType'], 'text/html;profile=mcp-app')
-                self.assertLess(len(res['text'].encode('utf-8')), 10 * 1024 * 1024)
+                self.assertLess(len(res['text'].encode('utf-8')), int(1.80 * 1024 * 1024))
+                if cdn_origin:
+                    self.assertEqual(res['_meta']['ui']['csp']['resourceDomains'], [cdn_origin])
                 self.assertNotIn('claude.use', res['text'])
                 self.assertNotIn('cdnjs.cloudflare.com', res['text'])
                 self.assertNotIn('fonts.googleapis.com', res['text'])
+
+                # App-only get_chapter_bundle fallback
+                ch7 = rpc(31, 'tools/call', {'name': 'get_chapter_bundle', 'arguments': {'video': 7}})['result']['structuredContent']
+                self.assertEqual(ch7['video'], 7)
+                self.assertTrue(ch7['bundle'].startswith('v07.'))
+                self.assertIn('__CA_REGISTER_CHAPTER__', ch7['code'])
+                ch_bad = rpc(32, 'tools/call', {'name': 'get_chapter_bundle', 'arguments': {'video': 99}})['result']
+                self.assertTrue(ch_bad.get('isError'))
 
                 # DB round-trip + model get_progress
                 rpc(4, 'tools/call', {'name': 'db_update', 'arguments': {'key': 'codealong/code-06', 'patch': {'code': {'a1': 'lossm = 1'}}}})
@@ -145,6 +303,16 @@ class TestMcpServer(unittest.TestCase):
                 r1 = rpc(7, 'tools/call', {'name': 'run_step', 'arguments': {'video': 'v01', 'step': 'a1', 'code': s_a1['ref']}})['result']['structuredContent']
                 self.assertEqual(r1['pass'], r1['total'])
                 self.assertGreater(r1['total'], 0)
+
+                # Regression: tensors with -inf/inf/nan (e.g. v07 c3 masked_fill) must emit strict RFC 8259 JSON
+                inf_code = (
+                    'tril = torch.tril(torch.ones(T, T))\n'
+                    'wei = torch.zeros(T, T).masked_fill(tril == 0, float("-inf"))\n'
+                )
+                r_inf = rpc(71, 'tools/call', {'name': 'run_step', 'arguments': {'video': 'v07', 'step': 'c3', 'code': inf_code}})['result']['structuredContent']
+                wei_entry = next((x for x in r_inf['names'] if x[0] == 'wei'), None)
+                self.assertIsNotNone(wei_entry)
+                self.assertEqual(len(wei_entry), 2)  # non-finite tensor omits numeric preview array
 
                 # App-only get_meme (smallest + largest 3.3MB gif) + traversal rejection
                 m1 = rpc(8, 'tools/call', {'name': 'get_meme', 'arguments': {'name': 'owner.webp'}})['result']['structuredContent']
@@ -205,10 +373,21 @@ class TestPhoneServer(unittest.TestCase):
                 self.assertIn('HttpOnly', set_cookie)
                 cookie_kv = set_cookie.split(';', 1)[0]
 
-                # 4. Authed GET / + /memes/owner.webp + /api/db + /api/run work
+                # 4. Authed GET / + /cdn/<bundle> + /memes/owner.webp + /api/db + /api/run work
                 st5, _, body5 = req('GET', '/', headers={'Cookie': cookie_kv})
                 self.assertEqual(st5, 200)
                 self.assertIn('Zero to Hero Code-Along', body5.decode('utf-8'))
+
+                manifest = json.loads((ROOT / 'dist/cdn/manifest.json').read_text(encoding='utf-8'))
+                v1_bundle = manifest['chapters'][0]['bundle']
+                st_cdn_unauth, _, _ = req('GET', f'/cdn/{v1_bundle}')
+                self.assertEqual(st_cdn_unauth, 401)
+                st_cdn, hdrs_cdn, body_cdn = req('GET', f'/cdn/{v1_bundle}', headers={'Cookie': cookie_kv})
+                self.assertEqual(st_cdn, 200)
+                self.assertIn('javascript', hdrs_cdn.get('Content-Type', ''))
+                self.assertIn(b'__CA_REGISTER_CHAPTER__', body_cdn)
+                st_cdn_bad, _, _ = req('GET', '/cdn/manifest.json', headers={'Cookie': cookie_kv})
+                self.assertEqual(st_cdn_bad, 400)
 
                 st6, hdrs6, body6 = req('GET', '/memes/owner.webp', headers={'Cookie': cookie_kv})
                 self.assertEqual(st6, 200)
@@ -228,9 +407,214 @@ class TestPhoneServer(unittest.TestCase):
                 r_json = json.loads(body8.decode('utf-8'))
                 self.assertEqual(r_json['pass'], r_json['total'])
                 self.assertGreater(r_json['total'], 0)
+
+                # Train endpoints exist and reject syntax errors cleanly
+                tr_body = json.dumps({'video': 'v07', 'step': 'b4', 'code': 'def bad(:\n  pass'})
+                st9, _, body9 = req('POST', '/api/train/start', body=tr_body, headers={'Cookie': cookie_kv, 'Content-Type': 'application/json'})
+                self.assertEqual(st9, 200)
+                tr_json = json.loads(body9.decode('utf-8'))
+                self.assertEqual(tr_json['status'], 'done')
+                self.assertIn('SyntaxError', tr_json['result']['error'])
+
+                st10, _, body10 = req('GET', '/api/colab/usage', headers={'Cookie': cookie_kv})
+                self.assertEqual(st10, 200)
+                cu_json = json.loads(body10.decode('utf-8'))
+                self.assertIn('available', cu_json)
+                self.assertEqual(cu_json['gpus'], ['T4', 'L4', 'A100'])
+
+                st11, _, body11 = req('GET', '/api/mc/snapshot', headers={'Cookie': cookie_kv})
+                self.assertEqual(st11, 200)
+                mc_json = json.loads(body11.decode('utf-8'))
+                self.assertEqual(len(mc_json['chapters']), 9)
+                self.assertIn('siblings', mc_json)
             finally:
                 srv.shutdown()
                 srv.server_close()
+
+
+class TestMissionControl(unittest.TestCase):
+    def test_snapshot_decisions_and_guards(self) -> None:
+        import mission_control
+        import mcp_server
+
+        with tempfile.TemporaryDirectory() as tmp:
+            st = ProgressStore(tmp)
+            snap = mission_control.get_snapshot(st, runner_mod=runner, include_cdn_probe=False)
+            self.assertEqual(len(snap['chapters']), 9)
+            self.assertGreater(snap['totals']['total'], 180)
+            self.assertIn('manim', snap)
+            self.assertIn('speedrun', snap)
+            self.assertIn('compute', snap)
+            self.assertIn('sessions', snap['compute'])
+            self.assertIn('account', snap['compute'])
+
+            res = mission_control.save_decision(st, 'cdn_deploy', 'Deploy After Gemini', 'qa v4 first')
+            self.assertTrue(res['ok'])
+            self.assertEqual(mission_control.load_decisions(st)['cdn_deploy']['choice'], 'Deploy After Gemini')
+
+            with self.assertRaises(ValueError):
+                mission_control.get_qa_image('../etc/passwd')
+            with self.assertRaises(ValueError):
+                mission_control.save_decision(st, '../bad', 'x')
+
+            nav = mcp_server.dispatch_tool('open_mission_control', {'tab': 'ops'})
+            self.assertEqual(nav['structuredContent'], {'view': 'mission_control', 'tab': 'ops'})
+
+    def test_colab_orphan_guard_and_kill_tool(self) -> None:
+        from unittest import mock
+        import mission_control
+        import mcp_server
+
+        # 1. Verify mc_kill_colab_vms forwards cleanly to runner.unassign_colab_endpoints(None)
+        fake_res = {
+            'ok': True,
+            'killed': ['gpu-l4-s-orphan-123'],
+            'errors': [],
+            'remaining': [],
+            'balance': 1013.18,
+            'rate': 0.0,
+            'active': 0,
+        }
+        with mock.patch.object(runner, 'unassign_colab_endpoints', return_value=fake_res) as m_unassign:
+            out = mcp_server.dispatch_tool('mc_kill_colab_vms', {})
+            m_unassign.assert_called_once_with(None)
+            self.assertEqual(out['structuredContent']['killed'], ['gpu-l4-s-orphan-123'])
+            self.assertEqual(mission_control.kill_colab_vms(runner)['active'], 0)
+
+        # 2. Verify _run_colab_worker orphan guard unassigns a leaked endpoint when `colab new` fails
+        #    and `colab stop` reports "Session not found"
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger_p = pathlib.Path(tmp) / 'usage.jsonl'
+            mgr = runner.TrainJobManager()
+            v7 = runner.get_video('v07')
+            s_b4 = next(x for x in v7.steps if x['id'] == 'b4')
+            job = {
+                'id': 'tr_testorphan12',
+                'video': 'v07',
+                'step': 'b4',
+                'backend': 'colab',
+                'gpu': 'L4',
+                'status': 'running',
+                'phase': 'starting',
+                'started_at': time.time(),
+                'finished_at': None,
+                'cancel_requested': False,
+                'timed_out': False,
+                'proc': None,
+                'ticks': [],
+                'logs': [],
+                'sample': None,
+                'device': None,
+                'result': None,
+                'colab_usage': None,
+                'cu': None,
+            }
+            fake_stop = mock.Mock(returncode=0, stdout='Session not found', stderr='')
+            with (
+                mock.patch.dict(os.environ, {'CODEALONG_COLAB_LEDGER': str(ledger_p)}),
+                mock.patch.object(runner, 'find_colab_bin', return_value='/usr/bin/true'),
+                mock.patch.object(runner, 'get_colab_usage', return_value={'available': True, 'balance': 1013.18, 'rate': 0.0, 'active': 0}),
+                mock.patch.object(
+                    runner,
+                    'list_colab_assignments_result',
+                    side_effect=[
+                        {'ok': True, 'assignments': [], 'error': ''},  # pre_endpoints before `colab new`
+                        {'ok': True, 'assignments': [{'endpoint': 'gpu-l4-s-leaked-999', 'accelerator': 'L4', 'variant': 'GPU', 'machine_shape': ''}], 'error': ''},
+                    ],
+                ),
+                mock.patch.object(
+                    runner,
+                    'unassign_colab_endpoints',
+                    return_value={'ok': True, 'killed': ['gpu-l4-s-leaked-999'], 'errors': [], 'remaining': [], 'balance': 1013.18, 'rate': 0.0, 'active': 0},
+                ) as m_kill,
+                mock.patch.object(runner, '_start_caffeinate', return_value=None),
+                mock.patch.object(mgr, '_run_colab_subproc', side_effect=TimeoutError('Colab command timed out after 180s')),
+                mock.patch.object(runner.subprocess, 'run', return_value=fake_stop),
+            ):
+                mgr._run_colab_worker(job, s_b4, v7.folder, 'print("hi")\n', None)
+                m_kill.assert_called_once_with(['gpu-l4-s-leaked-999'])
+                joined_logs = '\n'.join(job['logs'])
+                self.assertIn('Orphan guard detected 1 leftover VM(s)', joined_logs)
+                self.assertIn('Orphan guard unassigned: gpu-l4-s-leaked-999', joined_logs)
+                self.assertEqual(job['status'], 'done')
+                self.assertIn('timed out', job['result']['error'].lower())
+
+        # 3. Verify failed provisioning with NO leaked VM logs 0.0 CU (no phantom cu_est)
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger_p = pathlib.Path(tmp) / 'usage2.jsonl'
+            mgr = runner.TrainJobManager()
+            v7 = runner.get_video('v07')
+            s_b4 = next(x for x in v7.steps if x['id'] == 'b4')
+            job = {
+                'id': 'tr_testnoassign',
+                'video': 'v07',
+                'step': 'b4',
+                'backend': 'colab',
+                'gpu': 'L4',
+                'status': 'running',
+                'phase': 'starting',
+                'started_at': time.time(),
+                'finished_at': None,
+                'cancel_requested': False,
+                'timed_out': False,
+                'proc': None,
+                'ticks': [],
+                'logs': [],
+                'sample': None,
+                'device': None,
+                'result': None,
+                'colab_usage': None,
+                'cu': None,
+            }
+            fake_stop = mock.Mock(returncode=0, stdout='Session not found', stderr='')
+            with (
+                mock.patch.dict(os.environ, {'CODEALONG_COLAB_LEDGER': str(ledger_p)}),
+                mock.patch.object(runner, 'find_colab_bin', return_value='/usr/bin/true'),
+                mock.patch.object(runner, 'get_colab_usage', return_value={'available': True, 'balance': 1013.18, 'rate': 0.0, 'active': 0}),
+                mock.patch.object(
+                    runner,
+                    'list_colab_assignments_result',
+                    side_effect=[{'ok': True, 'assignments': [], 'error': ''}, {'ok': True, 'assignments': [], 'error': ''}],
+                ),
+                mock.patch.object(runner, 'unassign_colab_endpoints') as m_kill_none,
+                mock.patch.object(runner, '_start_caffeinate', return_value=None),
+                mock.patch.object(mgr, '_run_colab_subproc', side_effect=TimeoutError('Colab command timed out after 180s')),
+                mock.patch.object(runner.subprocess, 'run', return_value=fake_stop),
+            ):
+                mgr._run_colab_worker(job, s_b4, v7.folder, 'print("hi")\n', None)
+                m_kill_none.assert_not_called()
+                self.assertEqual(job['cu']['vm_secs'], 0.0)
+                self.assertEqual(job['cu']['cu_est'], 0.0)
+                self.assertEqual(job['cu']['cu_spent'], 0.0)
+
+        # 4. Verify offline teardown schedules wake-retry and unassigns once network returns
+        with tempfile.TemporaryDirectory() as tmp:
+            sess_file = pathlib.Path(tmp) / 'sessions.json'
+            sess_file.write_text(json.dumps({'ca_offline1': {'endpoint': 'gpu-l4-s-wake-777'}}), encoding='utf-8')
+            self.assertEqual(runner._read_session_endpoint(sess_file, 'ca_offline1'), 'gpu-l4-s-wake-777')
+
+            mgr = runner.TrainJobManager()
+            job = {'logs': []}
+            with (
+                mock.patch.dict(os.environ, {'CODEALONG_COLAB_RETRY_SECS': '0.01', 'CODEALONG_COLAB_RETRY_MAX': '5'}),
+                mock.patch.object(
+                    runner,
+                    'unassign_colab_endpoints',
+                    side_effect=[
+                        {'ok': False, 'error': 'ConnectionError: offline'},
+                        {'ok': True, 'killed': ['gpu-l4-s-wake-777'], 'errors': [], 'remaining': [], 'active': 0},
+                    ],
+                ) as m_retry_kill,
+            ):
+                th = mgr._schedule_offline_unassign(
+                    job=job,
+                    session_name='ca_offline1',
+                    assigned_endpoint='gpu-l4-s-wake-777',
+                    pre_endpoints=set(),
+                )
+                th.join(timeout=2.0)
+                self.assertEqual(m_retry_kill.call_count, 2)
+                self.assertTrue(any('Wake-retry unassigned gpu-l4-s-wake-777' in ln for ln in job['logs']))
 
 
 if __name__ == '__main__':

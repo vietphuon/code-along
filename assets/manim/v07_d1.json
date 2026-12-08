@@ -1,0 +1,139 @@
+{
+  "step": "7:d1",
+  "title": "Token embeddings plus position embeddings",
+  "duration": 82.5167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_no_space",
+      "title": "No Sense of Space",
+      "caption": "Self-attention acts on a set, so without position embeddings both 'e' tokens are indistinguishable.",
+      "start": 0.0,
+      "end": 24.9833
+    },
+    {
+      "index": 2,
+      "id": "ch2_pos_table",
+      "title": "Position Table",
+      "caption": "A second table embeds each slot 0..block_size\u22121 so position 1 and position 2 differ.",
+      "start": 24.9833,
+      "end": 40.4833
+    },
+    {
+      "index": 3,
+      "id": "ch3_3d_split",
+      "title": "Splitting in 3D",
+      "caption": "Position offsets push both 'e' vectors apart in 3D space and broadcast across every batch slice.",
+      "start": 40.4833,
+      "end": 69.4333
+    },
+    {
+      "index": 4,
+      "id": "ch4_lm_head",
+      "title": "Next-Token Logits",
+      "caption": "Passing each combined vector through lm_head scores every character in the 65-token vocabulary.",
+      "start": 69.4333,
+      "end": 82.5167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_catch",
+      "start": 0.0,
+      "end": 3.9667,
+      "target": 3.967
+    },
+    {
+      "index": 2,
+      "id": "b1b_set_permute",
+      "start": 3.9667,
+      "end": 12.2167,
+      "target": 8.25
+    },
+    {
+      "index": 3,
+      "id": "b2a_tok_lookup",
+      "start": 12.2167,
+      "end": 20.1833,
+      "target": 7.967
+    },
+    {
+      "index": 4,
+      "id": "b2b_indistinguishable",
+      "start": 20.1833,
+      "end": 24.9833,
+      "target": 4.8
+    },
+    {
+      "index": 5,
+      "id": "b3a_pos_table",
+      "start": 24.9833,
+      "end": 33.7,
+      "target": 8.717
+    },
+    {
+      "index": 6,
+      "id": "b3b_pos_distinct",
+      "start": 33.7,
+      "end": 40.4833,
+      "target": 6.783
+    },
+    {
+      "index": 7,
+      "id": "b4a_geo_nudge",
+      "start": 40.4833,
+      "end": 45.85,
+      "target": 5.35
+    },
+    {
+      "index": 8,
+      "id": "b4b_start_same",
+      "start": 45.85,
+      "end": 50.4,
+      "target": 4.55
+    },
+    {
+      "index": 9,
+      "id": "b4c_push_apart",
+      "start": 50.4,
+      "end": 56.5333,
+      "target": 6.133
+    },
+    {
+      "index": 10,
+      "id": "b5a_batch_share",
+      "start": 56.5333,
+      "end": 61.5167,
+      "target": 4.983
+    },
+    {
+      "index": 11,
+      "id": "b5b_broadcast",
+      "start": 61.5167,
+      "end": 69.4333,
+      "target": 7.933
+    },
+    {
+      "index": 12,
+      "id": "b6a_knows_both",
+      "start": 69.4333,
+      "end": 75.5167,
+      "target": 6.1
+    },
+    {
+      "index": 13,
+      "id": "b6b_vocab_scores",
+      "start": 75.5167,
+      "end": 82.5167,
+      "target": 6.494
+    }
+  ],
+  "video": "v07_d1.mp4",
+  "bytes": 4257877,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

@@ -1,9 +1,52 @@
 const OB = f => 'obsidian://open?vault=ml-wiki&file=' + encodeURIComponent(f);
+const CHBYN = {}; CHAPTERS.forEach(c => { CHBYN[c.n] = c; });
 const BYN = {}; VIDEOS.forEach(v => { BYN[v.n] = v; });
+window.__CA_CHAPTER_LOADED__ = window.__CA_CHAPTER_LOADED__ || {};
+window.__CA_REGISTER_CHAPTER__ = (n, v) => { BYN[n] = v; window.__CA_CHAPTER_LOADED__[n] = true; };
 const ST = {};    // per video: {code, local, hint}, saved to db codealong/code (video 1) or codealong/code-NN
 const RES = {};   // per video: Mac results from db codealong/results-NN
 const GRADE = {}; // per video: the last "Submit and grade"
-let V = null, db = null;
+const RUNS = {};  // per video: saved live training runs from db codealong/runs-NN
+let SHOW_REF_CURVES = true;
+let TRAIN_REDRAW = [];
+const TR_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#ef4444', '#f97316'];
+let COLAB_USAGE = null;
+let COLAB_USAGE_PROMISE = null;
+function formatColabUsage(u) {
+  if (!u) return 'Checking Colab balance…';
+  if (!u.available) return 'Colab unavailable: ' + (u.error || 'check colab CLI');
+  const bal = u.balance != null ? u.balance.toFixed(2) + ' units' : 'balance ?';
+  const mtd = u.ledger && u.ledger.mtd_runs ? ' · ' + Number(u.ledger.mtd_cu_spent || 0).toFixed(2) + ' CU MTD (' + u.ledger.mtd_runs + 'r)' : '';
+  const act = u.active != null ? u.active + ' active VM' + (u.active === 1 ? '' : 's') : 'active ?';
+  const cap = u.max_secs ? Math.round(u.max_secs / 60) + 'm cap' : '15m cap';
+  return bal + mtd + ' · ' + act + ' · ' + cap + ' · auto-kill';
+}
+function formatCuSpent(cu) {
+  if (!cu || cu.cu_spent == null) return '';
+  return cu.cu_measured ? ('−' + Number(cu.cu_spent).toFixed(2) + ' CU') : ('~' + Number(cu.cu_spent).toFixed(3) + ' CU est');
+}
+function paintColabBadges() {
+  const txt = formatColabUsage(COLAB_USAGE);
+  const bad = COLAB_USAGE && !COLAB_USAGE.available;
+  document.querySelectorAll('.tr-colab-bal').forEach(node => {
+    node.textContent = txt;
+    node.classList.toggle('err', Boolean(bad));
+  });
+}
+function refreshColabUsage(force) {
+  const B = window.__CA_BRIDGE__;
+  if (!B || typeof B.getColabUsage !== 'function') return Promise.resolve(null);
+  if (!force && COLAB_USAGE) { paintColabBadges(); return Promise.resolve(COLAB_USAGE); }
+  if (!force && COLAB_USAGE_PROMISE) return COLAB_USAGE_PROMISE;
+  COLAB_USAGE_PROMISE = B.getColabUsage(Boolean(force)).then(u => {
+    COLAB_USAGE = u;
+    COLAB_USAGE_PROMISE = null;
+    paintColabBadges();
+    return u;
+  }).catch(() => { COLAB_USAGE_PROMISE = null; return null; });
+  return COLAB_USAGE_PROMISE;
+}
+let V = null, activeVideo = 0, db = null;
 let dbState = 'wait';   // 'wait' until local bridge answers, then 'on' or 'off'
 const LOAD = {};        // per video: 'busy', 'ok' or 'failed'. Only 'ok' may save: a save replaces the whole record.
 const locked = n => dbState === 'wait' || (dbState === 'on' && LOAD[n] !== 'ok');
@@ -26,7 +69,7 @@ function showLoad(n) {
 
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 function esc(s) { return String(s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]); }
-function docs(n) { const x = n === 1 ? '' : '-' + String(n).padStart(2, '0'); return {code: 'codealong/code' + x, grade: 'codealong/grade' + x, results: 'codealong/results' + x}; }
+function docs(n) { const x = n === 1 ? '' : '-' + String(n).padStart(2, '0'); return {code: 'codealong/code' + x, grade: 'codealong/grade' + x, results: 'codealong/results' + x, runs: 'codealong/runs' + x}; }
 function st(n) { return ST[n] || (ST[n] = {code: {}, local: {}, hint: {}}); }
 function phrase(n) { return 'Video ' + n + ' done'; }
 function current(n, s) { const c = st(n).code[s.id]; return c != null ? c : s.box; }
@@ -57,15 +100,52 @@ function showHints(card, s, k) {
   const b = card.querySelector('.hintbtn');
   b.textContent = k < 3 ? RUNG[k] : 'All hints shown'; b.disabled = k >= 3;
 }
-// The Mac result of a PyTorch step, from db codealong/results-NN
+// Saved check result for any step (PyTorch or pure Python), from db codealong/results[-NN]
 function macResult(n, s) { const r = RES[n]; return r && r.steps && r.steps[s.id]; }
 function macOk(n, s) { const r = macResult(n, s); return !!r && !r.error && r.total > 0 && r.pass === r.total && r.code === current(n, s); }
+function hydrateResults(n) {
+  const steps = RES[n] && RES[n].steps;
+  if (!steps) return;
+  Object.keys(steps).forEach(id => {
+    const r = steps[id];
+    if (!r) return;
+    LOCALCHK[n + ':' + id] = {checks: r.checks, error: r.error, code: r.code};
+    if (!r.error) LOCALRES[n + ':' + id] = r.names || [];
+  });
+}
+function showSavedFallback(box, n, s) {
+  const loc = st(n).local[s.id];
+  const gstep = GRADE[n] && GRADE[n].steps && GRADE[n].steps[s.id];
+  const okLoc = loc && loc.total > 0 && loc.pass === loc.total;
+  const okGrade = gstep && gstep.ok && gstep.total > 0;
+  if (!okLoc && !okGrade) return;
+  const pass = okLoc ? loc.pass : gstep.pass, total = okLoc ? loc.total : gstep.total;
+  const at = (okLoc && loc.at) || (GRADE[n] && GRADE[n].at);
+  const fb = el('div', 'fb ok');
+  if (at) fb.appendChild(el('span', 'label', 'Saved check · ' + new Date(at).toLocaleString()));
+  fb.appendChild(el('b', null, pass + ' of ' + total + ' checks pass'));
+  box.appendChild(fb);
+}
 function showMac(card, n, s) {
   const box = card.querySelector('.mac'); box.innerHTML = '';
-  const r = macResult(n, s); if (!r) return;
+  const r = macResult(n, s);
+  if (!r) { showSavedFallback(box, n, s); return; }
   const fb = el('div', 'fb');
   fb.appendChild(el('span', 'label', 'Mac check · ' + new Date(r.at || RES[n].at).toLocaleString()));
   if (r.error) { fb.className = 'fb no'; fb.appendChild(el('b', null, 'Your code did not run on the Mac')); fb.appendChild(el('pre', 'trace', esc(r.error))); }
+  else { const k = showChecks(fb, r.checks); fb.className = 'fb ' + (k > 0 && k === r.checks.length ? 'ok' : 'no'); }
+  showDebug(fb, r.out, r.names);
+  if (r.code !== current(n, s)) fb.appendChild(el('span', 'muted', 'You changed the code after this check. Click Run checks to check it again.'));
+  box.appendChild(fb);
+}
+function showLocal(card, n, s) {
+  const box = card.querySelector('.out'); if (!box) return;
+  box.innerHTML = '';
+  const r = macResult(n, s);
+  if (!r) { showSavedFallback(box, n, s); return; }
+  const fb = el('div', 'fb');
+  fb.appendChild(el('span', 'label', 'Saved check · ' + new Date(r.at || RES[n].at).toLocaleString()));
+  if (r.error) { fb.className = 'fb no'; fb.appendChild(el('b', null, 'Your code did not run')); fb.appendChild(el('pre', 'trace', esc(r.error))); }
   else { const k = showChecks(fb, r.checks); fb.className = 'fb ' + (k > 0 && k === r.checks.length ? 'ok' : 'no'); }
   showDebug(fb, r.out, r.names);
   if (r.code !== current(n, s)) fb.appendChild(el('span', 'muted', 'You changed the code after this check. Click Run checks to check it again.'));
@@ -78,6 +158,90 @@ function saveResult(n, id, r) {
   const ref = db.doc(docs(n).results);
   savingRes[n] = (savingRes[n] || Promise.resolve()).then(() => ref.update({steps: {[id]: r}})
     .catch(e => e && e.code === 'invalid_argument' ? ref.set({at: r.at, steps: {[id]: r}}) : null)).catch(() => {});
+}
+const savingRuns = {};
+function saveRun(n, id, rec) {
+  if (!db) return;
+  const ref = db.doc(docs(n).runs);
+  savingRuns[n] = (savingRuns[n] || Promise.resolve()).then(() => ref.update({steps: {[id]: rec}})
+    .catch(e => e && e.code === 'invalid_argument' ? ref.set({at: rec.at, steps: {[id]: rec}}) : null)).catch(() => {});
+}
+function savedTrainRun(n, id) { return RUNS[n] && RUNS[n].steps && RUNS[n].steps[id]; }
+function fmtWall(s) {
+  const sec = Math.max(0, Math.round(Number(s) || 0));
+  if (sec < 60) return sec + 's';
+  const m = Math.floor(sec / 60), r = sec % 60;
+  return r ? (m + 'm ' + r + 's') : (m + 'm');
+}
+function renderLossSvg(v, s, liveTicks) {
+  const n = v.n;
+  const trainSteps = v.steps.filter(st => st.kind === 'train');
+  const series = [];
+  trainSteps.forEach((st, idx) => {
+    const color = TR_COLORS[idx % TR_COLORS.length];
+    const tm = st.train_meta || {};
+    const label = tm.label || st.id.toUpperCase();
+    const isCur = st.id === s.id;
+    const saved = savedTrainRun(n, st.id);
+    const livePts = isCur && liveTicks && liveTicks.length ? liveTicks.map(t => [t.step, t.val != null ? t.val : t.train]) : null;
+    const savedPts = !livePts && saved && saved.ticks && saved.ticks.length ? saved.ticks.map(t => [t.step, t.val != null ? t.val : t.train]) : null;
+    const refPts = SHOW_REF_CURVES && tm.ref_curve && tm.ref_curve.length ? tm.ref_curve.map(r => [r[0], r[2] != null ? r[2] : r[1]]) : null;
+    if (refPts && (!savedPts || isCur)) {
+      series.push({id: st.id + '-ref', label: label + ' ref', color, pts: refPts, dashed: true, cur: false});
+    }
+    if (livePts) {
+      series.push({id: st.id, label: label + ' (live)', color, pts: livePts, dashed: false, cur: true});
+    } else if (savedPts) {
+      series.push({id: st.id, label: label + ' (yours)', color, pts: savedPts, dashed: false, cur: isCur});
+    }
+  });
+  if (!series.length) {
+    return {svg: '<div class="muted" style="font-size:12px;padding:12px 4px">Run training to plot your live loss curve, or enable M1 reference curves above.</div>', legend: ''};
+  }
+  let maxX = 1, minY = Infinity, maxY = -Infinity;
+  series.forEach(sr => sr.pts.forEach(([x, y]) => {
+    if (x > maxX) maxX = x;
+    if (y != null && isFinite(y)) { if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  }));
+  if (!isFinite(minY)) { minY = 1.5; maxY = 4.5; }
+  const yPad = Math.max(0.15, (maxY - minY) * 0.12);
+  const yLo = Math.max(0, Math.floor((minY - yPad) * 10) / 10);
+  const yHi = Math.ceil((maxY + yPad) * 10) / 10;
+  const ySpan = Math.max(0.2, yHi - yLo);
+  const W = 440, H = 165, L = 40, R = 12, T = 12, B = 24;
+  const pw = W - L - R, ph = H - T - B;
+  const sx = x => L + (x / maxX) * pw;
+  const sy = y => T + ((yHi - y) / ySpan) * ph;
+  const grid = [];
+  for (let i = 0; i <= 3; i++) {
+    const yv = yLo + (ySpan * i) / 3, yp = sy(yv).toFixed(1);
+    grid.push('<line x1="' + L + '" y1="' + yp + '" x2="' + (W - R) + '" y2="' + yp + '" stroke="var(--line)" stroke-width="1"/>');
+    grid.push('<text x="' + (L - 5) + '" y="' + (Number(yp) + 4) + '" text-anchor="end" fill="var(--muted)" font-size="11" font-family="monospace">' + yv.toFixed(1) + '</text>');
+  }
+  [0, Math.round(maxX / 2), maxX].forEach(xv => {
+    const xp = sx(xv).toFixed(1);
+    const lbl = xv >= 1000 ? (xv / 1000).toFixed(xv % 1000 ? 1 : 0) + 'k' : String(xv);
+    grid.push('<text x="' + xp + '" y="' + (H - 6) + '" text-anchor="middle" fill="var(--muted)" font-size="11" font-family="monospace">' + lbl + '</text>');
+  });
+  const paths = [];
+  series.forEach(sr => {
+    const valid = sr.pts.filter(p => p[1] != null && isFinite(p[1]));
+    if (!valid.length) return;
+    const ptsAttr = valid.map(([x, y]) => sx(x).toFixed(1) + ',' + sy(y).toFixed(1)).join(' ');
+    const sw = sr.cur ? '2.8' : sr.dashed ? '1.6' : '2.1';
+    const da = sr.dashed ? ' stroke-dasharray="5 4" stroke-opacity="0.55"' : '';
+    paths.push('<polyline fill="none" stroke="' + sr.color + '" stroke-width="' + sw + '"' + da + ' points="' + ptsAttr + '"/>');
+    const last = valid[valid.length - 1];
+    paths.push('<circle cx="' + sx(last[0]).toFixed(1) + '" cy="' + sy(last[1]).toFixed(1) + '" r="' + (sr.cur ? '4' : '2.8') + '" fill="' + sr.color + '"' + (sr.dashed ? ' fill-opacity="0.6"' : '') + '/>');
+  });
+  const svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Validation loss comparison">' + grid.join('') + paths.join('') + '</svg>';
+  const legend = series.map(sr => {
+    const valid = sr.pts.filter(p => p[1] != null && isFinite(p[1]));
+    const last = valid.length ? valid[valid.length - 1][1].toFixed(2) : '—';
+    const cls = sr.dashed ? 'trswatch dash' : 'trswatch';
+    return '<span><i class="' + cls + '" style="background:' + sr.color + ';color:' + sr.color + '"></i>' + esc(sr.label) + ' ' + last + '</span>';
+  }).join('');
+  return {svg, legend};
 }
 // one write at a time per video; resolves true when the code is in the db
 const saving = {};
@@ -116,11 +280,12 @@ function renderGrade(n, g) {
   const out = document.getElementById('gradeout'); out.innerHTML = '';
   if (!g || !g.steps) return;
   const v = BYN[n];
+  if (!v) return;
   // a Mac check that came after the submit, on the same code, replaces the "waits" row
   const rows = {};
   v.steps.forEach(s => {
     const x = g.steps[s.id] || {pass: 0, total: 0, ok: false, hint: 0}, r = macResult(n, s);
-    rows[s.id] = s.kind === 'mac' && r && r.code === current(n, s) ? Object.assign({}, x, {pass: r.error ? 0 : r.pass, total: r.error ? 0 : r.total, ok: macOk(n, s), wait: false}) : x;
+    rows[s.id] = r && r.code === current(n, s) ? Object.assign({}, x, {pass: r.error ? 0 : r.pass, total: r.error ? 0 : r.total, ok: macOk(n, s), wait: false}) : x;
   });
   const passed = Object.values(rows).filter(x => x.ok).length;
   const box = el('div', 'fb ' + (passed === v.steps.length ? 'ok' : 'no'));
@@ -134,8 +299,8 @@ function renderGrade(n, g) {
     jump.addEventListener('click', () => document.getElementById('card-' + s.id).scrollIntoView({block: 'start'}));
     td.appendChild(jump); tr.appendChild(td);
     let txt = x.total ? x.pass + ' of ' + x.total : 'did not run';
-    if (s.kind === 'mac') txt = x.wait ? (x.syntax === 'error' ? 'syntax error' : 'waits for the Mac') : txt + ' on the Mac';
-    tr.appendChild(el('td', (s.kind === 'mac' ? '' : 'num ') + (x.ok ? 'okc' : 'noc'), txt));
+    if (s.kind === 'mac' || s.kind === 'train') txt = x.wait ? (x.syntax === 'error' ? 'syntax error' : (s.kind === 'train' ? 'run training on card' : 'waits for the Mac')) : txt + ' on the Mac';
+    tr.appendChild(el('td', (s.kind === 'mac' || s.kind === 'train' ? '' : 'num ') + (x.ok ? 'okc' : 'noc'), txt));
     tr.appendChild(el('td', null, HINTNAME[x.hint || 0]));
     tb.appendChild(tr);
   });
@@ -155,6 +320,12 @@ async function submitAll() {
     const ta = document.getElementById(s.id + '-code');
     ta.value = plain(ta.value); if (ta.value !== current(n, s)) { mark(n, s.id); x.code[s.id] = ta.value; }
     const o = x.local[s.id] || {}, hint = x.hint[s.id] || 0;
+    if (s.kind === 'train') {
+      const r = macResult(n, s);
+      if (r && r.code === ta.value) steps[s.id] = {kind: 'train', pass: r.error ? 0 : r.pass, total: r.error ? 0 : r.total, ok: macOk(n, s), hint, runs: o.runs || 0};
+      else steps[s.id] = {kind: 'train', pass: 0, total: 0, ok: false, wait: true, hint, runs: o.runs || 0};
+      continue;
+    }
     if (s.kind === 'mac') {
       let r = macResult(n, s);
       if (!r || r.code !== ta.value) {
@@ -175,8 +346,14 @@ async function submitAll() {
     const pass = r.error ? 0 : r.checks.filter(c => c[1]).length, total = r.error ? 0 : r.checks.length;
     if (o.pass !== pass || o.total !== total) (localOnly[n] || (localOnly[n] = new Set())).add(s.id);
     x.local[s.id] = Object.assign({}, o, {pass, total});
+    if (!m.off) {
+      const res = Object.assign({}, r, {code: ta.value, at: new Date().toISOString(), pass, total});
+      RES[n] = RES[n] || {}; RES[n].steps = Object.assign(RES[n].steps || {}, {[s.id]: res});
+      saveResult(n, s.id, res);
+    }
     LOCALCHK[n + ':' + s.id] = {checks: r.checks, error: r.error, code: ta.value};
     if (!r.error) LOCALRES[n + ':' + s.id] = r.names || [];
+    const cardEl = document.getElementById('card-' + s.id); if (cardEl) showLocal(cardEl, n, s);
     steps[s.id] = {kind: 'here', pass, total, ok: total > 0 && pass === total, hint, runs: o.runs || 0};
   }
   LIVE_UPD.forEach(f => { try { f(); } catch (e) {} });
@@ -188,10 +365,17 @@ async function submitAll() {
   btn.disabled = false;
 }
 function summary() {
-  const v = V, n = v.n, x = st(n);
-  const passed = v.steps.filter(s => s.kind === 'mac' ? macOk(n, s) : (x.local[s.id] && x.local[s.id].total > 0 && x.local[s.id].pass === x.local[s.id].total)).length;
-  const mac = v.steps.filter(s => s.kind === 'mac' && !macOk(n, s)).length;
-  document.getElementById('sum').textContent = 'Video ' + n + ': passed ' + passed + ' of ' + v.steps.length + ' steps.' + (mac ? ' ' + mac + ' PyTorch step' + (mac > 1 ? 's' : '') + ' still need a pass on the Mac.' : '');
+  const v = V; if (!v) return;
+  const n = v.n, x = st(n), gs = (GRADE[n] && GRADE[n].steps) || {};
+  const stepOk = s => {
+    const r = macResult(n, s);
+    if (r && r.code === current(n, s)) return macOk(n, s);
+    if (s.kind !== 'mac' && s.kind !== 'train' && x.local[s.id] && x.local[s.id].total > 0) return x.local[s.id].pass === x.local[s.id].total;
+    return !!(gs[s.id] && gs[s.id].ok);
+  };
+  const passed = v.steps.filter(stepOk).length;
+  const mac = v.steps.filter(s => (s.kind === 'mac' || s.kind === 'train') && !stepOk(s)).length;
+  document.getElementById('sum').textContent = 'Video ' + n + ': passed ' + passed + ' of ' + v.steps.length + ' steps.' + (mac ? ' ' + mac + ' PyTorch/training step' + (mac > 1 ? 's' : '') + ' still need a pass on the Mac.' : '');
 }
 function testsView(checks) {
   const lines = checks.split('\n'), tests = [], help = []; let n = 0;
@@ -222,9 +406,14 @@ function testsView(checks) {
   return {text: [head].concat(tests).join('\n\n'), help: help.join('\n')};
 }
 function card(v, s) {
-  const n = v.n, x = st(n);
-  const c = el('div', 'q'); c.id = 'card-' + s.id;
-  c.appendChild(el('div', 'meta', '<span class="mono muted">' + s.id.toUpperCase() + '</span> · <a class="watch" href="https://www.youtube.com/watch?v=' + v.vid + '&t=' + s.t + 's">Watch ' + s.at + '</a>' + (s.kind === 'mac' ? '<span class="kind">PyTorch · checked on the Mac</span>' : '')));
+  const n = v.n, x = st(n), isTrain = s.kind === 'train', tm = s.train_meta || {};
+  const c = el('div', 'q' + (isTrain ? ' train-card' : '')); c.id = 'card-' + s.id;
+  const kindBadge = isTrain
+    ? (tm.default_backend === 'colab'
+      ? '<span class="kind train">Colab GPU Train · ~' + fmtWall(tm.est_secs) + ' · auto-kill</span>'
+      : '<span class="kind train">Live M1 Train · ~' + fmtWall(tm.est_secs) + ' · $0</span>')
+    : (s.kind === 'mac' ? '<span class="kind">PyTorch · checked on the Mac</span>' : '');
+  c.appendChild(el('div', 'meta', '<span class="mono muted">' + s.id.toUpperCase() + '</span> · <a class="watch" href="https://www.youtube.com/watch?v=' + v.vid + '&t=' + s.t + 's">Watch ' + s.at + '</a>' + kindBadge));
   c.appendChild(el('div', 'text', esc(s.title)));
   c.appendChild(el('div', 'task', s.say));
   if (s.given) {
@@ -258,15 +447,62 @@ function card(v, s) {
   tdet.appendChild(el('pre', 'ref', esc(tv.text)));
   if (tv.help) { const hd = el('details'); hd.appendChild(el('summary', null, 'Helper code the tests use (can give away the answer)')); hd.appendChild(el('pre', 'ref', esc(tv.help))); tdet.appendChild(hd); }
   c.appendChild(tdet);
+  let selectedBackend = isTrain && tm.default_backend === 'colab' ? 'colab' : 'local';
+  let selectedGpu = (isTrain && tm.default_gpu) || 'T4';
+  const runBtnLabel = () => {
+    if (!isTrain) return 'Run checks';
+    if (selectedBackend === 'colab') return 'Run on Colab ' + selectedGpu + ' (auto-kill)';
+    return 'Run training (~' + fmtWall(tm.est_secs) + ')';
+  };
+  let computeBar = null;
+  let gpuSel = null;
+  if (isTrain) {
+    computeBar = el('div', 'tr-compute');
+    const seg = el('div', 'tr-seg');
+    const bLocal = el('button', selectedBackend === 'local' ? 'on' : '', 'Local M1 ($0)'); bLocal.type = 'button';
+    const bColab = el('button', selectedBackend === 'colab' ? 'on' : '', 'Colab GPU'); bColab.type = 'button';
+    seg.append(bLocal, bColab);
+    gpuSel = el('select', 'tr-gpu');
+    gpuSel.setAttribute('aria-label', 'Colab GPU tier');
+    ['T4', 'L4', 'A100'].forEach(g => {
+      const opt = document.createElement('option');
+      opt.value = g;
+      opt.textContent = g === 'T4' ? 'T4 (~2 u/hr)' : (g === 'L4' ? 'L4 (~5 u/hr)' : 'A100 (~12 u/hr)');
+      if (g === selectedGpu) opt.selected = true;
+      gpuSel.appendChild(opt);
+    });
+    const balBadge = el('span', 'tr-colab-bal', esc(formatColabUsage(COLAB_USAGE)));
+    const syncComputeUi = () => {
+      bLocal.classList.toggle('on', selectedBackend === 'local');
+      bColab.classList.toggle('on', selectedBackend === 'colab');
+      gpuSel.hidden = selectedBackend !== 'colab';
+      balBadge.hidden = selectedBackend !== 'colab';
+      go.textContent = runBtnLabel();
+      if (selectedBackend === 'colab') refreshColabUsage(false);
+    };
+    bLocal.addEventListener('click', () => { selectedBackend = 'local'; syncComputeUi(); });
+    bColab.addEventListener('click', () => { selectedBackend = 'colab'; syncComputeUi(); });
+    gpuSel.addEventListener('change', () => { selectedGpu = gpuSel.value; go.textContent = runBtnLabel(); });
+    computeBar.append(seg, gpuSel, balBadge);
+    c.appendChild(computeBar);
+    if (selectedBackend === 'colab') refreshColabUsage(false);
+  }
   const row = el('div', 'row');
-  const go = el('button', null, 'Run checks'); go.type = 'button';
+  const go = el('button', null, runBtnLabel()); go.type = 'button';
+  if (isTrain && computeBar) {
+    gpuSel.hidden = selectedBackend !== 'colab';
+    computeBar.querySelector('.tr-colab-bal').hidden = selectedBackend !== 'colab';
+  }
+  const cancelBtn = isTrain ? el('button', 'cancelbtn', 'Cancel run') : null;
+  if (cancelBtn) { cancelBtn.type = 'button'; cancelBtn.hidden = true; }
   const hb = el('button', 'hintbtn', RUNG[0]); hb.type = 'button';
   const reset = el('button', null, 'Reset to starter'); reset.type = 'button';
-  row.append(go, hb, reset);
+  if (cancelBtn) row.append(go, cancelBtn, hb, reset);
+  else row.append(go, hb, reset);
   if (window.__CA_BRIDGE__ && window.__CA_BRIDGE__.canUpdateContext()) {
     const ask = el('button', 'chatbtn', 'Send to chat'); ask.type = 'button';
     ask.addEventListener('click', async () => {
-      const r = s.kind === 'mac' ? macResult(n, s) : LOCALCHK[n + ':' + s.id];
+      const r = (s.kind === 'mac' || isTrain) ? macResult(n, s) : LOCALCHK[n + ':' + s.id];
       const lines = [
         'Code-Along Video ' + n + ' (' + v.title + ') · Step ' + s.id.toUpperCase() + ': ' + s.title,
         'Prompt: ' + s.say.replace(/<[^>]+>/g, ''),
@@ -287,11 +523,239 @@ function card(v, s) {
   c.appendChild(row);
   c.appendChild(el('div', 'hints'));
   const out = el('div', 'out'); c.appendChild(out);
-  if (s.kind === 'mac') c.appendChild(el('div', 'out mac'));
+  if (s.kind === 'mac' || isTrain) c.appendChild(el('div', 'out mac'));
   reset.addEventListener('click', () => { ta.value = s.box; later(); });
   hb.addEventListener('click', () => { x.hint[s.id] = Math.min(3, (x.hint[s.id] || 0) + 1); showHints(c, s, x.hint[s.id]); save(n, s.id); });
+
+  let trainPanel = null;
+  let activeJobId = null;
+  let liveTicks = [];
+  let liveSample = null;
+  if (isTrain) {
+    trainPanel = el('div', 'trpanel');
+    const head = el('div', 'trpanel-head');
+    head.appendChild(el('span', 'label', esc((tm.label || s.id.toUpperCase()) + ' · live curve & comparison')));
+    const refLbl = el('label', null, '<input type="checkbox" class="tr-reftog"' + (SHOW_REF_CURVES ? ' checked' : '') + '> Show M1 ref curves');
+    refLbl.querySelector('input').addEventListener('change', e => {
+      SHOW_REF_CURVES = !!e.target.checked;
+      document.querySelectorAll('.tr-reftog').forEach(cb => { cb.checked = SHOW_REF_CURVES; });
+      TRAIN_REDRAW.forEach(fn => { try { fn(); } catch (err) {} });
+    });
+    head.appendChild(refLbl);
+    const prog = el('div', 'trprog');
+    const progRow = el('div', 'trprog-row', '<span class="tr-st">' + (selectedBackend === 'colab' ? 'Ready to rent ephemeral Colab ' + esc(selectedGpu) + ' GPU' : 'Ready to train locally on M1') + '</span><span class="tr-el">0.0s</span>');
+    const bar = el('div', 'trbar', '<span></span>');
+    const logBox = el('div', 'trlog'); logBox.hidden = true;
+    prog.append(progRow, bar, logBox);
+    const chartBox = el('div', 'trchart');
+    const sampBox = el('div', 'trsamples');
+    const ladderBox = el('div', 'trladder');
+    trainPanel.append(head, prog, chartBox, sampBox, ladderBox);
+    if (tm.bridge_title || tm.bridge_body) {
+      trainPanel.appendChild(el('div', 'trbridge', '<b>' + esc(tm.bridge_title || 'Why the next part exists') + '</b><span>' + esc(tm.bridge_body || '') + '</span>'));
+    }
+    const redrawPanel = () => {
+      const saved = savedTrainRun(n, s.id);
+      const ticks = liveTicks.length ? liveTicks : (saved && saved.ticks) || [];
+      const {svg, legend} = renderLossSvg(v, s, liveTicks);
+      chartBox.innerHTML = svg + (legend ? '<div class="trlegend">' + legend + '</div>' : '');
+      const samp = liveSample || (saved && saved.sample) || null;
+      sampBox.innerHTML = '';
+      if (samp && (samp.before || samp.after)) {
+        sampBox.append(
+          el('div', 'trsamp', '<span class="label">Before training</span><pre>' + esc(samp.before || '') + '</pre>'),
+          el('div', 'trsamp', '<span class="label">After training</span><pre>' + esc(samp.after || '') + '</pre>')
+        );
+      } else if (tm.ref_sample) {
+        sampBox.append(
+          el('div', 'trsamp', '<span class="label">M1 reference sample</span><pre>' + esc(tm.ref_sample) + '</pre>')
+        );
+      }
+      ladderBox.innerHTML = '';
+      v.steps.filter(st => st.kind === 'train').forEach(st => {
+        const stm = st.train_meta || {};
+        const sr = savedTrainRun(n, st.id);
+        const val = sr && sr.final_val != null ? sr.final_val.toFixed(2) : (stm.target_val != null ? '~' + Number(stm.target_val).toFixed(2) : '');
+        const b = el('button', (st.id === s.id ? 'cur ' : '') + (sr ? 'ran' : ''), (sr ? '✓ ' : '') + esc(stm.label || st.id.toUpperCase()) + (val ? ' ' + val : ''));
+        b.type = 'button';
+        b.addEventListener('click', () => {
+          const target = document.getElementById('card-' + st.id);
+          if (target) target.scrollIntoView({block: 'start', behavior: 'smooth'});
+        });
+        ladderBox.appendChild(b);
+      });
+      if (!activeJobId && saved) {
+        const stEl = progRow.querySelector('.tr-st'), elEl = progRow.querySelector('.tr-el'), fill = bar.querySelector('span');
+        const fv = saved.final_val != null ? 'val ' + saved.final_val.toFixed(4) : (saved.final_train != null ? 'train ' + saved.final_train.toFixed(4) : 'done');
+        const cuTag = saved.backend === 'colab' && saved.cu_spent != null ? (' · ' + formatCuSpent(saved)) : '';
+        const where = saved.backend === 'colab' ? ('Colab ' + (saved.gpu || 'GPU') + cuTag) : 'M1';
+        stEl.textContent = 'Last run (' + where + '): ' + fv;
+        elEl.textContent = (saved.secs || 0) + 's';
+        bar.className = 'trbar ok';
+        fill.style.width = '100%';
+      }
+    };
+    c._trainPanel = trainPanel;
+    c._redrawTrain = redrawPanel;
+    TRAIN_REDRAW.push(redrawPanel);
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', async () => {
+        if (!activeJobId || !window.__CA_BRIDGE__) return;
+        cancelBtn.disabled = true;
+        cancelBtn.textContent = 'Cancelling…';
+        try { await window.__CA_BRIDGE__.cancelTrainJob(activeJobId); } catch (e) {}
+      });
+    }
+  }
+
   // an error in a run shows in the card and never leaves the button off
-  go.addEventListener('click', () => runIt().catch(e => { out.appendChild(el('div', 'fb no', 'The page hit an error: ' + esc(String(e && e.message || e)))); go.disabled = false; }));
+  go.addEventListener('click', () => (isTrain ? runTrain() : runIt()).catch(e => {
+    out.appendChild(el('div', 'fb no', 'The page hit an error: ' + esc(String(e && e.message || e))));
+    go.disabled = false;
+    if (cancelBtn) { cancelBtn.hidden = true; cancelBtn.disabled = false; cancelBtn.textContent = 'Cancel run'; }
+    activeJobId = null;
+  }));
+
+  async function runTrain() {
+    const B = window.__CA_BRIDGE__;
+    if (!B || typeof B.startTrainJob !== 'function') {
+      out.innerHTML = ''; out.appendChild(el('div', 'fb no', 'Live training runner is not available here.'));
+      return;
+    }
+    ta.value = plain(ta.value); x.code[s.id] = ta.value; mark(n, s.id);
+    out.innerHTML = '';
+    go.disabled = true;
+    liveTicks = []; liveSample = null;
+    const stEl = trainPanel.querySelector('.tr-st');
+    const elEl = trainPanel.querySelector('.tr-el');
+    const runBackend = selectedBackend;
+    const runGpu = selectedGpu;
+    const bar = trainPanel.querySelector('.trbar');
+    const fill = bar.querySelector('span');
+    const logBox = trainPanel.querySelector('.trlog');
+    bar.className = 'trbar'; fill.style.width = '2%';
+    stEl.textContent = runBackend === 'colab' ? ('Renting ephemeral Colab ' + runGpu + ' VM…') : 'Starting PyTorch on M1…';
+    elEl.textContent = '0.0s';
+    logBox.hidden = false; logBox.textContent = '';
+
+    const started = await B.startTrainJob({
+      video: 'v' + String(n).padStart(2, '0'),
+      step: s.id,
+      code: ta.value,
+      backend: runBackend,
+      gpu: runGpu,
+    });
+    if (started.off) {
+      bar.className = 'trbar no'; fill.style.width = '100%';
+      stEl.textContent = 'Could not start training';
+      out.appendChild(el('div', 'fb no', '<b>Training did not start</b><span>' + esc(started.off) + '</span>'));
+      go.disabled = false;
+      return;
+    }
+    let job = started.job;
+    activeJobId = job.job_id || null;
+    if (cancelBtn && activeJobId && job.status === 'running') {
+      cancelBtn.hidden = false; cancelBtn.disabled = false;
+      cancelBtn.textContent = runBackend === 'colab' ? 'Cancel & kill VM' : 'Cancel run';
+    }
+
+    while (job && job.status === 'running' && activeJobId) {
+      liveTicks = job.ticks || [];
+      if (job.sample) liveSample = job.sample;
+      const devLabel = job.device || (runBackend === 'colab' ? ('Colab ' + runGpu) : 'M1 MPS');
+      if (job.phase === 'stopping') {
+        fill.style.width = '99%';
+        stEl.textContent = 'Stopping & killing Colab ' + runGpu + ' VM…';
+      } else if (liveTicks.length) {
+        const last = liveTicks[liveTicks.length - 1];
+        const pct = Math.min(98, Math.max(6, Math.round(((last.step + 1) / Math.max(1, last.max_iters)) * 100)));
+        fill.style.width = pct + '%';
+        const vl = last.val != null ? ', val ' + last.val.toFixed(4) : '';
+        stEl.textContent = 'Step ' + last.step + '/' + last.max_iters + ' · train ' + last.train.toFixed(4) + vl + ' · ' + devLabel;
+      } else if (runBackend === 'colab') {
+        if (job.phase === 'provisioning') stEl.textContent = 'Renting ephemeral Colab ' + runGpu + ' VM…';
+        else if (job.phase === 'uploading') stEl.textContent = 'Staging dataset onto Colab ' + runGpu + '…';
+        else stEl.textContent = 'Running on ' + devLabel + ' (first eval)…';
+      } else {
+        stEl.textContent = 'Running on M1 MPS (warming up / first eval)…';
+      }
+      elEl.textContent = (job.elapsed || 0).toFixed(1) + 's';
+      if (job.logs && job.logs.length) {
+        logBox.textContent = job.logs.join('\n');
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+      c._redrawTrain();
+      await new Promise(r => setTimeout(r, 800));
+      const polled = await B.pollTrainJob(activeJobId);
+      if (polled.off) {
+        job = {status: 'done', result: {error: polled.off, checks: [], pass: 0, total: 0, secs: job.elapsed || 0}};
+        break;
+      }
+      job = polled.job;
+    }
+
+    activeJobId = null;
+    if (cancelBtn) { cancelBtn.hidden = true; cancelBtn.disabled = false; cancelBtn.textContent = 'Cancel run'; }
+    liveTicks = (job && job.ticks) || liveTicks;
+    if (job && job.sample) liveSample = job.sample;
+    if (job && job.logs && job.logs.length) { logBox.textContent = job.logs.join('\n'); logBox.scrollTop = logBox.scrollHeight; }
+    if (job && job.colab_usage) { COLAB_USAGE = job.colab_usage; paintColabBadges(); }
+    else if (runBackend === 'colab') refreshColabUsage(true);
+
+    if (job && job.status === 'cancelled') {
+      bar.className = 'trbar no';
+      stEl.textContent = 'Training cancelled (' + (job.elapsed || 0).toFixed(1) + 's)';
+      elEl.textContent = (job.elapsed || 0).toFixed(1) + 's';
+      const cuNote = job.cu ? (' · ' + formatCuSpent(job.cu)) : '';
+      const cmsg = runBackend === 'colab'
+        ? 'Colab ' + esc(runGpu) + ' VM stopped and released' + esc(cuNote) + '.'
+        : 'PyTorch process stopped cleanly and lock released.';
+      out.appendChild(el('div', 'fb dk', '<b>Cancelled</b><span>' + cmsg + '</span>'));
+      c._redrawTrain();
+      go.disabled = false;
+      return;
+    }
+
+    const r = (job && job.result) || {error: 'No training result returned.', checks: [], pass: 0, total: 0, secs: 0};
+    const res = Object.assign({}, r, {code: ta.value, at: new Date().toISOString()});
+    RES[n] = RES[n] || {}; RES[n].steps = Object.assign(RES[n].steps || {}, {[s.id]: res});
+    saveResult(n, s.id, res);
+    noteRun(n, s, res.error ? 0 : res.pass, res.error ? 0 : res.total);
+    showMac(c, n, s);
+
+    if (!res.error && liveTicks.length) {
+      const last = liveTicks[liveTicks.length - 1];
+      const runRec = {
+        at: res.at,
+        secs: res.secs,
+        backend: runBackend,
+        gpu: runBackend === 'colab' ? runGpu : null,
+        cu_spent: job && job.cu ? job.cu.cu_spent : null,
+        cu_measured: job && job.cu ? Boolean(job.cu.cu_measured) : false,
+        cu_before: job && job.cu ? job.cu.cu_before : null,
+        cu_after: job && job.cu ? job.cu.cu_after : null,
+        device: job && job.device ? job.device : '',
+        label: tm.label || s.id.toUpperCase(),
+        ticks: liveTicks,
+        sample: liveSample,
+        final_train: last.train,
+        final_val: last.val,
+      };
+      RUNS[n] = RUNS[n] || {}; RUNS[n].steps = Object.assign(RUNS[n].steps || {}, {[s.id]: runRec});
+      saveRun(n, s.id, runRec);
+    }
+
+    bar.className = 'trbar ' + (!res.error && res.total > 0 && res.pass === res.total ? 'ok' : 'no');
+    fill.style.width = '100%';
+    elEl.textContent = (res.secs || 0) + 's';
+    const cuDone = runBackend === 'colab' && job && job.cu ? (' · ' + formatCuSpent(job.cu)) : '';
+    const doneWhere = runBackend === 'colab' ? (' · Colab ' + runGpu + ' VM killed' + cuDone) : '';
+    stEl.textContent = res.error ? ('Training stopped with an error' + doneWhere) : (res.pass + ' of ' + res.total + ' checks pass (' + res.secs + 's' + doneWhere + ')');
+    TRAIN_REDRAW.forEach(fn => { try { fn(); } catch (err) {} });
+    summary();
+    await Promise.race([save(n, s.id), new Promise(r2 => setTimeout(() => r2(false), 20000))]);
+    go.disabled = false;
+  }
   async function runIt() {
     ta.value = plain(ta.value); x.code[s.id] = ta.value; mark(n, s.id);
     out.innerHTML = '';
@@ -311,9 +775,13 @@ function card(v, s) {
       showMac(c, n, s);
     } else {
       const r = m.r;
+      let pass = 0, total = 0;
       if (r.error) { box.className = 'fb no'; box.appendChild(el('b', null, 'Your code did not run')); box.appendChild(el('pre', 'trace', esc(r.error))); noteRun(n, s, 0, 0); }
-      else { const k = showChecks(box, r.checks); box.className = 'fb ' + (k > 0 && k === r.checks.length ? 'ok' : 'no'); noteRun(n, s, k, r.checks.length); }
+      else { const k = showChecks(box, r.checks); pass = k; total = r.checks.length; box.className = 'fb ' + (k > 0 && k === total ? 'ok' : 'no'); noteRun(n, s, k, total); }
       showDebug(box, r.out, r.names);
+      const res = Object.assign({}, r, {code: ta.value, at: new Date().toISOString(), pass, total});
+      RES[n] = RES[n] || {}; RES[n].steps = Object.assign(RES[n].steps || {}, {[s.id]: res});
+      saveResult(n, s.id, res);
       LOCALCHK[n + ':' + s.id] = {checks: r.checks, error: r.error, code: ta.value};
       if (!r.error) { LOCALRES[n + ':' + s.id] = r.names || []; LIVE_UPD.forEach(f => { try { f(); } catch (e) {} }); }
     }
@@ -325,10 +793,12 @@ function card(v, s) {
   return c;
 }
 function render() {
-  const v = V, n = v.n, x = st(n);
-  const root = document.getElementById('steps'); root.innerHTML = ''; LIVE_UPD = [];
+  const v = V; if (!v) return;
+  const n = v.n, x = st(n);
+  const root = document.getElementById('steps'); root.innerHTML = ''; LIVE_UPD = []; TRAIN_REDRAW = [];
   const mac = v.steps.filter(s => s.kind === 'mac').length;
-  document.getElementById('vhead').innerHTML = '<h2>Video ' + n + ': ' + esc(v.title) + '</h2><p class="muted" style="margin:0">' + v.steps.length + ' steps. ' + (mac ? mac + ' of them use PyTorch and are checked on the Mac.' : 'All of them run in this page.') + ' <a href="https://www.youtube.com/watch?v=' + v.vid + '">Open the video</a></p>';
+  const tr = v.steps.filter(s => s.kind === 'train').length;
+  document.getElementById('vhead').innerHTML = '<h2>Video ' + n + ': ' + esc(v.title) + '</h2><p class="muted" style="margin:0">' + v.steps.length + ' steps' + (tr ? ' (including ' + tr + ' live M1 training bridges)' : '') + '. ' + (mac ? mac + ' use PyTorch on your Mac. ' : '') + '<a href="https://www.youtube.com/watch?v=' + v.vid + '">Open the video</a></p>';
   let part = null;
   v.steps.forEach(s => {
     if (s.part !== part) {
@@ -337,7 +807,13 @@ function render() {
       if (p[4]) root.appendChild(partVisual(n, p[4]));
     }
     const c = card(v, s), vis = STEPVIS[n + ':' + s.id];
-    if (vis) {   // the step's panel goes beside its code
+    if (s.kind === 'train' && c._trainPanel) {
+      const main = el('div', 'qmain'), side = el('div', 'qvis');
+      while (c.firstChild) main.appendChild(c.firstChild);
+      side.appendChild(c._trainPanel);
+      c.classList.add('withvis'); c.append(main, side);
+      c._redrawTrain();
+    } else if (vis) {   // the step's panel goes beside its code
       const main = el('div', 'qmain'), side = el('div', 'qvis');
       while (c.firstChild) main.appendChild(c.firstChild);
       // a panel that throws loses only itself, never the page
@@ -347,7 +823,8 @@ function render() {
     }
     root.appendChild(c);
     if (x.hint[s.id]) showHints(c, s, x.hint[s.id]);
-    if (s.kind === 'mac') showMac(c, n, s);
+    if (s.kind === 'mac' || s.kind === 'train') showMac(c, n, s);
+    else showLocal(c, n, s);
   });
   document.getElementById('phrase').textContent = phrase(n);
   document.getElementById('howto').textContent = 'Your code saves locally as you type. Tap "Submit and grade" to run all ' + v.steps.length + ' steps of video ' + n + ' on your Mac and save your grade.';
@@ -359,7 +836,9 @@ function render() {
 const STATUS = {}, DRAWN = {};
 const VMARK = {done: ['✓', 'done'], prog: ['◐', 'in progress'], new: ['○', 'not started']};
 function statusOf(n, g, c) {
-  if (g && g.passed === g.total && g.total === BYN[n].steps.length) return 'done';
+  const ch = CHBYN[n];
+  const total = ch ? ch.stepCount : (BYN[n] ? BYN[n].steps.length : 0);
+  if (g && total > 0 && g.passed === g.total && g.total === total) return 'done';
   return g || (c && c.code && Object.keys(c.code).length) || (c && c.local && Object.keys(c.local).length) ? 'prog' : 'new';
 }
 // a loaded video uses what this tab holds, so a Submit or a first save shows at once
@@ -368,11 +847,11 @@ async function readStatus() {
   if (db && typeof db.status === 'function') {
     try {
       const m = await db.status();
-      VIDEOS.forEach(v => {
+      CHAPTERS.forEach(v => {
         const e = m[String(v.n)];
         if (!e) return;
         const g = e.grade;
-        const k = (g && g.passed === g.total && g.total === BYN[v.n].steps.length) ? 'done' : (g || e.hasCode ? 'prog' : 'new');
+        const k = (g && g.passed === g.total && g.total === v.stepCount) ? 'done' : (g || e.hasCode ? 'prog' : 'new');
         STATUS[v.n] = k;
         if (LOAD[v.n] === 'ok' && k === 'done' && !GRADE[v.n]) delete LOAD[v.n];
       });
@@ -380,23 +859,59 @@ async function readStatus() {
     nav();
     return;
   }
-  for (const v of VIDEOS) {
+  for (const v of CHAPTERS) {
     try { const d = docs(v.n), [g, c] = await Promise.all([read(d.grade), read(d.code)]); STATUS[v.n] = statusOf(v.n, g, c); } catch (e) {}
   }
   nav();
 }
 function nav() {
   const box = document.getElementById('videos'); box.innerHTML = '';
+  const mcOpen = Boolean(window.__CA_MC__ && window.__CA_MC__.isOpen());
+  const mcb = el('button', 'mc-nav-btn', '⚡ Mission Control'); mcb.type = 'button';
+  mcb.setAttribute('aria-pressed', mcOpen ? 'true' : 'false');
+  mcb.addEventListener('click', () => {
+    if (window.__CA_MC__) {
+      if (window.__CA_MC__.isOpen()) window.__CA_MC__.close();
+      else window.__CA_MC__.open('overview');
+    }
+  });
+  box.appendChild(mcb);
   let marks = 0;
-  VIDEOS.forEach(v => {
+  CHAPTERS.forEach(v => {
     const k = vstat(v.n); DRAWN[v.n] = k;
     const b = el('button', k ? k : null, (k ? VMARK[k][0] + ' ' : '') + v.n + ' · ' + esc(v.title)); b.type = 'button';
     if (k) { b.setAttribute('aria-label', v.n + ' · ' + v.title + ', ' + VMARK[k][1]); marks++; }
-    b.setAttribute('aria-pressed', V && V.n === v.n ? 'true' : 'false');
-    b.addEventListener('click', () => show(v.n, true));
+    b.setAttribute('aria-pressed', (!mcOpen && activeVideo === v.n) ? 'true' : 'false');
+    b.addEventListener('click', () => { if (window.__CA_MC__ && window.__CA_MC__.isOpen()) window.__CA_MC__.close(); show(v.n, true); });
     box.appendChild(b);
   });
   document.getElementById('vlegend').hidden = !marks;
+}
+window.__CA_NAV_SYNC__ = nav;
+window.__CA_JUMP__ = async (video, step) => {
+  if (window.__CA_MC__ && window.__CA_MC__.isOpen()) window.__CA_MC__.close();
+  if (video && CHBYN[video]) {
+    delete LOAD[video];
+    await show(video, true);
+  }
+  if (step) {
+    const target = document.getElementById('card-' + step);
+    if (target) {
+      target.scrollIntoView({block: 'start', behavior: 'smooth'});
+      target.classList.add('mc-flash');
+      setTimeout(() => target.classList.remove('mc-flash'), 1800);
+    }
+  }
+};
+async function ensureChapter(n) {
+  if (BYN[n]) return BYN[n];
+  const meta = CHBYN[n];
+  if (!meta) throw new Error('Unknown chapter: ' + n);
+  const B = window.__CA_BRIDGE__;
+  if (!B || typeof B.loadChapterBundle !== 'function') throw new Error('Chapter loader bridge is unavailable.');
+  await B.loadChapterBundle(n, meta.bundle);
+  if (!BYN[n]) throw new Error('Chapter bundle did not register video ' + n);
+  return BYN[n];
 }
 // one read: a try again on 'unavailable', and a 10 s limit. A missing doc gives null; an error throws.
 async function read(p) {
@@ -412,20 +927,45 @@ async function load(n) {
   LOAD[n] = 'busy';
   try {
     const d = docs(n);
-    const [c, g, r] = await Promise.all([read(d.code), read(d.grade), n === 1 ? null : read(d.results)]);
+    const [c, g, r, rn] = await Promise.all([read(d.code), read(d.grade), read(d.results), read(d.runs)]);
     const x = st(n);
     if (c && c.code) { Object.assign(x.code, c.code); Object.assign(x.local, c.local || {}); Object.assign(x.hint, c.hint || {}); }
     if (g && g.steps) GRADE[n] = g;
-    if (r && r.steps) RES[n] = r;
+    if (r && r.steps) { RES[n] = r; hydrateResults(n); }
+    if (rn && rn.steps) RUNS[n] = rn;
     LOAD[n] = 'ok';
   } catch (e) { LOAD[n] = 'failed'; }
 }
-async function loadShow(n) { const p = load(n); if (V.n === n) showLoad(n); await p; if (vstat(n) !== DRAWN[n]) nav(); if (V.n === n) render(); }
+async function loadShow(n) { const p = load(n); if (V && V.n === n) showLoad(n); await p; if (vstat(n) !== DRAWN[n]) nav(); if (V && V.n === n) render(); }
 async function show(n, top) {
-  V = BYN[n] || VIDEOS[0];
-  try { localStorage.setItem('ca-video', String(V.n)); } catch (e) {}
-  nav(); render();
+  const meta = CHBYN[n] || CHAPTERS[0];
+  if (!meta) return;
+  const targetN = meta.n;
+  activeVideo = targetN;
+  try { localStorage.setItem('ca-video', String(targetN)); } catch (e) {}
+  nav();
   if (top) document.getElementById('videos').scrollIntoView({block: 'start'});
+  if (!BYN[targetN]) {
+    V = null;
+    document.getElementById('vhead').innerHTML = '<h2>Video ' + targetN + ': ' + esc(meta.title) + '</h2><p class="muted" style="margin:0">Loading ' + meta.stepCount + ' steps and visuals…</p>';
+    document.getElementById('steps').innerHTML = '';
+    try {
+      await ensureChapter(targetN);
+    } catch (e) {
+      if (activeVideo !== targetN) return;
+      const box = el('div', 'fb no');
+      box.append(el('b', null, 'Could not load Video ' + targetN), el('span', null, esc(String(e && e.message || e))));
+      const retry = el('button', null, 'Try again'); retry.type = 'button';
+      retry.addEventListener('click', () => show(targetN, false));
+      box.appendChild(retry);
+      document.getElementById('steps').innerHTML = '';
+      document.getElementById('steps').appendChild(box);
+      return;
+    }
+    if (activeVideo !== targetN) return;
+  }
+  V = BYN[targetN];
+  render();
   if (db && LOAD[V.n] !== 'ok') await loadShow(V.n);
 }
 document.getElementById('grade').addEventListener('click', submitAll);
@@ -437,9 +977,10 @@ function refresh() {
   refreshing[n] = 1;
   saving[n] = (saving[n] || Promise.resolve(true)).then(async () => {
     try {
-      const d = docs(n), [c, g, r] = await Promise.all([read(d.code), read(d.grade), n === 1 ? null : read(d.results)]), x = st(n);
+      const d = docs(n), [c, g, r, rn] = await Promise.all([read(d.code), read(d.grade), read(d.results), read(d.runs)]), x = st(n);
       if (V.n !== n) return true;
-      if (r && r.steps) RES[n] = r;
+      if (r && r.steps) { RES[n] = r; hydrateResults(n); }
+      if (rn && rn.steps) RUNS[n] = rn;
       if (g && g.steps) { GRADE[n] = g; renderGrade(n, g); }
       if (c) {
         BYN[n].steps.forEach(s => {
@@ -452,10 +993,12 @@ function refresh() {
             if (c.hint && c.hint[s.id] != null && c.hint[s.id] !== x.hint[s.id]) { x.hint[s.id] = c.hint[s.id]; showHints(card, s, x.hint[s.id]); }
             if (ta.value !== current(n, s)) { ta.value = current(n, s); ta.dispatchEvent(new Event('code')); }
           }
-          if (s.kind === 'mac') showMac(card, n, s);
+          if (s.kind === 'mac' || s.kind === 'train') showMac(card, n, s);
+          else if (!dirty) showLocal(card, n, s);
         });
       }
       LIVE_UPD.forEach(f => { try { f(); } catch (e) {} });
+      TRAIN_REDRAW.forEach(f => { try { f(); } catch (e) {} });
       summary(); await readStatus(); nav();
     } catch (e) {}
     finally { refreshing[n] = 0; }
@@ -464,11 +1007,11 @@ function refresh() {
 }
 document.addEventListener('visibilitychange', refresh);
 window.addEventListener('focus', refresh);
-(() => {
+const initialShowPromise = (() => {
   let n = 0;
   const h = (location.hash.match(/^#v(\d+)$/) || [])[1];
   if (h) n = +h; else { try { n = +localStorage.getItem('ca-video') || 0; } catch (e) {} }
-  show(BYN[n] ? n : VIDEOS[0].n, false);
+  return show(CHBYN[n] ? n : CHAPTERS[0].n, false);
 })();
 // Intercept YouTube and ml-wiki build-along links in Antigravity MCP App mode
 document.addEventListener('click', e => {
@@ -492,17 +1035,27 @@ document.addEventListener('click', e => {
     dbState = db ? 'on' : 'off';
   } catch (e) { db = null; dbState = 'off'; }
   if (B) {
-    B.onNavigate(async (video, step) => {
+    B.onNavigate(async (video, step, navObj) => {
+      if (navObj && navObj.view === 'mission_control' && window.__CA_MC__) {
+        window.__CA_MC__.open(navObj.tab || 'overview');
+        return;
+      }
+      if (window.__CA_MC__ && window.__CA_MC__.isOpen()) window.__CA_MC__.close();
       await readStatus();
-      if (video && BYN[video]) {
+      if (video && CHBYN[video]) {
         delete LOAD[video];
         await show(video, true);
       }
       if (step) {
         const target = document.getElementById('card-' + step);
-        if (target) target.scrollIntoView({block: 'start', behavior: 'smooth'});
+        if (target) {
+          target.scrollIntoView({block: 'start', behavior: 'smooth'});
+          target.classList.add('mc-flash');
+          setTimeout(() => target.classList.remove('mc-flash'), 1800);
+        }
       }
     });
   }
-  if (db) { const p = loadShow(V.n); readStatus(); await p; } else render();
+  await initialShowPromise;
+  if (db) { const p = loadShow(activeVideo); readStatus(); await p; } else if (V) render();
 })();

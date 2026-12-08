@@ -1,0 +1,1038 @@
+"""Live telemetry and safe action handlers for Road to GPT-2 Speedrun — Mission Control.
+
+Pure Python stdlib so both src/mcp_server.py and src/phone_server.py can import
+it without extra dependencies. All snapshot reads are strictly read-only except
+for explicit user-initiated decisions (data/mission_control.json) and relay
+handoffs (session_relay.py send).
+"""
+from __future__ import annotations
+
+import base64
+import datetime
+import fcntl
+import importlib
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from typing import Any
+
+SRC_DIR = pathlib.Path(__file__).resolve().parent
+ROOT = SRC_DIR.parent
+STEPS_DIR = ROOT / 'steps'
+MANIM_DIR = ROOT / 'assets' / 'manim'
+DIST_DIR = ROOT / 'dist'
+CDN_CONFIG_PATH = ROOT / 'cdn.json'
+ML_WIKI_DIR = pathlib.Path.home() / 'code' / 'ml-wiki'
+MODDED_DIR = pathlib.Path.home() / 'code' / 'modded-nanogpt'
+RELAY_SCRIPT = pathlib.Path.home() / '.gemini' / 'config' / 'plugins' / 'fstack' / 'hooks' / 'session_relay.py'
+RELAY_CACHE_ROOT = pathlib.Path(os.environ.get('FSTACK_RELAY_DIR', '~/.cache/fstack-relay')).expanduser()
+COLAB_CLI_DIR = pathlib.Path.home() / '.config' / 'colab-cli'
+QA_DIR = pathlib.Path('/tmp/qa_v4')
+
+GPU_CU_RATES: dict[str, dict[str, Any]] = {
+    'T4': {'rate': 1.32, 'source': 'live'},
+    'L4': {'rate': 2.73, 'source': 'live'},
+    'G4': {'rate': 8.80, 'source': 'est'},
+    'A100': {'rate': 11.77, 'source': 'est'},
+    'H100': {'rate': 18.50, 'source': 'est'},
+    'CPU': {'rate': 0.08, 'source': 'est'},
+    'NONE': {'rate': 0.08, 'source': 'est'},
+}
+
+_STEPS_CACHE: dict[str, Any] = {'sig': None, 'videos': None}
+_SAFE_PNG_RE = re.compile(r'^[A-Za-z0-9_.-]+\.png$')
+
+
+def _load_step_catalog() -> list[dict[str, Any]]:
+    if str(STEPS_DIR) not in sys.path:
+        sys.path.insert(0, str(STEPS_DIR))
+    sig = tuple(
+        (n, (STEPS_DIR / f'v{n:02d}.py').stat().st_mtime_ns)
+        for n in range(1, 10)
+        if (STEPS_DIR / f'v{n:02d}.py').is_file()
+    )
+    if _STEPS_CACHE['sig'] == sig and _STEPS_CACHE['videos'] is not None:
+        return _STEPS_CACHE['videos']
+
+    out: list[dict[str, Any]] = []
+    for n in range(1, 10):
+        mod_name = f'v{n:02d}'
+        mod = importlib.reload(sys.modules[mod_name]) if mod_name in sys.modules else importlib.import_module(mod_name)
+        vdata = mod.V.data()
+        out.append(
+            {
+                'n': n,
+                'title': vdata.get('title', mod_name),
+                'steps': [
+                    {
+                        'id': s.get('id', ''),
+                        'title': s.get('title') or s.get('head') or '',
+                        'part': s.get('part') or s.get('sec') or '',
+                        'kind': s.get('kind') or ('train' if s.get('train_meta') else 'here'),
+                    }
+                    for s in vdata.get('steps', [])
+                ],
+            }
+        )
+    _STEPS_CACHE['sig'] = sig
+    _STEPS_CACHE['videos'] = out
+    return out
+
+
+def _run_cmd(cmd: list[str], cwd: pathlib.Path | None = None, timeout: float = 3.0) -> tuple[int, str]:
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(cwd) if cwd else None,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        return proc.returncode, (proc.stdout + proc.stderr).strip()
+    except Exception as exc:
+        return -1, str(exc)
+
+
+def _doc_keys(video: int) -> dict[str, str]:
+    suf = '' if video == 1 else f'-{video:02d}'
+    return {
+        'code': f'codealong/code{suf}',
+        'grade': f'codealong/grade{suf}',
+        'results': f'codealong/results{suf}',
+        'runs': f'codealong/runs{suf}',
+    }
+
+
+def _decisions_path(store) -> pathlib.Path:
+    return pathlib.Path(store.root) / 'mission_control.json'
+
+
+def load_decisions(store) -> dict[str, Any]:
+    p = _decisions_path(store)
+    if not p.is_file():
+        return {}
+    try:
+        data = json.loads(p.read_text(encoding='utf-8'))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_decision(store, decision_id: str, choice: str, note: str = '') -> dict[str, Any]:
+    if not isinstance(decision_id, str) or not re.fullmatch(r'[a-z0-9_-]{2,48}', decision_id):
+        raise ValueError(f'Invalid decision id: {decision_id!r}')
+    if not isinstance(choice, str) or not choice.strip() or len(choice) > 120:
+        raise ValueError('Decision choice must be 1..120 characters.')
+    clean_note = str(note or '').strip()[:400]
+    p = _decisions_path(store)
+    lock_p = pathlib.Path(store.lock_path)
+    with open(lock_p, 'a+') as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        try:
+            cur = load_decisions(store)
+            cur[decision_id] = {
+                'choice': choice.strip(),
+                'note': clean_note,
+                'at': datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z'),
+            }
+            p.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(prefix='mc.', suffix='.tmp', dir=str(p.parent))
+            try:
+                with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                    json.dump(cur, f, indent=2, ensure_ascii=False)
+                    f.write('\n')
+                    f.flush()
+                    os.fsync(f.fileno())
+                os.replace(tmp, p)
+            except Exception:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+                raise
+            return {'ok': True, 'decisions': cur}
+        finally:
+            fcntl.flock(lf, fcntl.LOCK_UN)
+
+
+def _read_siblings() -> dict[str, Any]:
+    sessions: list[dict[str, Any]] = []
+    claims: list[dict[str, Any]] = []
+    handoffs: list[dict[str, Any]] = []
+    now = time.time()
+
+    if RELAY_CACHE_ROOT.is_dir():
+        for repo_dir in sorted(RELAY_CACHE_ROOT.glob('code-along-*')):
+            b_path = repo_dir / 'beacons.json'
+            if b_path.is_file():
+                try:
+                    beacons = json.loads(b_path.read_text(encoding='utf-8'))
+                except Exception:
+                    beacons = {}
+                for cid, b in beacons.items():
+                    if not isinstance(b, dict):
+                        continue
+                    ts = float(b.get('ts') or 0)
+                    age = max(0, int(now - ts))
+                    if age > 24 * 3600:
+                        continue
+                    files_map = b.get('files') if isinstance(b.get('files'), dict) else {}
+                    files = sorted(
+                        files_map.keys(),
+                        key=lambda k: float(files_map.get(k) or 0),
+                        reverse=True,
+                    )
+                    short_files = [
+                        f.replace(str(ROOT) + '/', '') if f.startswith(str(ROOT) + '/') else f.replace(str(pathlib.Path.home()), '~')
+                        for f in files[:6]
+                    ]
+                    sessions.append(
+                        {
+                            'id': cid,
+                            'shortId': cid[:8],
+                            'active': bool(b.get('active')),
+                            'ageSec': age,
+                            'lastReason': str(b.get('last_reason') or ''),
+                            'files': short_files,
+                        }
+                    )
+            c_path = repo_dir / 'claims.json'
+            if c_path.is_file():
+                try:
+                    raw_claims = json.loads(c_path.read_text(encoding='utf-8'))
+                except Exception:
+                    raw_claims = {}
+                for fpath, c in raw_claims.items():
+                    if not isinstance(c, dict):
+                        continue
+                    exp = float(c.get('expires') or 0)
+                    if exp > now:
+                        claims.append(
+                            {
+                                'file': fpath.replace(str(ROOT) + '/', ''),
+                                'owner': str(c.get('owner') or '')[:8],
+                                'reason': str(c.get('reason') or ''),
+                                'ttlSec': int(exp - now),
+                            }
+                        )
+            m_path = repo_dir / 'messages.jsonl'
+            if m_path.is_file():
+                try:
+                    lines = m_path.read_text(encoding='utf-8').splitlines()[-8:]
+                    for ln in lines:
+                        if not ln.strip():
+                            continue
+                        m = json.loads(ln)
+                        handoffs.append(
+                            {
+                                'from': str(m.get('from') or '')[:8],
+                                'to': str(m.get('to') or 'all')[:8],
+                                'text': str(m.get('text') or '')[:240],
+                                'ageSec': max(0, int(now - float(m.get('ts') or now))),
+                            }
+                        )
+                except Exception:
+                    pass
+
+    sessions.sort(key=lambda s: (not s['active'], s['ageSec']))
+    return {
+        'activeCount': sum(1 for s in sessions if s['active']),
+        'sessions': sessions[:12],
+        'claims': claims,
+        'handoffs': list(reversed(handoffs[-6:])),
+    }
+
+
+def _read_manim() -> dict[str, Any]:
+    pilots: list[dict[str, Any]] = []
+    if MANIM_DIR.is_dir():
+        for jp in sorted(MANIM_DIR.glob('*.json')):
+            try:
+                d = json.loads(jp.read_text(encoding='utf-8'))
+            except Exception:
+                continue
+            pilots.append(
+                {
+                    'slug': jp.stem,
+                    'step': d.get('step', ''),
+                    'title': d.get('title', jp.stem),
+                    'duration': round(float(d.get('duration') or 0), 2),
+                    'width': d.get('width'),
+                    'height': d.get('height'),
+                    'fps': d.get('fps'),
+                    'bytes': d.get('bytes') or 0,
+                    'ttsEngine': d.get('ttsEngine', 'unknown'),
+                    'beats': d.get('beats') or [],
+                    'microbeats': d.get('microbeats') or [],
+                }
+            )
+
+    qa_files: list[str] = []
+    if QA_DIR.is_dir():
+        qa_files = sorted(p.name for p in QA_DIR.glob('*.png') if _SAFE_PNG_RE.fullmatch(p.name))
+
+    rc, out = _run_cmd(['pgrep', '-fl', 'manim_scenes/render.py|manim render'], timeout=1.5)
+    procs = [ln for ln in out.splitlines() if ln.strip() and 'pgrep' not in ln] if rc == 0 else []
+    return {
+        'rendering': bool(procs),
+        'activeProcs': procs[:4],
+        'pilots': pilots,
+        'qaDir': str(QA_DIR),
+        'qaFiles': qa_files,
+    }
+
+
+def _read_ml_wiki() -> dict[str, Any]:
+    wiki_dir = ML_WIKI_DIR / 'wiki'
+    counts = {'concepts': 0, 'sources': 0, 'entities': 0, 'total': 0}
+    if wiki_dir.is_dir():
+        for p in wiki_dir.rglob('*.md'):
+            counts['total'] += 1
+            rel = p.relative_to(wiki_dir)
+            top = rel.parts[0] if len(rel.parts) > 1 else ''
+            if top in counts:
+                counts[top] += 1
+
+    topics: list[dict[str, Any]] = []
+    tdir = ML_WIKI_DIR / 'study' / 'topics'
+    if tdir.is_dir():
+        for tp in sorted(tdir.glob('*.md')):
+            try:
+                txt = tp.read_text(encoding='utf-8')
+            except Exception:
+                continue
+            title = tp.stem
+            status = 'unknown'
+            overall = 0
+            last_drilled = ''
+            m = re.search(r'^topic:\s*"?([^"\n]+)"?', txt, re.M)
+            if m:
+                title = m.group(1).strip()
+            m = re.search(r'^status:\s*(\S+)', txt, re.M)
+            if m:
+                status = m.group(1).strip()
+            m = re.search(r'^overall:\s*(\d+)', txt, re.M)
+            if m:
+                overall = int(m.group(1))
+            m = re.search(r'^last_drilled:\s*(\S+)', txt, re.M)
+            if m:
+                last_drilled = m.group(1).strip()
+            watchout = ''
+            wm = re.search(r'## Watch-outs.*?\n-\s*(.+)', txt, re.S)
+            if wm:
+                watchout = wm.group(1).splitlines()[0].strip()[:200]
+            topics.append(
+                {
+                    'slug': tp.stem,
+                    'title': title,
+                    'status': status,
+                    'overall': overall,
+                    'lastDrilled': last_drilled,
+                    'watchout': watchout,
+                    'relPath': f'study/topics/{tp.stem}',
+                }
+            )
+    topics.sort(key=lambda t: (t['status'] == 'mastered', t['overall'], t['lastDrilled']))
+
+    _, gst = _run_cmd(['git', 'status', '-s'], cwd=ML_WIKI_DIR, timeout=2.0)
+    dirty_lines = [ln for ln in gst.splitlines() if ln.strip()]
+    return {
+        'counts': counts,
+        'studyTopics': topics,
+        'gitDirtyCount': len(dirty_lines),
+    }
+
+
+def _read_speedrun() -> dict[str, Any]:
+    _, head = _run_cmd(['git', 'log', '-1', '--oneline'], cwd=MODDED_DIR, timeout=2.0)
+    _, gst = _run_cmd(['git', 'status', '-s'], cwd=MODDED_DIR, timeout=2.0)
+    runners: list[dict[str, Any]] = []
+    for name in ('modal_track1.py', 'verify_track3_colab.py'):
+        fp = MODDED_DIR / name
+        exists = fp.is_file()
+        lines = len(fp.read_text(encoding='utf-8').splitlines()) if exists else 0
+        runners.append({'name': name, 'absPath': str(fp), 'exists': exists, 'lines': lines})
+    return {
+        'repoPath': str(MODDED_DIR),
+        'head': head or 'unknown',
+        'dirtyCount': len([ln for ln in gst.splitlines() if ln.strip()]),
+        'runners': runners,
+    }
+
+
+def probe_cdn_drift() -> dict[str, Any]:
+    manifest_path = DIST_DIR / 'cdn' / 'manifest.json'
+    if not manifest_path.is_file():
+        return {'checked': False, 'error': 'dist/cdn/manifest.json missing'}
+    local_m = json.loads(manifest_path.read_text(encoding='utf-8'))
+    origin = str(local_m.get('cdnOrigin') or '').strip().rstrip('/')
+    if not origin and CDN_CONFIG_PATH.is_file():
+        origin = str(json.loads(CDN_CONFIG_PATH.read_text(encoding='utf-8')).get('cdnOrigin') or '').strip().rstrip('/')
+    if not origin:
+        return {'checked': False, 'error': 'No cdnOrigin configured'}
+
+    diffs: list[dict[str, Any]] = []
+    try:
+        req = urllib.request.Request(f'{origin}/manifest.json', headers={'User-Agent': 'code-along-mc/1.0'})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            live_m = json.loads(resp.read().decode('utf-8'))
+        live_by_n = {c.get('n'): c for c in live_m.get('chapters', [])}
+        for loc in local_m.get('chapters', []):
+            liv = live_by_n.get(loc['n'])
+            if not liv or liv.get('bundle') != loc.get('bundle') or liv.get('stepCount') != loc.get('stepCount'):
+                diffs.append(
+                    {
+                        'n': loc['n'],
+                        'localSteps': loc.get('stepCount'),
+                        'liveSteps': liv.get('stepCount') if liv else None,
+                        'localBundle': loc.get('bundle'),
+                        'liveBundle': liv.get('bundle') if liv else None,
+                    }
+                )
+    except Exception as exc:
+        return {'checked': True, 'ok': False, 'origin': origin, 'error': str(exc), 'diffs': []}
+
+    manim_http = None
+    manim_dir = DIST_DIR / 'cdn' / 'manim'
+    first_mp4 = next(iter(sorted(manim_dir.glob('*.mp4'))), None) if manim_dir.is_dir() else None
+    if first_mp4 is not None:
+        try:
+            req = urllib.request.Request(f'{origin}/manim/{first_mp4.name}', method='HEAD')
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                manim_http = resp.status
+        except urllib.error.HTTPError as he:
+            manim_http = he.code
+        except Exception:
+            manim_http = -1
+
+    in_sync = not diffs and (manim_http is None or manim_http == 200)
+    return {
+        'checked': True,
+        'ok': in_sync,
+        'origin': origin,
+        'diffs': diffs,
+        'sampleManimFile': first_mp4.name if first_mp4 else None,
+        'sampleManimHttp': manim_http,
+    }
+
+
+def _read_ops() -> dict[str, Any]:
+    _, head = _run_cmd(['git', 'log', '-1', '--oneline'], cwd=ROOT, timeout=2.0)
+    _, numstat = _run_cmd(['git', 'diff', '--numstat'], cwd=ROOT, timeout=2.0)
+    modified: list[dict[str, Any]] = []
+    tot_ins = 0
+    tot_del = 0
+    for ln in numstat.splitlines():
+        parts = ln.split('\t')
+        if len(parts) == 3:
+            ins = int(parts[0]) if parts[0].isdigit() else 0
+            dels = int(parts[1]) if parts[1].isdigit() else 0
+            tot_ins += ins
+            tot_del += dels
+            modified.append({'file': parts[2], 'ins': ins, 'del': dels})
+    modified.sort(key=lambda x: x['ins'] + x['del'], reverse=True)
+
+    _, gst = _run_cmd(['git', 'status', '-s'], cwd=ROOT, timeout=2.0)
+    untracked = [ln[3:] for ln in gst.splitlines() if ln.startswith('?? ')]
+
+    app_html = DIST_DIR / 'app.html'
+    app_mib = round(app_html.stat().st_size / (1024 * 1024), 2) if app_html.is_file() else 0.0
+
+    usage = shutil.disk_usage('/')
+    disk_free_gib = round(usage.free / (1024 ** 3), 1)
+    disk_used_pct = round(((usage.total - usage.free) / usage.total) * 100, 1) if usage.total else 0.0
+
+    cdn_origin = ''
+    if CDN_CONFIG_PATH.is_file():
+        try:
+            cdn_origin = str(json.loads(CDN_CONFIG_PATH.read_text(encoding='utf-8')).get('cdnOrigin') or '')
+        except Exception:
+            pass
+
+    return {
+        'head': head or 'unknown',
+        'modified': modified,
+        'totalIns': tot_ins,
+        'totalDel': tot_del,
+        'untracked': untracked,
+        'appHtmlMib': app_mib,
+        'appCapMib': 1.80,
+        'diskFreeGib': disk_free_gib,
+        'diskUsedPct': disk_used_pct,
+        'cdnOrigin': cdn_origin,
+    }
+
+
+def _parse_colab_cli_meta() -> dict[str, Any]:
+    """Read eligible GPUs/TPUs, subscription tier, endpoint tiers, and balance history from colab.log."""
+    log_path = COLAB_CLI_DIR / 'colab.log'
+    eligible_gpus: list[str] = []
+    eligible_tpus: list[str] = []
+    sub_tier: int | None = None
+    endpoint_tier: dict[str, int] = {}
+    raw_balances: list[dict[str, Any]] = []
+    if not log_path.is_file():
+        return {
+            'eligibleGpus': eligible_gpus,
+            'eligibleTpus': eligible_tpus,
+            'subTier': sub_tier,
+            'endpointTier': endpoint_tier,
+            'balanceHistory': raw_balances,
+        }
+
+    ts_re = re.compile(r'^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})')
+    last_ts = ''
+    try:
+        for ln in log_path.read_text(encoding='utf-8', errors='replace').splitlines():
+            m = ts_re.match(ln)
+            if m:
+                last_ts = m.group(1)
+            if '"currentBalance"' in ln:
+                try:
+                    d = json.loads(ln[ln.index('{') :])
+                    bal = d.get('currentBalance')
+                    if isinstance(bal, (int, float)):
+                        if d.get('eligibleGpus'):
+                            eligible_gpus = list(d['eligibleGpus'])
+                        if d.get('eligibleTpus'):
+                            eligible_tpus = list(d['eligibleTpus'])
+                        if (
+                            not raw_balances
+                            or abs(float(raw_balances[-1]['balance']) - float(bal)) > 1e-4
+                            or raw_balances[-1]['ts'][:10] != last_ts[:10]
+                        ):
+                            raw_balances.append(
+                                {
+                                    'ts': last_ts,
+                                    'balance': round(float(bal), 4),
+                                    'rate': round(float(d.get('consumptionRateHourly') or 0.0), 2),
+                                    'active': int(d.get('assignmentsCount') or 0),
+                                }
+                            )
+                except Exception:
+                    pass
+            elif '"subTier"' in ln and '"endpoint"' in ln:
+                try:
+                    d = json.loads(ln[ln.index('{') :])
+                    st = d.get('subTier')
+                    ep = d.get('endpoint')
+                    if isinstance(st, int):
+                        sub_tier = st
+                        if isinstance(ep, str):
+                            endpoint_tier[ep] = st
+                except Exception:
+                    pass
+    except Exception:
+        pass
+
+    return {
+        'eligibleGpus': eligible_gpus,
+        'eligibleTpus': eligible_tpus,
+        'subTier': sub_tier,
+        'endpointTier': endpoint_tier,
+        'balanceHistory': raw_balances[-24:],
+    }
+
+
+def _read_compute(store, all_docs: dict[str, Any], runner_mod=None, refresh_colab: bool = False) -> dict[str, Any]:
+    colab: dict[str, Any] = {'available': False, 'balance': None, 'rate': None, 'active': None, 'gpus': ['T4', 'L4', 'A100']}
+    active_assignments: list[dict[str, Any]] = []
+    if runner_mod is not None:
+        try:
+            colab = runner_mod.get_colab_usage(refresh=bool(refresh_colab)) or colab
+        except Exception as exc:
+            colab = {'available': False, 'balance': None, 'rate': None, 'active': None, 'error': str(exc)}
+        if (refresh_colab or (colab.get('active') or 0) > 0) and hasattr(runner_mod, 'list_colab_assignments'):
+            try:
+                active_assignments = runner_mod.list_colab_assignments() or []
+            except Exception:
+                active_assignments = []
+
+    cli_meta = _parse_colab_cli_meta()
+    sub_tier = cli_meta.get('subTier')
+    tier_label = (
+        'Tier 2 · Google AI Ultra (5x · 20 TB) + Colab Pro+' if sub_tier == 2
+        else 'Tier 1 · Colab Pro / Google AI Pro' if sub_tier == 1
+        else 'Tier 0 · Free' if sub_tier == 0
+        else 'Unknown'
+    )
+
+    # 1. Read official Code-Along CU ledger (~/.config/code-along/colab_usage.jsonl)
+    ledger_path = (
+        runner_mod.colab_ledger_path()
+        if (runner_mod is not None and hasattr(runner_mod, 'colab_ledger_path'))
+        else (pathlib.Path.home() / '.config' / 'code-along' / 'colab_usage.jsonl')
+    )
+    sessions: list[dict[str, Any]] = []
+    seen_colab_sessions: set[str] = set()
+
+    if ledger_path.is_file():
+        try:
+            for ln in ledger_path.read_text(encoding='utf-8').splitlines():
+                if not ln.strip():
+                    continue
+                r = json.loads(ln)
+                sess = str(r.get('session') or '')
+                if sess:
+                    seen_colab_sessions.add(sess)
+                gpu = str(r.get('gpu') or 'T4').upper()
+                secs = round(float(r.get('vm_secs') if r.get('vm_secs') is not None else (r.get('secs') or 0.0)), 1)
+                cu_spent = round(float(r.get('cu_spent') or 0.0), 4)
+                measured = bool(r.get('cu_measured'))
+                vid_str = str(r.get('video') or '')
+                vid_num = int(vid_str[1:]) if vid_str.startswith('v') and vid_str[1:].isdigit() else None
+                sessions.append(
+                    {
+                        'id': sess or f"ledger-{len(sessions)}",
+                        'ts': str(r.get('ts') or ''),
+                        'scope': 'code_along_colab',
+                        'source': 'ledger',
+                        'label': f"{vid_str}:{r.get('step') or ''}".strip(':'),
+                        'video': vid_num,
+                        'step': str(r.get('step') or ''),
+                        'backend': 'colab',
+                        'gpu': gpu,
+                        'secs': secs,
+                        'cu': cu_spent,
+                        'cuMeasured': measured,
+                        'rateHr': round(float(r.get('rate_hr') or GPU_CU_RATES.get(gpu, {}).get('rate', 1.96)), 2),
+                        'status': str(r.get('status') or 'done'),
+                        'detail': f"bal {r['cu_before']:.2f}→{r['cu_after']:.2f}" if (r.get('cu_before') is not None and r.get('cu_after') is not None) else 'ledger',
+                    }
+                )
+        except Exception:
+            pass
+
+    # 2. Read all historical colab-cli sessions (~/.config/colab-cli/history/*.jsonl)
+    hist_dir = COLAB_CLI_DIR / 'history'
+    ep_tier = cli_meta.get('endpointTier') or {}
+    if hist_dir.is_dir():
+        for hp in sorted(hist_dir.glob('*.jsonl')):
+            sess = hp.stem
+            if sess in seen_colab_sessions:
+                continue
+            try:
+                events = [json.loads(ln) for ln in hp.read_text(encoding='utf-8', errors='replace').splitlines() if ln.strip()]
+            except Exception:
+                continue
+            if not events:
+                continue
+            created = next((e for e in events if e.get('event_type') == 'session_created'), events[0])
+            ended = next((e for e in reversed(events) if e.get('event_type') == 'session_terminated'), events[-1])
+            t0 = str(created.get('timestamp') or '')
+            t1 = str(ended.get('timestamp') or '')
+            secs = 0.0
+            if t0 and t1:
+                try:
+                    secs = max(0.0, round((datetime.datetime.fromisoformat(t1) - datetime.datetime.fromisoformat(t0)).total_seconds(), 1))
+                except Exception:
+                    secs = 0.0
+            raw_gpu = str(created.get('accelerator') or 'NONE').upper()
+            gpu = 'CPU' if raw_gpu in ('NONE', '', 'CPU') else raw_gpu
+            ep = str(created.get('endpoint') or '')
+            stier = ep_tier.get(ep)
+            # Free-tier Oct 29 sessions had 0 CU balance (not billed against paid CU quota)
+            is_free_tier = stier == 0
+            rate_hr = 0.0 if is_free_tier else float(GPU_CU_RATES.get(gpu, {'rate': 1.96})['rate'])
+            cu_est = round((secs / 3600.0) * rate_hr, 4) if rate_hr > 0 else 0.0
+            is_ca = sess.startswith('ca_')
+            sessions.append(
+                {
+                    'id': sess,
+                    'ts': t0[:19].replace('T', ' ') + ('Z' if t0 else ''),
+                    'scope': 'code_along_colab' if is_ca else 'other_colab',
+                    'source': 'colab_history',
+                    'label': sess,
+                    'video': 7 if is_ca else None,
+                    'step': 'i6' if is_ca else '',
+                    'backend': 'colab',
+                    'gpu': gpu,
+                    'secs': secs,
+                    'cu': cu_est,
+                    'cuMeasured': False,
+                    'rateHr': round(rate_hr, 2),
+                    'status': str(ended.get('reason') or 'ended'),
+                    'detail': ('free tier (0 CU billed)' if is_free_tier else f"via {created.get('via') or 'session'} · est"),
+                }
+            )
+
+    # 3. Read all local M1 runs from data/docs/codealong__runs*.json
+    for n in range(1, 10):
+        rk = _doc_keys(n)['runs']
+        rdoc = all_docs.get(rk)
+        if not isinstance(rdoc, dict) or not isinstance(rdoc.get('steps'), dict):
+            continue
+        for sid, r in rdoc['steps'].items():
+            if not isinstance(r, dict):
+                continue
+            backend = str(r.get('backend') or 'local')
+            if backend == 'colab':
+                continue
+            secs = round(float(r.get('secs') or 0.0), 1)
+            val_loss = r.get('final_val')
+            tr_loss = r.get('final_train')
+            detail = f"val {val_loss:.4f} · train {tr_loss:.4f}" if (val_loss is not None and tr_loss is not None) else 'local M1'
+            sessions.append(
+                {
+                    'id': f'v{n:02d}-{sid}-local',
+                    'ts': str(r.get('at') or ''),
+                    'scope': 'local_m1',
+                    'source': 'runs_doc',
+                    'label': f"v{n:02d}:{sid} ({r.get('label') or sid})",
+                    'video': n,
+                    'step': sid,
+                    'backend': 'local',
+                    'gpu': 'M1 (MPS/CPU)',
+                    'secs': secs,
+                    'cu': 0.0,
+                    'cuMeasured': True,
+                    'rateHr': 0.0,
+                    'status': 'done',
+                    'detail': detail,
+                }
+            )
+
+    sessions.sort(key=lambda s: s.get('ts') or '', reverse=True)
+
+    # Aggregate analytics
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    month_pfx = now_utc.strftime('%Y-%m')
+    day_pfx = now_utc.strftime('%Y-%m-%d')
+
+    ca_cu = ca_secs = oth_cu = oth_secs = m1_secs = today_cu = mtd_cu = 0.0
+    ca_runs = oth_runs = m1_runs = 0
+    gpu_agg: dict[str, dict[str, Any]] = {}
+
+    for s in sessions:
+        sc = s['scope']
+        cu = float(s['cu'] or 0.0)
+        secs = float(s['secs'] or 0.0)
+        ts = str(s.get('ts') or '')
+        if sc == 'code_along_colab':
+            ca_cu += cu
+            ca_secs += secs
+            ca_runs += 1
+        elif sc == 'other_colab':
+            oth_cu += cu
+            oth_secs += secs
+            oth_runs += 1
+        else:
+            m1_secs += secs
+            m1_runs += 1
+        if sc != 'local_m1':
+            if ts.startswith(month_pfx):
+                mtd_cu += cu
+            if ts.startswith(day_pfx):
+                today_cu += cu
+        g = s['gpu']
+        row = gpu_agg.setdefault(g, {'gpu': g, 'sessions': 0, 'secs': 0.0, 'cu': 0.0, 'measuredCu': 0.0, 'estCu': 0.0})
+        row['sessions'] += 1
+        row['secs'] += secs
+        row['cu'] += cu
+        if s['cuMeasured']:
+            row['measuredCu'] += cu
+        else:
+            row['estCu'] += cu
+
+    by_gpu = sorted(
+        [
+            {
+                'gpu': v['gpu'],
+                'sessions': v['sessions'],
+                'secs': round(v['secs'], 1),
+                'cu': round(v['cu'], 4),
+                'measuredCu': round(v['measuredCu'], 4),
+                'estCu': round(v['estCu'], 4),
+            }
+            for v in gpu_agg.values()
+        ],
+        key=lambda x: (-x['cu'], -x['secs']),
+    )
+
+    bal = colab.get('balance')
+    bal_hist = list(cli_meta.get('balanceHistory') or [])
+    if bal is not None:
+        if not bal_hist or abs(float(bal_hist[-1]['balance']) - float(bal)) > 1e-4:
+            bal_hist.append(
+                {
+                    'ts': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                    'balance': round(float(bal), 4),
+                    'rate': round(float(colab.get('rate') or 0.0), 2),
+                    'active': int(colab.get('active') or 0),
+                }
+            )
+    peak_bal = max((float(x['balance']) for x in bal_hist), default=float(bal or 0.0))
+
+    runway = []
+    if bal is not None and float(bal) > 0:
+        for gname in ('T4', 'L4', 'G4', 'A100', 'H100'):
+            rinfo = GPU_CU_RATES[gname]
+            runway.append(
+                {
+                    'gpu': gname,
+                    'eligible': (gname in (cli_meta.get('eligibleGpus') or [])) if cli_meta.get('eligibleGpus') else (gname in ('T4', 'L4', 'A100')),
+                    'rateHr': rinfo['rate'],
+                    'rateSource': rinfo['source'],
+                    'hoursLeft': round(float(bal) / rinfo['rate'], 1),
+                }
+            )
+
+    return {
+        'account': {
+            'available': bool(colab.get('available')),
+            'balance': round(float(bal), 2) if bal is not None else None,
+            'balanceExact': round(float(bal), 4) if bal is not None else None,
+            'rate': round(float(colab.get('rate') or 0.0), 2) if colab.get('rate') is not None else None,
+            'active': colab.get('active'),
+            'activeAssignments': active_assignments,
+            'subTier': sub_tier,
+            'tierLabel': tier_label,
+            'eligibleGpus': cli_meta.get('eligibleGpus') or colab.get('gpus') or ['T4', 'L4', 'A100'],
+            'eligibleTpus': cli_meta.get('eligibleTpus') or [],
+            'maxSecs': colab.get('max_secs') or 1800,
+            'peakBalance': round(peak_bal, 2),
+            'error': colab.get('error'),
+            'balanceHistory': bal_hist,
+        },
+        'runway': runway,
+        'summary': {
+            'codeAlongColabCu': round(ca_cu, 4),
+            'codeAlongColabRuns': ca_runs,
+            'codeAlongColabSecs': round(ca_secs, 1),
+            'otherColabCu': round(oth_cu, 4),
+            'otherColabRuns': oth_runs,
+            'otherColabSecs': round(oth_secs, 1),
+            'totalColabCu': round(ca_cu + oth_cu, 4),
+            'totalColabRuns': ca_runs + oth_runs,
+            'totalColabSecs': round(ca_secs + oth_secs, 1),
+            'localM1Runs': m1_runs,
+            'localM1Secs': round(m1_secs, 1),
+            'todayCu': round(today_cu, 4),
+            'mtdCu': round(mtd_cu, 4),
+            'ledgerPath': str(ledger_path),
+            'ledgerExists': ledger_path.is_file(),
+        },
+        'byGpu': by_gpu,
+        'sessions': sessions,
+    }
+
+
+def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refresh_colab: bool = False) -> dict[str, Any]:
+    catalog = _load_step_catalog()
+    all_docs = store.list_all()
+    manifest_by_n: dict[int, dict[str, Any]] = {}
+    mpath = DIST_DIR / 'cdn' / 'manifest.json'
+    if mpath.is_file():
+        try:
+            for ch in json.loads(mpath.read_text(encoding='utf-8')).get('chapters', []):
+                manifest_by_n[int(ch['n'])] = ch
+        except Exception:
+            pass
+
+    manim_state = _read_manim()
+    manim_steps = {p['step'] for p in manim_state['pilots'] if p.get('step')}
+
+    chapters: list[dict[str, Any]] = []
+    v7_steps_detail: list[dict[str, Any]] = []
+    total_steps = 0
+    total_passed = 0
+
+    for ch in catalog:
+        n = ch['n']
+        dk = _doc_keys(n)
+        grade = all_docs.get(dk['grade']) if isinstance(all_docs.get(dk['grade']), dict) else None
+        results = all_docs.get(dk['results']) if isinstance(all_docs.get(dk['results']), dict) else None
+        res_steps = results.get('steps') if isinstance(results, dict) and isinstance(results.get('steps'), dict) else {}
+        grade_steps = grade.get('steps') if isinstance(grade, dict) and isinstance(grade.get('steps'), dict) else {}
+
+        passed = 0
+        unpassed: list[dict[str, Any]] = []
+        for s in ch['steps']:
+            sid = s['id']
+            r = res_steps.get(sid) if isinstance(res_steps, dict) else None
+            g = grade_steps.get(sid) if isinstance(grade_steps, dict) else None
+            ok_r = bool(isinstance(r, dict) and r.get('total', 0) > 0 and r.get('pass') == r.get('total'))
+            ok_g = bool(isinstance(g, dict) and g.get('ok'))
+            ok = ok_r or ok_g
+            if ok:
+                passed += 1
+            else:
+                unpassed.append({'id': sid, 'title': s['title'], 'kind': s['kind'], 'part': s['part']})
+            if n == 7:
+                checks_txt = (
+                    f"{r.get('pass')}/{r.get('total')}"
+                    if isinstance(r, dict) and r.get('total')
+                    else ('ok' if ok else 'unrun')
+                )
+                v7_steps_detail.append(
+                    {
+                        'id': sid,
+                        'part': s['part'],
+                        'kind': s['kind'],
+                        'ok': ok,
+                        'checks': checks_txt,
+                        'secs': round(float(r['secs']), 2) if isinstance(r, dict) and r.get('secs') is not None else None,
+                        'title': s['title'],
+                        'manim': f'7:{sid}' in manim_steps,
+                    }
+                )
+
+        total = len(ch['steps'])
+        total_steps += total
+        total_passed += passed
+        mmeta = manifest_by_n.get(n, {})
+        if passed == total and total > 0:
+            status = 'done'
+        elif grade is not None and passed > 0:
+            status = 'supp'
+        elif passed > 0:
+            status = 'active'
+        else:
+            status = 'queued'
+
+        chapters.append(
+            {
+                'n': n,
+                'title': ch['title'],
+                'passed': passed,
+                'total': total,
+                'graded': f"{grade.get('passed')}/{grade.get('total')}" if grade else None,
+                'gradeAt': str(grade.get('at') or '')[:10] if grade else ('Active' if passed > 0 else 'Not started'),
+                'kb': round(float(mmeta.get('bytes') or 0) / 1024, 1),
+                'panels': int(mmeta.get('panelFiles') or 0),
+                'status': status,
+                'unpassed': unpassed,
+            }
+        )
+
+    runs_doc = all_docs.get('codealong/runs-07') or {}
+    runs_v7: list[dict[str, Any]] = []
+    if isinstance(runs_doc, dict) and isinstance(runs_doc.get('steps'), dict):
+        order = ['b4', 'd4', 'e2', 'f2', 'g2', 'h3', 'i5', 'i6']
+        keys = [k for k in order if k in runs_doc['steps']] + [k for k in runs_doc['steps'] if k not in order]
+        for k in keys:
+            r = runs_doc['steps'][k]
+            if not isinstance(r, dict):
+                continue
+            ticks = r.get('ticks') or []
+            max_step = max((int(t.get('max_iters') or t.get('step') or 0) for t in ticks), default=5000)
+            samp = r.get('sample') if isinstance(r.get('sample'), dict) else {}
+            runs_v7.append(
+                {
+                    'id': k,
+                    'label': str(r.get('label') or k),
+                    'secs': round(float(r.get('secs') or 0), 2),
+                    'train': round(float(r.get('final_train') or 0), 4),
+                    'val': round(float(r.get('final_val') or 0), 4),
+                    'at': str(r.get('at') or ''),
+                    'maxStep': max_step,
+                    'ticks': [[int(t.get('step') or 0), float(t.get('train') or 0), float(t.get('val') or 0)] for t in ticks],
+                    'before': str(samp.get('before') or '').strip()[:220],
+                    'after': str(samp.get('after') or '').strip()[:260],
+                }
+            )
+
+    compute = _read_compute(store, all_docs, runner_mod=runner_mod, refresh_colab=refresh_colab)
+    colab = {
+        'available': compute['account']['available'],
+        'balance': compute['account']['balance'],
+        'rate': compute['account']['rate'],
+        'active': compute['account']['active'],
+        'error': compute['account']['error'],
+    }
+
+    ops = _read_ops()
+    if include_cdn_probe:
+        ops['cdnProbe'] = probe_cdn_drift()
+
+    return {
+        'ts': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+        'totals': {
+            'passed': total_passed,
+            'total': total_steps,
+            'pct': round((total_passed / total_steps) * 100, 1) if total_steps else 0.0,
+        },
+        'chapters': chapters,
+        'v7Steps': v7_steps_detail,
+        'runsV7': runs_v7,
+        'compute': compute,
+        'manim': manim_state,
+        'siblings': _read_siblings(),
+        'mlWiki': _read_ml_wiki(),
+        'speedrun': _read_speedrun(),
+        'ops': ops,
+        'colab': colab,
+        'decisions': load_decisions(store),
+    }
+
+
+def run_check(target: str) -> dict[str, Any]:
+    t0 = time.monotonic()
+    if target == 'code_along_tests':
+        rc, out = _run_cmd([sys.executable, 'tests/test_all.py'], cwd=ROOT, timeout=30.0)
+        m = re.search(r'Ran (\d+) tests? in ([0-9.]+)s', out)
+        summary = f"PASS ({m.group(1)}/{m.group(1)} in {m.group(2)}s)" if (rc == 0 and m) else ('PASS' if rc == 0 else 'FAIL')
+        return {'target': target, 'ok': rc == 0, 'summary': summary, 'secs': round(time.monotonic() - t0, 2), 'tail': out[-800:]}
+
+    if target == 'ml_wiki_links':
+        rc, out = _run_cmd([sys.executable, 'scripts/check_links.py'], cwd=ML_WIKI_DIR, timeout=15.0)
+        return {'target': target, 'ok': rc == 0, 'summary': out.splitlines()[-1] if out else ('OK' if rc == 0 else 'FAIL'), 'secs': round(time.monotonic() - t0, 2), 'tail': out[-800:]}
+
+    if target == 'cdn_probe':
+        res = probe_cdn_drift()
+        ok = bool(res.get('ok'))
+        if ok:
+            summary = 'CDN in sync (chapters + Manim 200)'
+        elif res.get('error'):
+            summary = f"Error: {res['error']}"
+        else:
+            parts = []
+            if res.get('diffs'):
+                parts.append(f"{len(res['diffs'])} chapter diff(s)")
+            if res.get('sampleManimHttp') and res['sampleManimHttp'] != 200:
+                parts.append(f"Manim HTTP {res['sampleManimHttp']}")
+            summary = 'DRIFT: ' + ', '.join(parts)
+        return {'target': target, 'ok': ok, 'summary': summary, 'secs': round(time.monotonic() - t0, 2), 'detail': res, 'tail': json.dumps(res, indent=2)}
+
+    raise ValueError(f'Unknown check target: {target!r}')
+
+
+def get_qa_image(name: str) -> dict[str, Any]:
+    if not isinstance(name, str) or not _SAFE_PNG_RE.fullmatch(name):
+        raise ValueError(f'Invalid QA image name: {name!r}')
+    p = (QA_DIR / name).resolve()
+    if p.parent != QA_DIR.resolve() or not p.is_file():
+        raise FileNotFoundError(f'QA image not found: {name}')
+    return {'name': name, 'mime': 'image/png', 'b64': base64.b64encode(p.read_bytes()).decode('ascii')}
+
+
+def relay_send(message: str, to: str | None = None) -> dict[str, Any]:
+    text = str(message or '').strip()
+    if not text:
+        raise ValueError('Relay message cannot be empty.')
+    if len(text) > 500:
+        text = text[:500]
+    if not RELAY_SCRIPT.is_file():
+        raise FileNotFoundError(f'Relay script missing: {RELAY_SCRIPT}')
+    cmd = [sys.executable, str(RELAY_SCRIPT), 'send']
+    if to and re.fullmatch(r'[a-f0-9-]{4,40}', to.strip()):
+        cmd.extend(['--to', to.strip()])
+    cmd.append(text)
+    rc, out = _run_cmd(cmd, cwd=ROOT, timeout=5.0)
+    return {'ok': rc == 0, 'output': out or ('Sent' if rc == 0 else 'Failed')}
+
+
+def kill_colab_vms(runner_mod: Any) -> dict[str, Any]:
+    """Emergency sweep: directly unassign ALL active Google Colab GPU VMs on the backend."""
+    if runner_mod is None or not hasattr(runner_mod, 'unassign_colab_endpoints'):
+        return {'ok': False, 'killed': [], 'remaining': [], 'error': 'Colab unassign helper unavailable'}
+    return runner_mod.unassign_colab_endpoints(None)

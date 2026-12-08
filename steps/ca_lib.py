@@ -37,8 +37,50 @@ def _chk(label, fn):
 def _close(a, b, tol=1e-6):
     return abs(a - b) <= tol
 '''
+TRAIN_HEAD = '''
+import json as _ca_json, math as _ca_math, os as _ca_os, time as _ca_time
+_CA_SELFTEST_STEPS = int(_ca_os.environ.get('CODEALONG_SELFTEST_STEPS', '0') or '0')
+_CA_T0 = _ca_time.time()
+_CA_HISTORY = []
+def _ca_device():
+    import torch as _t
+    if _t.cuda.is_available():
+        try:
+            _t.set_float32_matmul_precision('high')
+        except Exception:
+            pass
+        try:
+            _name = _t.cuda.get_device_name(0)
+        except Exception:
+            _name = 'GPU'
+        print('@@DEVICE@@cuda (' + _name + ')', flush=True)
+        return 'cuda'
+    if getattr(_t.backends, 'mps', None) and _t.backends.mps.is_available():
+        print('@@DEVICE@@mps (Apple M1)', flush=True)
+        return 'mps'
+    print('@@DEVICE@@cpu', flush=True)
+    return 'cpu'
+def _ca_tick(step, max_iters, train_loss, val_loss=None):
+    tl = float(train_loss)
+    if not _ca_math.isfinite(tl):
+        return
+    vl = None if val_loss is None else float(val_loss)
+    if vl is not None and not _ca_math.isfinite(vl):
+        vl = None
+    rec = {
+        'step': int(step),
+        'max_iters': int(max_iters),
+        'train': round(tl, 4),
+        'val': None if vl is None else round(vl, 4),
+        'elapsed': round(_ca_time.time() - _CA_T0, 2),
+    }
+    _CA_HISTORY.append(rec)
+    print('@@TICK@@' + _ca_json.dumps(rec, allow_nan=False), flush=True)
+def _ca_sample(before, after):
+    print('@@SAMPLE@@' + _ca_json.dumps({'before': str(before), 'after': str(after)}, allow_nan=False), flush=True)
+'''
 TAIL_PAGE = '\nfrom browser import window as _w\n_w.DRILL_OUT = _out\n_w.CA_NAMES = _names\n'
-TAIL_TEST = "\nimport json as _j\nprint('\\n@@NAMES@@' + _j.dumps(_names))\nprint('@@STEP@@' + _j.dumps(_out))\n"
+TAIL_TEST = "\nimport json as _j\nprint('\\n@@NAMES@@' + _j.dumps(_names, allow_nan=False))\nprint('@@STEP@@' + _j.dumps(_out, allow_nan=False))\n"
 
 # Debug help, shared by the Code-Along and Code Drills pages and their Mac graders.
 # MARK goes between the given code and the box: it keeps the globals before the box,
@@ -74,7 +116,10 @@ def _vals(_v):
     # a small tensor's values ride along as a third entry, for the live visuals in the page
     try:
         if type(_v).__name__ == 'Tensor' and _v.numel() <= 64:
-            return [[round(float(_x), 5) for _x in _v.detach().flatten().tolist()]]
+            import math as _math
+            _fs = [float(_x) for _x in _v.detach().flatten().tolist()]
+            if all(_math.isfinite(_x) for _x in _fs):
+                return [[round(_x, 5) for _x in _fs]]
     except Exception:
         pass
     return []
@@ -256,11 +301,13 @@ class Video:
     def step(self, **k):
         miss = [f for f in FIELDS if f not in k]
         assert not miss, (k.get('id'), 'missing', miss)
-        assert k['kind'] in ('here', 'mac'), (k['id'], k['kind'])
+        assert k['kind'] in ('here', 'mac', 'train'), (k['id'], k['kind'])
         assert k['part'] in self.parts, (k['id'], 'unknown part', k['part'])
         assert re.fullmatch(r'\d:\d\d:\d\d', k['at']), (k['id'], k['at'])
         assert all(s['id'] != k['id'] for s in self.steps), ('duplicate id', k['id'])
         k['given'] = k.get('given', '').rstrip('\n')
+        if k['kind'] == 'train':
+            assert isinstance(k.get('train_meta'), dict), (k['id'], 'train step requires train_meta')
         code = k['box']
         for marker, ans in k['blanks']:
             assert code.count(marker) == 1, (k['id'], 'marker must be in the box once', marker)
@@ -273,28 +320,38 @@ class Video:
     def data(self):
         """What the page needs for this video."""
         keep = ('id', 'part', 'kind', 'at', 't', 'title', 'say', 'given', 'box', 'hint', 'holes', 'answer', 'checks')
+        steps_out = []
+        for s in self.steps:
+            item = {k: s[k] for k in keep}
+            if s.get('train_meta'):
+                item['train_meta'] = dict(s['train_meta'])
+            steps_out.append(item)
         return {'n': self.n, 'vid': self.vid, 'title': self.title, 'folder': self.folder,
                 'parts': {k: [v[0], v[1], v[2], secs(v[2]), v[3]] for k, v in self.parts.items()},
-                'steps': [{k: s[k] for k in keep} for s in self.steps]}
+                'steps': steps_out}
 
 
 def program(s, code):
+    head = TRAIN_HEAD if s.get('kind') == 'train' else ''
     pre = (s['given'] + '\n') if s['given'] else ''
-    return pre + MARK + code + '\n_src = ' + json.dumps(code) + '\n' + NAMES + CHECK_HEAD + s['checks'] + TAIL_TEST
+    return head + pre + MARK + code + '\n_src = ' + json.dumps(code) + '\n' + NAMES + CHECK_HEAD + s['checks'] + TAIL_TEST
 
 
-def run_program(src, kind, folder, timeout=60):
+def run_program(src, kind, folder, timeout=60, extra_env=None):
     """Run one step program. Returns (checks or None, error text, seconds, {out, names})."""
     with tempfile.TemporaryDirectory() as tmp:
         p = pathlib.Path(tmp, 'step.py')
         p.write_text(src)
         env = dict(os.environ, CUDA_VISIBLE_DEVICES='', PYTHONHASHSEED='0')
-        if kind == 'mac':
+        if extra_env:
+            env.update(extra_env)
+        uses_torch = kind in ('mac', 'train')
+        if uses_torch:
             cmd, cwd = [str(VENV_PY), '-I', str(p)], str(BA / folder)
         else:
             cmd, cwd = [sys.executable, '-I', str(p)], tmp
         LOCK.parent.mkdir(parents=True, exist_ok=True)
-        lock = open(LOCK, 'w') if kind == 'mac' else None
+        lock = open(LOCK, 'w') if uses_torch else None
         try:
             if lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)   # one PyTorch process at a time on this 8 GB Mac
@@ -320,8 +377,9 @@ def selftest(video, ids=None):
     for s in video.steps:
         if ids and s['id'] not in ids:
             continue
-        ok, err_ok, t1, _ = run_program(program(s, s['ref']), s['kind'], video.folder)
-        st, _, t2, _ = run_program(program(s, s['box']), s['kind'], video.folder)
+        xenv = {'CODEALONG_SELFTEST_STEPS': os.environ.get('CODEALONG_SELFTEST_STEPS', '5')} if s['kind'] == 'train' else None
+        ok, err_ok, t1, _ = run_program(program(s, s['ref']), s['kind'], video.folder, extra_env=xenv)
+        st, _, t2, _ = run_program(program(s, s['box']), s['kind'], video.folder, extra_env=xenv)
         ref_ok = ok is not None and len(ok) > 0 and all(c[1] for c in ok)
         blank_fails = st is None or not any(c[1] for c in st)
         slow = ' SLOW' if max(t1, t2) > 10 else ''
