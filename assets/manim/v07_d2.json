@@ -1,0 +1,146 @@
+{
+  "step": "7:d2",
+  "title": "Head: key, query, value and the tril buffer",
+  "duration": 122.0667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_module",
+      "title": "Module Blueprint",
+      "caption": "Wrapping single-head self-attention into Head(head_size) with three parallel Linear projections.",
+      "start": 0.0,
+      "end": 26.6167
+    },
+    {
+      "index": 2,
+      "id": "ch2_no_bias",
+      "title": "Why No Bias",
+      "caption": "Setting bias=False keeps projections purely linear so constant shifts never distort dot products.",
+      "start": 26.6167,
+      "end": 63.6
+    },
+    {
+      "index": 3,
+      "id": "ch3_tril_buffer",
+      "title": "The tril Buffer",
+      "caption": "Registering the 8x8 lower-triangular causal mask as a non-trainable PyTorch buffer.",
+      "start": 63.6,
+      "end": 88.95
+    },
+    {
+      "index": 4,
+      "id": "ch4_params_buffers",
+      "title": "Parameters vs Buffers",
+      "caption": "Optimizer updates only the 3 weight parameters, while .to(device) moves the tril buffer alongside them.",
+      "start": 88.95,
+      "end": 122.0667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_wrap_head",
+      "start": 0.0,
+      "end": 7.55,
+      "target": 7.56
+    },
+    {
+      "index": 2,
+      "id": "b1b_three_lines",
+      "start": 7.55,
+      "end": 17.95,
+      "target": 10.4
+    },
+    {
+      "index": 3,
+      "id": "b1c_compress",
+      "start": 17.95,
+      "end": 26.6167,
+      "target": 8.67
+    },
+    {
+      "index": 4,
+      "id": "b2a_bias_false",
+      "start": 26.6167,
+      "end": 33.1333,
+      "target": 6.51
+    },
+    {
+      "index": 5,
+      "id": "b2b_pure_linear",
+      "start": 33.1333,
+      "end": 43.9833,
+      "target": 10.85
+    },
+    {
+      "index": 6,
+      "id": "b2c_shift_distort",
+      "start": 43.9833,
+      "end": 53.4667,
+      "target": 9.49
+    },
+    {
+      "index": 7,
+      "id": "b2d_strip_bias",
+      "start": 53.4667,
+      "end": 63.6,
+      "target": 10.13
+    },
+    {
+      "index": 8,
+      "id": "b3a_causal_mask",
+      "start": 63.6,
+      "end": 72.35,
+      "target": 8.75
+    },
+    {
+      "index": 9,
+      "id": "b3b_not_param",
+      "start": 72.35,
+      "end": 81.5667,
+      "target": 9.22
+    },
+    {
+      "index": 10,
+      "id": "b3c_register_buf",
+      "start": 81.5667,
+      "end": 88.95,
+      "target": 7.37
+    },
+    {
+      "index": 11,
+      "id": "b4a_two_buckets",
+      "start": 88.95,
+      "end": 95.1833,
+      "target": 6.24
+    },
+    {
+      "index": 12,
+      "id": "b4b_optimizer_only",
+      "start": 95.1833,
+      "end": 103.35,
+      "target": 8.17
+    },
+    {
+      "index": 13,
+      "id": "b4c_device_move",
+      "start": 103.35,
+      "end": 113.0333,
+      "target": 9.68
+    },
+    {
+      "index": 14,
+      "id": "b4d_head_ready",
+      "start": 113.0333,
+      "end": 122.0667,
+      "target": 8.54
+    }
+  ],
+  "video": "v07_d2.mp4",
+  "bytes": 4251703,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

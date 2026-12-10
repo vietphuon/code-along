@@ -1,0 +1,153 @@
+{
+  "step": "7:d3",
+  "title": "Head forward: scaled scores, mask, softmax",
+  "duration": 139.8333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_raw_var",
+      "title": "Raw Scores & Variance",
+      "caption": "Projecting Q and K and proving why Var(q . k) scales linearly with head size d_k.",
+      "start": 0.0,
+      "end": 38.6333
+    },
+    {
+      "index": 2,
+      "id": "ch2_scale_fix",
+      "title": "Softmax Collapse & Scaling",
+      "caption": "Large score variance collapses softmax to a one-hot spike; dividing by sqrt(d_k) restores unit variance.",
+      "start": 38.6333,
+      "end": 74.3
+    },
+    {
+      "index": 3,
+      "id": "ch3_dynamic_mask",
+      "title": "Dynamic Mask Slicing",
+      "caption": "Slicing self.tril[:T, :T] handles shorter sequences T <= block_size before masking and softmax.",
+      "start": 74.3,
+      "end": 112.2333
+    },
+    {
+      "index": 4,
+      "id": "ch4_value_out",
+      "title": "Value Aggregation",
+      "caption": "Multiplying the (B, T, T) attention weights by (B, T, head_size) values yields the head output.",
+      "start": 112.2333,
+      "end": 139.8333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_project_kq",
+      "start": 0.0,
+      "end": 10.7167,
+      "target": 10.72
+    },
+    {
+      "index": 2,
+      "id": "b1b_dot_scores",
+      "start": 10.7167,
+      "end": 19.4333,
+      "target": 8.72
+    },
+    {
+      "index": 3,
+      "id": "b1c_unit_inputs",
+      "start": 19.4333,
+      "end": 28.2667,
+      "target": 8.83
+    },
+    {
+      "index": 4,
+      "id": "b1d_var_grows",
+      "start": 28.2667,
+      "end": 38.6333,
+      "target": 10.37
+    },
+    {
+      "index": 5,
+      "id": "b2a_one_hot",
+      "start": 38.6333,
+      "end": 46.9167,
+      "target": 8.29
+    },
+    {
+      "index": 6,
+      "id": "b2b_dead_grad",
+      "start": 46.9167,
+      "end": 55.95,
+      "target": 9.03
+    },
+    {
+      "index": 7,
+      "id": "b2c_div_sqrt",
+      "start": 55.95,
+      "end": 64.6167,
+      "target": 8.66
+    },
+    {
+      "index": 8,
+      "id": "b2d_var_restored",
+      "start": 64.6167,
+      "end": 74.3,
+      "target": 9.69
+    },
+    {
+      "index": 9,
+      "id": "b3a_shorter_seq",
+      "start": 74.3,
+      "end": 83.35,
+      "target": 9.04
+    },
+    {
+      "index": 10,
+      "id": "b3b_slice_t",
+      "start": 83.35,
+      "end": 91.8,
+      "target": 8.46
+    },
+    {
+      "index": 11,
+      "id": "b3c_mask_inf",
+      "start": 91.8,
+      "end": 101.45,
+      "target": 9.64
+    },
+    {
+      "index": 12,
+      "id": "b3d_row_softmax",
+      "start": 101.45,
+      "end": 112.2333,
+      "target": 10.79
+    },
+    {
+      "index": 13,
+      "id": "b4a_project_v",
+      "start": 112.2333,
+      "end": 119.5833,
+      "target": 7.35
+    },
+    {
+      "index": 14,
+      "id": "b4b_wei_v",
+      "start": 119.5833,
+      "end": 129.5833,
+      "target": 10.0
+    },
+    {
+      "index": 15,
+      "id": "b4c_out_shape",
+      "start": 129.5833,
+      "end": 139.8333,
+      "target": 9.75
+    }
+  ],
+  "video": "v07_d3.mp4",
+  "bytes": 4918993,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

@@ -1,0 +1,139 @@
+{
+  "step": "7:f1",
+  "title": "FeedFoward: a Linear and a ReLU per token",
+  "duration": 106.9833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_talk_think",
+      "title": "Talk Then Think",
+      "caption": "Attention lets tokens communicate; FeedFoward lets each token think privately on what it gathered.",
+      "start": 0.0,
+      "end": 23.9
+    },
+    {
+      "index": 2,
+      "id": "ch2_per_token",
+      "title": "Per-Token Independence",
+      "caption": "Every token passes independently through the exact same FeedFoward weights with zero cross-talk.",
+      "start": 23.9,
+      "end": 49.05
+    },
+    {
+      "index": 3,
+      "id": "ch3_linear_relu",
+      "title": "Linear Mix and ReLU",
+      "caption": "Inside one token: Linear(32, 32) mixes channels into signed values, then ReLU clamps negatives to 0.",
+      "start": 49.05,
+      "end": 83.2833
+    },
+    {
+      "index": 4,
+      "id": "ch4_shape_out",
+      "title": "Shape Preserved",
+      "caption": "Every coordinate is now non-negative and (B, T, 32) flows cleanly into the language model head.",
+      "start": 83.2833,
+      "end": 106.9833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_after_attn",
+      "start": 0.0,
+      "end": 7.4,
+      "target": 7.41
+    },
+    {
+      "index": 2,
+      "id": "b1b_too_fast",
+      "start": 7.4,
+      "end": 15.3167,
+      "target": 7.91
+    },
+    {
+      "index": 3,
+      "id": "b1c_think_privately",
+      "start": 15.3167,
+      "end": 23.9,
+      "target": 8.59
+    },
+    {
+      "index": 4,
+      "id": "b2a_same_mlp",
+      "start": 23.9,
+      "end": 31.55,
+      "target": 7.65
+    },
+    {
+      "index": 5,
+      "id": "b2b_no_cross_talk",
+      "start": 31.55,
+      "end": 40.9667,
+      "target": 9.41
+    },
+    {
+      "index": 6,
+      "id": "b2c_shared_weights",
+      "start": 40.9667,
+      "end": 49.05,
+      "target": 8.08
+    },
+    {
+      "index": 7,
+      "id": "b3a_linear_step",
+      "start": 49.05,
+      "end": 59.5333,
+      "target": 10.49
+    },
+    {
+      "index": 8,
+      "id": "b3b_signed_coords",
+      "start": 59.5333,
+      "end": 66.7333,
+      "target": 7.2
+    },
+    {
+      "index": 9,
+      "id": "b3c_relu_curve",
+      "start": 66.7333,
+      "end": 74.8167,
+      "target": 8.09
+    },
+    {
+      "index": 10,
+      "id": "b3d_clamp_zero",
+      "start": 74.8167,
+      "end": 83.2833,
+      "target": 8.46
+    },
+    {
+      "index": 11,
+      "id": "b4a_nonneg_out",
+      "start": 83.2833,
+      "end": 89.9167,
+      "target": 6.63
+    },
+    {
+      "index": 12,
+      "id": "b4b_shape_same",
+      "start": 89.9167,
+      "end": 98.0333,
+      "target": 8.12
+    },
+    {
+      "index": 13,
+      "id": "b4c_recap",
+      "start": 98.0333,
+      "end": 106.9833,
+      "target": 8.45
+    }
+  ],
+  "video": "v07_f1.mp4",
+  "bytes": 3815962,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

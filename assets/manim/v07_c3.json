@@ -1,0 +1,139 @@
+{
+  "step": "7:c3",
+  "title": "Version 3: masked_fill and softmax",
+  "duration": 113.9667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_zeros",
+      "title": "Raw Affinities",
+      "caption": "Start with wei as zeros representing uniform raw affinities, paired with the tril mask.",
+      "start": 0.0,
+      "end": 25.7167
+    },
+    {
+      "index": 2,
+      "id": "ch2_mask",
+      "title": "Masking the Future",
+      "caption": "masked_fill replaces every future entry where tril == 0 with minus infinity.",
+      "start": 25.7167,
+      "end": 49.8167
+    },
+    {
+      "index": 3,
+      "id": "ch3_softmax",
+      "title": "Row-Wise Softmax",
+      "caption": "Softmax exponentiates 0 to 1 and minus infinity to 0, then normalizes every row to sum to 1.",
+      "start": 49.8167,
+      "end": 87.05
+    },
+    {
+      "index": 4,
+      "id": "ch4_gateway",
+      "title": "Gateway to Self-Attention",
+      "caption": "Starting from affinities lets queries and keys replace uniform zeros with learned weights.",
+      "start": 87.05,
+      "end": 113.9667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c3_b1a_zeros",
+      "start": 0.0,
+      "end": 8.0667,
+      "target": 8.07
+    },
+    {
+      "index": 2,
+      "id": "c3_b1b_affinity",
+      "start": 8.0667,
+      "end": 16.7667,
+      "target": 8.71
+    },
+    {
+      "index": 3,
+      "id": "c3_b1c_tril_ref",
+      "start": 16.7667,
+      "end": 25.7167,
+      "target": 8.95
+    },
+    {
+      "index": 4,
+      "id": "c3_b2a_where",
+      "start": 25.7167,
+      "end": 32.9167,
+      "target": 7.2
+    },
+    {
+      "index": 5,
+      "id": "c3_b2b_masked_fill",
+      "start": 32.9167,
+      "end": 40.95,
+      "target": 8.03
+    },
+    {
+      "index": 6,
+      "id": "c3_b2c_meaning",
+      "start": 40.95,
+      "end": 49.8167,
+      "target": 8.86
+    },
+    {
+      "index": 7,
+      "id": "c3_b3a_formula",
+      "start": 49.8167,
+      "end": 59.3,
+      "target": 9.48
+    },
+    {
+      "index": 8,
+      "id": "c3_b3b_exp",
+      "start": 59.3,
+      "end": 69.8833,
+      "target": 10.59
+    },
+    {
+      "index": 9,
+      "id": "c3_b3c_norm",
+      "start": 69.8833,
+      "end": 79.0167,
+      "target": 9.13
+    },
+    {
+      "index": 10,
+      "id": "c3_b3d_xbow3",
+      "start": 79.0167,
+      "end": 87.05,
+      "target": 8.04
+    },
+    {
+      "index": 11,
+      "id": "c3_b4a_why",
+      "start": 87.05,
+      "end": 96.1,
+      "target": 9.04
+    },
+    {
+      "index": 12,
+      "id": "c3_b4b_data_dep",
+      "start": 96.1,
+      "end": 104.0333,
+      "target": 7.94
+    },
+    {
+      "index": 13,
+      "id": "c3_b4c_teaser",
+      "start": 104.0333,
+      "end": 113.9667,
+      "target": 9.43
+    }
+  ],
+  "video": "v07_c3.mp4",
+  "bytes": 4455933,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

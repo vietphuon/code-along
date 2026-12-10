@@ -1,0 +1,139 @@
+{
+  "step": "7:c2",
+  "title": "Version 2: the same averages with one matmul",
+  "duration": 117.8167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_tril",
+      "title": "Lower-Triangular Mask",
+      "caption": "torch.tril zeros out the upper triangle so every row only sees past tokens.",
+      "start": 0.0,
+      "end": 24.1833
+    },
+    {
+      "index": 2,
+      "id": "ch2_normalize",
+      "title": "Row Normalization",
+      "caption": "Dividing each row by its sum with keepdim=True turns ones into averaging weights.",
+      "start": 24.1833,
+      "end": 53.15
+    },
+    {
+      "index": 3,
+      "id": "ch3_matmul",
+      "title": "The Matrix Multiply",
+      "caption": "A single matmul wei @ x computes every causal running average in one step.",
+      "start": 53.15,
+      "end": 88.5
+    },
+    {
+      "index": 4,
+      "id": "ch4_batch",
+      "title": "Batched Parallelism",
+      "caption": "PyTorch broadcasts (T, T) across the batch dimension B for a single fused matmul.",
+      "start": 88.5,
+      "end": 117.8167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c2_b1a_ones",
+      "start": 0.0,
+      "end": 8.1333,
+      "target": 8.14
+    },
+    {
+      "index": 2,
+      "id": "c2_b1b_tril",
+      "start": 8.1333,
+      "end": 16.5833,
+      "target": 8.45
+    },
+    {
+      "index": 3,
+      "id": "c2_b1c_meaning",
+      "start": 16.5833,
+      "end": 24.1833,
+      "target": 7.6
+    },
+    {
+      "index": 4,
+      "id": "c2_b2a_rowsum",
+      "start": 24.1833,
+      "end": 33.4,
+      "target": 9.22
+    },
+    {
+      "index": 5,
+      "id": "c2_b2b_keepdim",
+      "start": 33.4,
+      "end": 43.85,
+      "target": 10.44
+    },
+    {
+      "index": 6,
+      "id": "c2_b2c_weights",
+      "start": 43.85,
+      "end": 53.15,
+      "target": 9.3
+    },
+    {
+      "index": 7,
+      "id": "c2_b3a_setup",
+      "start": 53.15,
+      "end": 60.3167,
+      "target": 7.18
+    },
+    {
+      "index": 8,
+      "id": "c2_b3b_rows012",
+      "start": 60.3167,
+      "end": 68.05,
+      "target": 7.72
+    },
+    {
+      "index": 9,
+      "id": "c2_b3c_zoom_row3",
+      "start": 68.05,
+      "end": 80.35,
+      "target": 12.3
+    },
+    {
+      "index": 10,
+      "id": "c2_b3d_equiv",
+      "start": 80.35,
+      "end": 88.5,
+      "target": 8.15
+    },
+    {
+      "index": 11,
+      "id": "c2_b4a_broadcast",
+      "start": 88.5,
+      "end": 98.1167,
+      "target": 9.62
+    },
+    {
+      "index": 12,
+      "id": "c2_b4b_parallel",
+      "start": 98.1167,
+      "end": 107.25,
+      "target": 9.13
+    },
+    {
+      "index": 13,
+      "id": "c2_b4c_teaser",
+      "start": 107.25,
+      "end": 117.8167,
+      "target": 10.08
+    }
+  ],
+  "video": "v07_c2.mp4",
+  "bytes": 4413755,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

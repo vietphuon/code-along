@@ -1,0 +1,146 @@
+{
+  "step": "7:e1",
+  "title": "MultiHeadAttention: heads side by side",
+  "duration": 115.0,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_why_multi",
+      "title": "Why Multiple Heads",
+      "caption": "One attention head gives a single channel; language needs parallel heads asking different questions.",
+      "start": 0.0,
+      "end": 32.8667
+    },
+    {
+      "index": 2,
+      "id": "ch2_split_channels",
+      "title": "Splitting Channels",
+      "caption": "Keep the 32-channel budget constant by dividing into 4 heads of size 8 inside nn.ModuleList.",
+      "start": 32.8667,
+      "end": 54.2333
+    },
+    {
+      "index": 3,
+      "id": "ch3_parallel_heads",
+      "title": "Parallel Attention Maps",
+      "caption": "All 4 heads project the same x into distinct Q, K, V subspaces and compute 4 causal grids in parallel.",
+      "start": 54.2333,
+      "end": 84.6833
+    },
+    {
+      "index": 4,
+      "id": "ch4_concat",
+      "title": "Concatenate Back to C",
+      "caption": "torch.cat stitches the four (B, T, 8) strips along dim=-1 back into (B, T, 32).",
+      "start": 84.6833,
+      "end": 115.0
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_single_limit",
+      "start": 0.0,
+      "end": 5.9167,
+      "target": 5.92
+    },
+    {
+      "index": 2,
+      "id": "b1b_many_questions",
+      "start": 5.9167,
+      "end": 11.4,
+      "target": 5.48
+    },
+    {
+      "index": 3,
+      "id": "b1c_four_channels",
+      "start": 11.4,
+      "end": 23.2833,
+      "target": 11.9
+    },
+    {
+      "index": 4,
+      "id": "b1d_group_conv",
+      "start": 23.2833,
+      "end": 32.8667,
+      "target": 9.58
+    },
+    {
+      "index": 5,
+      "id": "b2a_budget",
+      "start": 32.8667,
+      "end": 39.8167,
+      "target": 6.95
+    },
+    {
+      "index": 6,
+      "id": "b2b_divide",
+      "start": 39.8167,
+      "end": 45.7167,
+      "target": 5.9
+    },
+    {
+      "index": 7,
+      "id": "b2c_modulelist",
+      "start": 45.7167,
+      "end": 54.2333,
+      "target": 8.51
+    },
+    {
+      "index": 8,
+      "id": "b3a_four_grids",
+      "start": 54.2333,
+      "end": 62.9833,
+      "target": 8.75
+    },
+    {
+      "index": 9,
+      "id": "b3b_distinct_patterns",
+      "start": 62.9833,
+      "end": 69.9667,
+      "target": 6.98
+    },
+    {
+      "index": 10,
+      "id": "b3c_zoom_compare",
+      "start": 69.9667,
+      "end": 78.7333,
+      "target": 8.77
+    },
+    {
+      "index": 11,
+      "id": "b3d_four_outputs",
+      "start": 78.7333,
+      "end": 84.6833,
+      "target": 5.95
+    },
+    {
+      "index": 12,
+      "id": "b4a_cat_dim",
+      "start": 84.6833,
+      "end": 93.0333,
+      "target": 8.35
+    },
+    {
+      "index": 13,
+      "id": "b4b_restore_32",
+      "start": 93.0333,
+      "end": 101.1333,
+      "target": 8.1
+    },
+    {
+      "index": 14,
+      "id": "b4c_takeaway",
+      "start": 101.1333,
+      "end": 115.0,
+      "target": 13.37
+    }
+  ],
+  "video": "v07_e1.mp4",
+  "bytes": 5157623,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

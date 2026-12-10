@@ -1,0 +1,132 @@
+{
+  "step": "7:c1",
+  "title": "Version 1: average the past with two loops",
+  "duration": 117.8167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_communicate",
+      "title": "Token Communication",
+      "caption": "Tokens must gather information from the past without ever peeking at future positions.",
+      "start": 0.0,
+      "end": 24.0333
+    },
+    {
+      "index": 2,
+      "id": "ch2_loops",
+      "title": "The Nested Loops",
+      "caption": "Walk over every batch b and time t, slice x[b, :t+1], and take torch.mean along dim 0.",
+      "start": 24.0333,
+      "end": 59.7
+    },
+    {
+      "index": 3,
+      "id": "ch3_running_mean",
+      "title": "Sliding Prefix Average",
+      "caption": "Each step expands the causal prefix by one token and writes its running mean into xbow.",
+      "start": 59.7,
+      "end": 89.6833
+    },
+    {
+      "index": 4,
+      "id": "ch4_bottleneck",
+      "title": "Why Loops Are Slow",
+      "caption": "Nested Python loops visit O(B*T) positions serially, motivating a vectorized matmul.",
+      "start": 89.6833,
+      "end": 117.8167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c1_b1a_isolated",
+      "start": 0.0,
+      "end": 6.1333,
+      "target": 6.14
+    },
+    {
+      "index": 2,
+      "id": "c1_b1b_causal",
+      "start": 6.1333,
+      "end": 15.0167,
+      "target": 8.88
+    },
+    {
+      "index": 3,
+      "id": "c1_b1c_bow",
+      "start": 15.0167,
+      "end": 24.0333,
+      "target": 9.03
+    },
+    {
+      "index": 4,
+      "id": "c1_b2a_layout",
+      "start": 24.0333,
+      "end": 36.75,
+      "target": 12.7
+    },
+    {
+      "index": 5,
+      "id": "c1_b2b_slice_t0",
+      "start": 36.75,
+      "end": 47.6667,
+      "target": 10.92
+    },
+    {
+      "index": 6,
+      "id": "c1_b2c_slice_t1",
+      "start": 47.6667,
+      "end": 59.7,
+      "target": 12.03
+    },
+    {
+      "index": 7,
+      "id": "c1_b3a_slice_t2",
+      "start": 59.7,
+      "end": 71.1333,
+      "target": 11.44
+    },
+    {
+      "index": 8,
+      "id": "c1_b3b_slice_t3",
+      "start": 71.1333,
+      "end": 81.05,
+      "target": 9.92
+    },
+    {
+      "index": 9,
+      "id": "c1_b3c_summary",
+      "start": 81.05,
+      "end": 89.6833,
+      "target": 8.63
+    },
+    {
+      "index": 10,
+      "id": "c1_b4a_serial",
+      "start": 89.6833,
+      "end": 98.8167,
+      "target": 9.13
+    },
+    {
+      "index": 11,
+      "id": "c1_b4b_scale",
+      "start": 98.8167,
+      "end": 107.9167,
+      "target": 9.1
+    },
+    {
+      "index": 12,
+      "id": "c1_b4c_teaser",
+      "start": 107.9167,
+      "end": 117.8167,
+      "target": 9.41
+    }
+  ],
+  "video": "v07_c1.mp4",
+  "bytes": 4624238,
+  "audio": true,
+  "ttsEngine": "gemini"
+}
