@@ -357,6 +357,120 @@ _chk('the output has shape (2, 8, 16)', lambda: tuple(_a(_x).shape) == (2, 8, 16
 _chk('the output sum of squares is 13.765 (seeded run)', lambda: _close((_a(_x) ** 2).sum().item(), 13.765463, 1e-3))
 ''')
 
+A6B_ANS = '''        q, k, v = qkv.split(C, dim=2)
+        q = q.view(B, T, self.nh, C // self.nh).transpose(1, 2)
+        k = k.view(B, T, self.nh, C // self.nh).transpose(1, 2)
+        v = v.view(B, T, self.nh, C // self.nh).transpose(1, 2)
+        att = (q @ k.transpose(-2, -1)) * (1.0 / math.sqrt(k.size(-1)))
+        att = att.masked_fill(self.bias[:, :, :T, :T] == 0, float("-inf"))
+        att = F.softmax(att, dim=-1)
+        y = (att @ v).transpose(1, 2).contiguous().view(B, T, C)
+        y = self.c_proj(y)'''
+A6B_CODE = '''class BatchedMHA(nn.Module):
+    def __init__(self, C, nh, block_size):
+        super().__init__()
+        self.nh = nh
+        self.c_attn = nn.Linear(C, 3 * C)
+        self.c_proj = nn.Linear(C, C)
+        self.register_buffer("bias", torch.tril(torch.ones(block_size, block_size)).view(1, 1, block_size, block_size))
+
+    def forward(self, x):
+        B, T, C = x.size()
+        qkv = self.c_attn(x)
+''' + A6B_ANS + '''
+        return y
+'''
+A6B_M = '        # your code: split qkv to (B, nh, T, hs), causal attention, recombine and c_proj'
+V.step(kind='mac', id='a6b', part='A', at='0:27:15', title='Parallel 4D batched MHA vs ModuleList loop on M1 MPS',
+  say='In Video 7 we looped over heads in an <code>nn.ModuleList</code>. Implement fused 4D <code>BatchedMHA.forward</code> so all heads run in one batched matmul on MPS/CPU, then compare exact output and latency against <code>LoopMHA</code>.',
+  given=HEAD + '''
+class LoopHead(nn.Module):
+    def __init__(self, C, hs, block_size):
+        super().__init__()
+        self.query = nn.Linear(C, hs)
+        self.key = nn.Linear(C, hs)
+        self.value = nn.Linear(C, hs)
+        self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))
+
+    def forward(self, x):
+        B, T, C = x.shape
+        q, k, v = self.query(x), self.key(x), self.value(x)
+        wei = (q @ k.transpose(-2, -1)) * (k.size(-1) ** -0.5)
+        wei = wei.masked_fill(self.tril[:T, :T] == 0, float("-inf"))
+        return F.softmax(wei, dim=-1) @ v
+
+class LoopMHA(nn.Module):
+    def __init__(self, C, nh, block_size):
+        super().__init__()
+        self.heads = nn.ModuleList([LoopHead(C, C // nh, block_size) for _ in range(nh)])
+        self.proj = nn.Linear(C, C)
+
+    def forward(self, x):
+        return self.proj(torch.cat([h(x) for h in self.heads], dim=-1))''',
+  box=cut(A6B_CODE, A6B_ANS, A6B_M), blanks=[(A6B_M, A6B_ANS)],
+  hint='Split <code>qkv</code> into <code>q, k, v</code> along dim=2, view each as <code>(B, T, self.nh, C // self.nh)</code> and transpose dims 1 and 2. After <code>att @ v</code>, transpose back, call <code>contiguous().view(B, T, C)</code>, and apply <code>self.c_proj</code>.',
+  holes='''        q, k, v = qkv.split(____, dim=2)
+        q = q.view(B, T, self.nh, C // self.nh).transpose(____, ____)
+        k = k.view(B, T, self.nh, C // self.nh).transpose(____, ____)
+        v = v.view(B, T, self.nh, C // self.nh).transpose(____, ____)
+        att = (q @ k.transpose(-2, -1)) * (1.0 / math.sqrt(k.size(____)))
+        att = att.masked_fill(self.bias[:, :, :T, :T] == ____, float(____))
+        att = F.softmax(att, dim=-1)
+        y = (att @ v).transpose(1, 2).____().view(B, T, C)
+        y = self.____(y)''',
+  checks='''
+import json as _ab_json, time as _ab_time
+_dev = "mps" if (getattr(torch.backends, "mps", None) and torch.backends.mps.is_available()) else "cpu"
+_sync = torch.mps.synchronize if _dev == "mps" else (lambda: None)
+torch.manual_seed(0)
+_B, _T, _C, _nh = 8, 64, 256, 8
+_loop = LoopMHA(_C, _nh, _T).to(_dev).eval()
+_batched = BatchedMHA(_C, _nh, _T).to(_dev).eval()
+with torch.no_grad():
+    _qw = torch.cat([h.query.weight for h in _loop.heads], dim=0)
+    _kw = torch.cat([h.key.weight for h in _loop.heads], dim=0)
+    _vw = torch.cat([h.value.weight for h in _loop.heads], dim=0)
+    _qb = torch.cat([h.query.bias for h in _loop.heads], dim=0)
+    _kb = torch.cat([h.key.bias for h in _loop.heads], dim=0)
+    _vb = torch.cat([h.value.bias for h in _loop.heads], dim=0)
+    _batched.c_attn.weight.copy_(torch.cat([_qw, _kw, _vw], dim=0))
+    _batched.c_attn.bias.copy_(torch.cat([_qb, _kb, _vb], dim=0))
+    _batched.c_proj.weight.copy_(_loop.proj.weight)
+    _batched.c_proj.bias.copy_(_loop.proj.bias)
+    _x = torch.randn(_B, _T, _C, device=_dev)
+    _out_l = _loop(_x)
+    _out_b = _batched(_x)
+    _max_diff = (_out_b - _out_l).abs().max().item()
+    for _ in range(5):
+        _loop(_x); _batched(_x)
+    _sync()
+    _iters = 25
+    _t0 = _ab_time.perf_counter()
+    for _ in range(_iters):
+        _loop(_x)
+    _sync()
+    _loop_ms = (_ab_time.perf_counter() - _t0) * 1000.0 / _iters
+    _t0 = _ab_time.perf_counter()
+    for _ in range(_iters):
+        _batched(_x)
+    _sync()
+    _batched_ms = (_ab_time.perf_counter() - _t0) * 1000.0 / _iters
+    _speedup = _loop_ms / max(_batched_ms, 1e-9)
+_chk('BatchedMHA output has shape (8, 64, 256)', lambda: tuple(_out_b.shape) == (8, 64, 256))
+_chk('BatchedMHA matches LoopMHA numerically (atol=1e-4)', lambda: torch.allclose(_out_b, _out_l, atol=1e-4))
+_chk('BatchedMHA is faster than LoopMHA on live device', lambda: _speedup > (1.3 if _dev == "mps" else 1.0))
+if all(_c[1] for _c in _out):
+    print("@@ABLATION@@" + _ab_json.dumps({
+        "title": "4D Batched MHA vs ModuleList loop",
+        "subtitle": f"B=8, T=64, C=256, nh=8 on {_dev}",
+        "metrics": [
+            {"label": "Forward latency", "broken": round(_loop_ms, 3), "fixed": round(_batched_ms, 3), "unit": "ms", "better": "low", "broken_label": "ModuleList loop", "fixed_label": "Batched 4D MHA", "delta": f"{_speedup:.2f}x faster"},
+            {"label": "Max abs diff", "broken": float(f"{_max_diff:.2e}"), "fixed": 0.0, "unit": "", "better": "note", "broken_label": "Measured diff", "fixed_label": "Exact match"},
+        ],
+        "note": "Fusing heads into one 4D tensor collapses ~6*nh sequential launches into one batched matmul with identical math.",
+    }, allow_nan=False))
+''')
+
 FWD_CHECK = '''
 torch.manual_seed(0)
 _m = GPT(''' + TINY + ''')
@@ -586,6 +700,90 @@ _chk('the attention c_proj has std near 0.02 / sqrt(4) = 0.01', lambda: _close(_
 _chk('the MLP c_proj has std near 0.01', lambda: _close(_m.transformer.h[1].mlp.c_proj.weight.std().item(), 0.01, 0.001))
 ''')
 
+D4B_ANS = '''            std = self.C ** -0.5
+            if self.scale_residual and hasattr(module, "NANOGPT_SCALE_INIT"):
+                std *= (2 * self.n_layer) ** -0.5
+            torch.nn.init.normal_(module.weight, mean=0.0, std=std)'''
+D4B_CODE = '''class ResidualStack(nn.Module):
+    def __init__(self, n_layer, C, scale_residual=True):
+        super().__init__()
+        self.n_layer = n_layer
+        self.C = C
+        self.scale_residual = scale_residual
+        self.blocks = nn.ModuleList([ResidualBlock(C) for _ in range(n_layer)])
+        self.apply(self._init_weights)
+
+    def _init_weights(self, module):
+        if isinstance(module, nn.Linear):
+''' + D4B_ANS + '''
+
+    def forward_stds(self, x):
+        stds = [x.std().item()]
+        for block in self.blocks:
+            x = block(x)
+            stds.append(x.std().item())
+        return stds
+'''
+D4B_M = '            # your code: unit-variance std = C**-0.5; scale tagged layers by (2*n_layer)**-0.5\n            pass'
+V.step(kind='mac', id='d4b', part='D', at='1:20:40', title='Residual projection init scaling 1 / sqrt(2 * n_layer) (NANOGPT_SCALE_INIT)',
+  say='Every Transformer block adds two branches into the residual stream. Initialize each Linear weight with unit-variance <code>std = C ** -0.5</code>, and when <code>scale_residual</code> is True and <code>NANOGPT_SCALE_INIT</code> is set, scale <code>std</code> by <code>(2 * n_layer) ** -0.5</code> so activation std stays near <code>sqrt(2)</code> across 24 layers.',
+  given=HEAD + '''
+class ResidualBlock(nn.Module):
+    def __init__(self, C):
+        super().__init__()
+        self.ln_1 = nn.LayerNorm(C)
+        self.attn_proj = nn.Linear(C, C, bias=False)
+        self.attn_proj.NANOGPT_SCALE_INIT = 1
+        self.ln_2 = nn.LayerNorm(C)
+        self.mlp_proj = nn.Linear(C, C, bias=False)
+        self.mlp_proj.NANOGPT_SCALE_INIT = 1
+
+    def forward(self, x):
+        x = x + self.attn_proj(self.ln_1(x))
+        x = x + self.mlp_proj(self.ln_2(x))
+        return x''',
+  box=cut(D4B_CODE, D4B_ANS, D4B_M), blanks=[(D4B_M, D4B_ANS)],
+  hint='Start with <code>std = self.C ** -0.5</code> so each unscaled branch adds variance 1. Then check <code>self.scale_residual and hasattr(module, "NANOGPT_SCALE_INIT")</code> before multiplying <code>std</code> by <code>(2 * self.n_layer) ** -0.5</code> and calling <code>torch.nn.init.normal_</code>.',
+  holes='''            std = self.C ** ____
+            if self.scale_residual and hasattr(module, ____):
+                std *= (____ * self.n_layer) ** ____
+            torch.nn.init.____(module.weight, mean=0.0, std=std)''',
+  checks='''
+import json as _ab_json
+torch.manual_seed(0)
+_u_net = ResidualStack(24, 128, scale_residual=False)
+torch.manual_seed(0)
+_s_net = ResidualStack(24, 128, scale_residual=True)
+torch.manual_seed(42)
+_x = torch.randn(16, 16, 128)
+with torch.no_grad():
+    _u_stds = _u_net.forward_stds(_x)
+    _s_stds = _s_net.forward_stds(_x)
+_w_ratio = _s_net.blocks[0].attn_proj.weight.std().item() / max(_u_net.blocks[0].attn_proj.weight.std().item(), 1e-9)
+_chk('unscaled final std(x_24) grows sharply near sqrt(1 + 2*24) = 7.0 (> 4.5)', lambda: _u_stds[-1] > 4.5)
+_chk('scaled final std(x_24) stays bounded near sqrt(2) = 1.41 (< 2.0)', lambda: 1.0 < _s_stds[-1] < 2.0)
+_chk('tagged weight std scales by (2 * 24) ** -0.5', lambda: _close(_w_ratio, (2 * 24) ** -0.5, 0.03))
+if all(_c[1] for _c in _out):
+    _xs = [0, 4, 8, 12, 16, 20, 24]
+    print("@@ABLATION@@" + _ab_json.dumps({
+        "title": "Residual init scaling across 24 blocks",
+        "subtitle": "C=128, 2 residual branches/block, unit-var fan_in**-0.5 base init",
+        "metrics": [
+            {"label": "Final layer std(x_24)", "broken": round(_u_stds[-1], 2), "fixed": round(_s_stds[-1], 2), "unit": "", "better": "low", "broken_label": "Unscaled", "fixed_label": "Scaled 1/sqrt(2L)"},
+        ],
+        "curves": {
+            "x_label": "Block",
+            "y_label": "std(x)",
+            "x": _xs,
+            "series": [
+                {"name": "Unscaled", "role": "broken", "y": [round(_u_stds[i], 3) for i in _xs]},
+                {"name": "Scaled 1/sqrt(2L)", "role": "fixed", "y": [round(_s_stds[i], 3) for i in _xs]},
+            ],
+        },
+        "note": "Each unscaled branch adds Var=1 so std grows as sqrt(1+2L); 1/sqrt(2L) keeps total variance bounded near 2.",
+    }, allow_nan=False))
+''')
+
 # ---------- Part E: flash attention ----------
 M = '        # your code: y from one fused causal attention call'
 V.step(kind='mac', id='e1', part='E', at='2:05:05', title='Flash attention in one call',
@@ -750,6 +948,87 @@ _full = model(_X, _Y)[1]
 _chk('loss_accum is the mean loss of the 256 tokens', lambda: _close(float(loss_accum), _full.item(), 1e-4))
 _chk('loss_accum is detached from the autograd graph', lambda: float(loss_accum) > 0 and not getattr(loss_accum, 'requires_grad', False))
 _chk('the lm_head gradient matches one batch of 8 x 32', lambda: torch.allclose(model.lm_head.weight.grad, torch.autograd.grad(_full, model.lm_head.weight)[0], atol=1e-6))
+''')
+
+F5B_A1 = '''        if divide:
+            loss = loss / grad_accum_steps
+        loss.backward()'''
+F5B_A2 = '    pre_norm = torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm)'
+F5B_M1 = '        # your code: divide loss by grad_accum_steps when divide is True, then backward\n        pass'
+F5B_M2 = '    # your code: clip global grad norm in place to max_norm and save pre_norm\n    pre_norm = None'
+F5B_CODE = '''def accum_grad(model, X_full, Y_full, grad_accum_steps, divide=True):
+    model.zero_grad()
+    B_micro = X_full.size(0) // grad_accum_steps
+    for k in range(grad_accum_steps):
+        xb = X_full[k * B_micro:(k + 1) * B_micro]
+        yb = Y_full[k * B_micro:(k + 1) * B_micro]
+        loss = F.cross_entropy(model(xb), yb)
+''' + F5B_A1 + '''
+
+def clip_outlier(model, X_spike, Y_spike, max_norm=1.0):
+    model.zero_grad()
+    loss = F.cross_entropy(model(X_spike), Y_spike)
+    loss.backward()
+''' + F5B_A2 + '''
+    return float(pre_norm)
+'''
+V.step(kind='mac', id='f5b', part='F', at='2:44:40', title='Gradient accumulation / K bug & clip_grad_norm_(1.0)',
+  say='Prove two classic training bugs live. First, in <code>accum_grad</code>, divide each micro-batch loss by <code>grad_accum_steps</code> when <code>divide=True</code> so the accumulated gradient matches a single full batch instead of growing <code>K</code>x too large. Second, in <code>clip_outlier</code>, apply <code>clip_grad_norm_</code> so an outlier spike is rescaled to norm 1.0 without changing its direction.',
+  given=HEAD + '''
+def make_tiny_mlp():
+    torch.manual_seed(0)
+    return nn.Sequential(nn.Linear(32, 64), nn.GELU(), nn.Linear(64, 16))
+
+def flat_grad(model):
+    return torch.cat([p.grad.detach().reshape(-1) for p in model.parameters()])''',
+  box=cut(cut(F5B_CODE, F5B_A1, F5B_M1), F5B_A2, F5B_M2),
+  blanks=[(F5B_M1, F5B_A1), (F5B_M2, F5B_A2)],
+  hint='In <code>accum_grad</code>, guard <code>loss = loss / grad_accum_steps</code> with <code>if divide:</code> right before <code>loss.backward()</code>. In <code>clip_outlier</code>, call <code>torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm)</code>.',
+  holes='''        if divide:
+            loss = loss / ____
+        loss.____()
+    pre_norm = torch.nn.utils.____(model.____(), max_norm)''',
+  checks='''
+import json as _ab_json
+_K, _Bm = 8, 4
+torch.manual_seed(7)
+_Xf = torch.randn(_K * _Bm, 32)
+_Yf = torch.randint(0, 16, (_K * _Bm,))
+_m = make_tiny_mlp()
+_m.zero_grad()
+F.cross_entropy(_m(_Xf), _Yf).backward()
+_g_full = flat_grad(_m).clone()
+accum_grad(_m, _Xf, _Yf, _K, divide=False)
+_g_broken = flat_grad(_m).clone()
+_norm_broken = _g_broken.norm().item()
+accum_grad(_m, _Xf, _Yf, _K, divide=True)
+_g_fixed = flat_grad(_m).clone()
+_norm_fixed = _g_fixed.norm().item()
+_ratio = _norm_broken / max(_norm_fixed, 1e-12)
+_max_diff = (_g_fixed - _g_full).abs().max().item()
+_X_spike = _Xf * 10.0
+_m.zero_grad()
+F.cross_entropy(_m(_X_spike), _Yf).backward()
+_g_pre = flat_grad(_m).clone()
+_pre_norm = clip_outlier(_m, _X_spike, _Yf, 1.0)
+_g_post = flat_grad(_m).clone()
+_post_norm = _g_post.norm().item()
+_cos = F.cosine_similarity(_g_pre.unsqueeze(0), _g_post.unsqueeze(0)).item()
+_chk('omitting / K inflates accumulated grad norm by K = 8x', lambda: abs(_ratio - _K) < 0.1)
+_chk('dividing by K matches single full-batch gradient (atol=1e-5)', lambda: torch.allclose(_g_fixed, _g_full, atol=1e-5))
+_chk('outlier spike has pre-clip norm > 2.0 and post-clip norm <= 1.001', lambda: _pre_norm > 2.0 and _post_norm <= 1.001)
+_chk('clip_grad_norm_(1.0) preserves gradient direction (cos > 0.999)', lambda: _cos > 0.999)
+if all(_c[1] for _c in _out):
+    print("@@ABLATION@@" + _ab_json.dumps({
+        "title": "Grad accum / K bug & global norm clipping",
+        "subtitle": "K=8 micro-batches vs full batch, plus 10x outlier spike",
+        "metrics": [
+            {"label": "Accumulated grad norm", "broken": round(_norm_broken, 3), "fixed": round(_norm_fixed, 3), "unit": "", "better": "low", "broken_label": "No / K", "fixed_label": "With / K", "delta": f"{_ratio:.1f}x inflated"},
+            {"label": "Full-batch max grad diff", "broken": float(f"{_max_diff:.2e}"), "fixed": 0.0, "unit": "", "better": "note", "broken_label": "Measured diff", "fixed_label": "Exact match"},
+            {"label": "Outlier batch grad norm", "broken": round(_pre_norm, 2), "fixed": round(_post_norm, 3), "unit": "", "better": "low", "broken_label": "Unclipped", "fixed_label": "Clipped (1.0)"},
+        ],
+        "note": f"Dividing by K=8 recovers the exact full-batch gradient; clipping rescales spikes to ||g||<=1.0 with cos={_cos:.4f}.",
+    }, allow_nan=False))
 ''')
 
 # ---------- Part G: speedrun essentials ----------

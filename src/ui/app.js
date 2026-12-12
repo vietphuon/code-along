@@ -126,6 +126,289 @@ function showSavedFallback(box, n, s) {
   fb.appendChild(el('b', null, pass + ' of ' + total + ' checks pass'));
   box.appendChild(fb);
 }
+function parseAblations(out) {
+  if (!out) return {ablations: [], cleanOut: ''};
+  const lines = String(out).split(/\r?\n/);
+  const ablations = [];
+  const kept = [];
+  let stripped = false;
+  for (const line of lines) {
+    if (line.startsWith('@@ABLATION@@')) {
+      stripped = true;
+      const raw = line.slice(12).trim();
+      if (raw) {
+        try {
+          const obj = JSON.parse(raw);
+          if (obj && typeof obj === 'object' && !Array.isArray(obj) && typeof obj.title === 'string' && obj.title.trim()) {
+            ablations.push(obj);
+          }
+        } catch (e) {}
+      }
+    } else {
+      kept.push(line);
+    }
+  }
+  const cleanOut = stripped ? kept.join('\n').replace(/^\n+|\n+$/g, '') : String(out);
+  return {ablations, cleanOut};
+}
+function ablFmtNum(v) {
+  if (typeof v !== 'number' || !isFinite(v)) return v == null ? '—' : String(v);
+  const av = Math.abs(v);
+  if (av === 0) return '0';
+  if (av < 0.001 || av >= 1e6) return v.toExponential(1);
+  if (av >= 100) return Number(v.toFixed(1)).toString();
+  if (av >= 1) return Number(v.toFixed(2)).toString();
+  return Number(v.toFixed(3)).toString();
+}
+function ablFmtVal(v, unit) {
+  const s = ablFmtNum(v);
+  if (!unit) return s;
+  return (unit === '%' || unit === 'x' || unit === '×') ? (s + unit) : (s + ' ' + unit);
+}
+function ablDelta(m) {
+  const b = Number(m.broken), f = Number(m.fixed);
+  const finite = isFinite(b) && isFinite(f);
+  const better = m.better === 'high' ? 'high' : m.better === 'note' ? 'note' : 'low';
+  let text = typeof m.delta === 'string' && m.delta.trim() ? m.delta.trim() : '';
+  if (!text && finite && b !== f) {
+    if (better === 'note') {
+      const diff = f - b;
+      text = (diff > 0 ? '+' : '') + ablFmtVal(diff, m.unit);
+    } else if (b > 0 && f > 0) {
+      if (better === 'low') {
+        if (f < b) {
+          const r = b / f;
+          text = r >= 1.5 ? (r.toFixed(2) + 'x lower') : ('-' + Math.round((1 - f / b) * 100) + '%');
+        } else {
+          text = '+' + Math.round((f / b - 1) * 100) + '%';
+        }
+      } else {
+        if (f > b) {
+          const r = f / b;
+          text = r >= 1.5 ? (r.toFixed(2) + 'x higher') : ('+' + Math.round((f / b - 1) * 100) + '%');
+        } else {
+          text = '-' + Math.round((1 - f / b) * 100) + '%';
+        }
+      }
+    } else {
+      const diff = f - b;
+      text = (diff > 0 ? '+' : '') + ablFmtVal(diff, m.unit);
+    }
+  }
+  let cls = 'note';
+  if (better !== 'note' && finite) {
+    cls = (better === 'low' ? f <= b : f >= b) ? 'ok' : 'no';
+  }
+  return {text, cls, better};
+}
+function renderAblationMetrics(metrics) {
+  if (!Array.isArray(metrics) || !metrics.length) return '';
+  const items = [];
+  for (const m of metrics) {
+    if (!m || typeof m !== 'object') continue;
+    const b = Number(m.broken), f = Number(m.fixed);
+    const hasB = m.broken != null && isFinite(b), hasF = m.fixed != null && isFinite(f);
+    if (!hasB && !hasF) continue;
+    const maxV = Math.max(hasB ? Math.abs(b) : 0, hasF ? Math.abs(f) : 0, 1e-12);
+    const bPct = hasB ? Math.max(3, Math.min(100, (Math.abs(b) / maxV) * 100)) : 0;
+    const fPct = hasF ? Math.max(3, Math.min(100, (Math.abs(f) / maxV) * 100)) : 0;
+    const {text: dTxt, cls: dCls, better} = ablDelta(m);
+    const bCls = better === 'note' ? 'note' : 'broken';
+    const fCls = better === 'note' ? 'note' : 'fixed';
+    const bLbl = esc(m.broken_label || 'Broken');
+    const fLbl = esc(m.fixed_label || 'Fixed');
+    const bVal = esc(ablFmtVal(hasB ? b : m.broken, m.unit));
+    const fVal = esc(ablFmtVal(hasF ? f : m.fixed, m.unit));
+    items.push(
+      '<div class="abl-metric">' +
+        '<div class="abl-mhead">' +
+          '<span class="abl-mlbl">' + esc(m.label || 'Metric') + '</span>' +
+          (dTxt ? '<span class="abl-delta ' + dCls + '">' + esc(dTxt) + '</span>' : '') +
+        '</div>' +
+        '<div class="abl-bars">' +
+          (hasB ? '<div class="abl-barrow"><span class="abl-blbl">' + bLbl + '</span><div class="abl-track"><span class="abl-fill ' + bCls + '" style="width:' + bPct.toFixed(1) + '%"></span></div><span class="abl-bval">' + bVal + '</span></div>' : '') +
+          (hasF ? '<div class="abl-barrow"><span class="abl-blbl">' + fLbl + '</span><div class="abl-track"><span class="abl-fill ' + fCls + '" style="width:' + fPct.toFixed(1) + '%"></span></div><span class="abl-bval fixed">' + fVal + '</span></div>' : '') +
+        '</div>' +
+      '</div>'
+    );
+  }
+  return items.length ? '<div class="abl-metrics">' + items.join('') + '</div>' : '';
+}
+function renderAblationCurves(curves) {
+  if (!curves || typeof curves !== 'object' || !Array.isArray(curves.series) || !curves.series.length) return '';
+  const xRaw = Array.isArray(curves.x) ? curves.x : null;
+  const parsed = [];
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  const roleColors = {broken: 'var(--gap)', fixed: 'var(--proven)', neutral: 'var(--seen)'};
+  const fallbackColors = ['var(--seen)', 'var(--started)', 'var(--muted)'];
+  let fbIdx = 0;
+  for (const sr of curves.series) {
+    if (!sr || typeof sr !== 'object' || !Array.isArray(sr.y)) continue;
+    const pts = [];
+    for (let i = 0; i < sr.y.length; i++) {
+      const xv = xRaw && i < xRaw.length ? Number(xRaw[i]) : i;
+      const yv = Number(sr.y[i]);
+      if (isFinite(xv) && isFinite(yv)) {
+        pts.push([xv, yv]);
+        if (xv < minX) minX = xv;
+        if (xv > maxX) maxX = xv;
+        if (yv < minY) minY = yv;
+        if (yv > maxY) maxY = yv;
+      }
+    }
+    if (!pts.length) continue;
+    const role = sr.role === 'broken' || sr.role === 'fixed' || sr.role === 'neutral' ? sr.role : 'neutral';
+    const color = sr.role && roleColors[sr.role] ? roleColors[sr.role] : fallbackColors[(fbIdx++) % fallbackColors.length];
+    parsed.push({name: sr.name || role, role, color, dashed: role === 'broken', pts});
+  }
+  if (!parsed.length) return '';
+  if (maxX === minX) { minX -= 1; maxX += 1; }
+  if (maxY === minY) { minY -= 0.5; maxY += 0.5; }
+  const yPad = (maxY - minY) * 0.1;
+  const yLo = minY >= 0 ? Math.max(0, minY - yPad) : (minY - yPad);
+  const yHi = maxY + yPad;
+  const xSpan = maxX - minX, ySpan = Math.max(1e-9, yHi - yLo);
+  const W = 360, H = 150, L = 42, R = 46, T = 16, B = 28;
+  const pw = W - L - R, ph = H - T - B;
+  const sx = x => L + ((x - minX) / xSpan) * pw;
+  const sy = y => T + ((yHi - y) / ySpan) * ph;
+  const parts = [];
+  for (let i = 0; i <= 3; i++) {
+    const yv = yLo + (ySpan * i) / 3;
+    const yp = sy(yv).toFixed(1);
+    parts.push('<line x1="' + L + '" y1="' + yp + '" x2="' + (W - R) + '" y2="' + yp + '" stroke="var(--line)" stroke-width="1" stroke-opacity="0.7"/>');
+    parts.push('<text x="' + (L - 5) + '" y="' + (Number(yp) + 3.2).toFixed(1) + '" text-anchor="end" fill="var(--muted)" font-size="9.5" font-family="var(--mono)">' + esc(ablFmtNum(yv)) + '</text>');
+  }
+  parts.push('<line x1="' + L + '" y1="' + T + '" x2="' + L + '" y2="' + (H - B) + '" stroke="var(--line)" stroke-width="1"/>');
+  const xTicks = xRaw && xRaw.length >= 2 && xRaw.length <= 6
+    ? xRaw.map(Number).filter(isFinite)
+    : [minX, minX + xSpan / 2, maxX];
+  xTicks.forEach(xv => {
+    const xp = sx(xv).toFixed(1);
+    parts.push('<line x1="' + xp + '" y1="' + (H - B) + '" x2="' + xp + '" y2="' + (H - B + 3) + '" stroke="var(--line)" stroke-width="1"/>');
+    parts.push('<text x="' + xp + '" y="' + (H - B + 12) + '" text-anchor="middle" fill="var(--muted)" font-size="9.5" font-family="var(--mono)">' + esc(ablFmtNum(xv)) + '</text>');
+  });
+  if (curves.y_label) {
+    parts.push('<text x="' + L + '" y="10" text-anchor="start" fill="var(--muted)" font-size="9.5" font-family="var(--mono)">' + esc(curves.y_label) + '</text>');
+  }
+  if (curves.x_label) {
+    parts.push('<text x="' + (L + pw / 2).toFixed(1) + '" y="' + (H - 3) + '" text-anchor="middle" fill="var(--muted)" font-size="9.5" font-family="var(--mono)">' + esc(curves.x_label) + '</text>');
+  }
+  const endLabels = [];
+  parsed.forEach(sr => {
+    const ptsAttr = sr.pts.map(([x, y]) => sx(x).toFixed(1) + ',' + sy(y).toFixed(1)).join(' ');
+    const sw = sr.role === 'fixed' ? '2.4' : sr.dashed ? '2' : '1.8';
+    const da = sr.dashed ? ' stroke-dasharray="5 3"' : '';
+    parts.push('<polyline fill="none" stroke="' + sr.color + '" stroke-width="' + sw + '" stroke-linejoin="round" stroke-linecap="round"' + da + ' points="' + ptsAttr + '"/>');
+    const last = sr.pts[sr.pts.length - 1];
+    const lx = sx(last[0]), ly = sy(last[1]);
+    parts.push('<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="3" fill="' + sr.color + '"/>');
+    endLabels.push({y: ly, text: ablFmtNum(last[1]), color: sr.color});
+  });
+  endLabels.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < endLabels.length; i++) {
+    if (endLabels[i].y - endLabels[i - 1].y < 11) endLabels[i].y = endLabels[i - 1].y + 11;
+  }
+  endLabels.forEach(lb => {
+    const yClamped = Math.max(T + 4, Math.min(H - B, lb.y));
+    parts.push('<text x="' + (W - R + 5) + '" y="' + (yClamped + 3).toFixed(1) + '" text-anchor="start" fill="' + lb.color + '" font-size="9.5" font-weight="600" font-family="var(--mono)">' + esc(lb.text) + '</text>');
+  });
+  const svg = '<svg class="abl-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(curves.y_label || 'Ablation curves') + '">' + parts.join('') + '</svg>';
+  const legend = parsed.map(sr => {
+    const last = sr.pts[sr.pts.length - 1];
+    const cls = sr.dashed ? 'abl-swatch dash' : 'abl-swatch';
+    return '<span><i class="' + cls + '" style="background:' + sr.color + ';color:' + sr.color + '"></i>' + esc(sr.name) + ' <em>' + esc(ablFmtNum(last[1])) + '</em></span>';
+  }).join('');
+  return '<div class="abl-curves">' + svg + '<div class="abl-legend">' + legend + '</div></div>';
+}
+function renderAblationHeatmap(hm) {
+  if (!hm || typeof hm !== 'object' || !Array.isArray(hm.values) || !hm.values.length) return '';
+  const rows = hm.values.filter(r => Array.isArray(r) && r.length > 0);
+  if (!rows.length) return '';
+  const nRows = rows.length;
+  const nCols = Math.max(...rows.map(r => r.length));
+  if (!nCols) return '';
+  let minV = Infinity, maxV = -Infinity;
+  for (let r = 0; r < nRows; r++) {
+    for (let c = 0; c < rows[r].length; c++) {
+      const v = Number(rows[r][c]);
+      if (isFinite(v)) { if (v < minV) minV = v; if (v > maxV) maxV = v; }
+    }
+  }
+  if (!isFinite(minV)) return '';
+  const lo = minV < 0 ? minV : 0;
+  const hi = maxV > lo ? maxV : lo + 1;
+  const rowLbls = Array.isArray(hm.rows) ? hm.rows : [];
+  const colLbls = Array.isArray(hm.cols) ? hm.cols : [];
+  let maxRowChars = 1;
+  for (let r = 0; r < nRows; r++) maxRowChars = Math.max(maxRowChars, String(rowLbls[r] ?? r).length);
+  const rowW = Math.min(72, Math.max(26, maxRowChars * 7.2 + 12));
+  const cell = Math.min(34, Math.max(18, Math.floor(270 / Math.max(nCols, 4))));
+  const colH = 22;
+  const W = Math.round(rowW + nCols * cell + 8);
+  const H = Math.round(colH + nRows * cell + 6);
+  const showVals = cell >= 22 && nCols <= 12;
+  const parts = [];
+  for (let c = 0; c < nCols; c++) {
+    const lbl = String(colLbls[c] ?? c);
+    const cx = (rowW + c * cell + cell / 2).toFixed(1);
+    parts.push('<text x="' + cx + '" y="' + (colH - 6) + '" text-anchor="middle" fill="var(--muted)" font-size="10" font-family="var(--mono)">' + esc(lbl) + '</text>');
+  }
+  for (let r = 0; r < nRows; r++) {
+    const lbl = String(rowLbls[r] ?? r);
+    const ry = colH + r * cell;
+    parts.push('<text x="' + (rowW - 6).toFixed(1) + '" y="' + (ry + cell / 2 + 3.5).toFixed(1) + '" text-anchor="end" fill="var(--muted)" font-size="10" font-family="var(--mono)">' + esc(lbl) + '</text>');
+    for (let c = 0; c < nCols; c++) {
+      const raw = rows[r][c];
+      const v = Number(raw);
+      const ok = raw != null && isFinite(v);
+      const t = ok ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : 0;
+      const op = (0.06 + t * 0.86).toFixed(2);
+      const rx = (rowW + c * cell).toFixed(1);
+      parts.push('<rect x="' + rx + '" y="' + ry.toFixed(1) + '" width="' + cell + '" height="' + cell + '" rx="2" fill="var(--bg)"/>');
+      parts.push('<rect x="' + rx + '" y="' + ry.toFixed(1) + '" width="' + cell + '" height="' + cell + '" rx="2" fill="var(--seen)" fill-opacity="' + op + '" stroke="var(--line)" stroke-width="0.6"/>');
+      if (showVals && ok) {
+        const txt = Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2);
+        const tf = t > 0.55 ? '#ffffff' : 'var(--fg)';
+        parts.push('<text x="' + (rowW + c * cell + cell / 2).toFixed(1) + '" y="' + (ry + cell / 2 + 3.2).toFixed(1) + '" text-anchor="middle" fill="' + tf + '" font-size="9" font-family="var(--mono)">' + esc(txt) + '</text>');
+      }
+    }
+  }
+  const titleHtml = hm.title ? '<div class="abl-sublbl">' + esc(hm.title) + '</div>' : '';
+  const svg = '<svg class="abl-hm-svg" viewBox="0 0 ' + W + ' ' + H + '" style="max-width:' + W + 'px" role="img" aria-label="' + esc(hm.title || 'Heatmap') + '">' + parts.join('') + '</svg>';
+  return '<div class="abl-heatmap">' + titleHtml + '<div class="abl-hm-wrap">' + svg + '</div></div>';
+}
+function renderAblationCard(a) {
+  const card = el('div', 'abl-card');
+  const head = '<div class="abl-head"><div class="abl-title-row"><span class="abl-tag">Ablation</span><span class="abl-title">' + esc(a.title) + '</span></div>' +
+    (a.subtitle ? '<div class="abl-sub">' + esc(a.subtitle) + '</div>' : '') + '</div>';
+  const metricsHtml = renderAblationMetrics(a.metrics);
+  const curvesHtml = renderAblationCurves(a.curves);
+  const hmHtml = renderAblationHeatmap(a.heatmap);
+  const noteHtml = a.note ? '<div class="abl-note">' + esc(a.note) + '</div>' : '';
+  card.innerHTML = head + metricsHtml + curvesHtml + hmHtml + noteHtml;
+  return card;
+}
+function showAblationAndDebug(box, out, names) {
+  const {ablations, cleanOut} = parseAblations(out);
+  if (ablations.length) {
+    const wrap = el('div', 'abl-wrap');
+    ablations.forEach(a => wrap.appendChild(renderAblationCard(a)));
+    box.appendChild(wrap);
+  }
+  if (cleanOut) {
+    box.appendChild(el('span', 'label', 'Output'));
+    box.appendChild(el('pre', 'printed', esc(cleanOut)));
+  }
+  if (names && names.length) {
+    box.appendChild(el('span', 'label', 'Names your code set'));
+    const ul = el('ul', 'names');
+    names.forEach(x => ul.appendChild(el('li', null, '<code>' + esc(x[0]) + '</code><span>' + esc(x[1]) + '</span>')));
+    box.appendChild(ul);
+  }
+}
+window.showAblationAndDebug = showAblationAndDebug;
+window.showDebug = showAblationAndDebug;
 function showMac(card, n, s) {
   const box = card.querySelector('.mac'); box.innerHTML = '';
   const r = macResult(n, s);
@@ -134,7 +417,7 @@ function showMac(card, n, s) {
   fb.appendChild(el('span', 'label', 'Mac check · ' + new Date(r.at || RES[n].at).toLocaleString()));
   if (r.error) { fb.className = 'fb no'; fb.appendChild(el('b', null, 'Your code did not run on the Mac')); fb.appendChild(el('pre', 'trace', esc(r.error))); }
   else { const k = showChecks(fb, r.checks); fb.className = 'fb ' + (k > 0 && k === r.checks.length ? 'ok' : 'no'); }
-  showDebug(fb, r.out, r.names);
+  showAblationAndDebug(fb, r.out, r.names);
   if (r.code !== current(n, s)) fb.appendChild(el('span', 'muted', 'You changed the code after this check. Click Run checks to check it again.'));
   box.appendChild(fb);
 }
@@ -147,7 +430,7 @@ function showLocal(card, n, s) {
   fb.appendChild(el('span', 'label', 'Saved check · ' + new Date(r.at || RES[n].at).toLocaleString()));
   if (r.error) { fb.className = 'fb no'; fb.appendChild(el('b', null, 'Your code did not run')); fb.appendChild(el('pre', 'trace', esc(r.error))); }
   else { const k = showChecks(fb, r.checks); fb.className = 'fb ' + (k > 0 && k === r.checks.length ? 'ok' : 'no'); }
-  showDebug(fb, r.out, r.names);
+  showAblationAndDebug(fb, r.out, r.names);
   if (r.code !== current(n, s)) fb.appendChild(el('span', 'muted', 'You changed the code after this check. Click Run checks to check it again.'));
   box.appendChild(fb);
 }
@@ -902,7 +1185,7 @@ function card(v, s) {
       let pass = 0, total = 0;
       if (r.error) { box.className = 'fb no'; box.appendChild(el('b', null, 'Your code did not run')); box.appendChild(el('pre', 'trace', esc(r.error))); noteRun(n, s, 0, 0); }
       else { const k = showChecks(box, r.checks); pass = k; total = r.checks.length; box.className = 'fb ' + (k > 0 && k === total ? 'ok' : 'no'); noteRun(n, s, k, total); }
-      showDebug(box, r.out, r.names);
+      showAblationAndDebug(box, r.out, r.names);
       const res = Object.assign({}, r, {code: ta.value, at: new Date().toISOString(), pass, total});
       RES[n] = RES[n] || {}; RES[n].steps = Object.assign(RES[n].steps || {}, {[s.id]: res});
       saveResult(n, s.id, res);

@@ -793,5 +793,104 @@ class TestSignatureHints(unittest.TestCase):
         self.assertIn("decode(encoding='utf-8', errors='strict')", html)
 
 
+class TestAblationUI(unittest.TestCase):
+    def test_ablation_parsing_rendering_and_build(self) -> None:
+        html_path = ROOT / 'dist/app.html'
+        self.assertTrue(html_path.is_file(), 'dist/app.html must exist (run npm run build)')
+        html = html_path.read_text(encoding='utf-8')
+        self.assertLess(len(html.encode('utf-8')), int(1.80 * 1024 * 1024))
+        for needle in ('@@ABLATION@@', 'showAblationAndDebug', 'abl-card', 'abl-curves', 'abl-heatmap', 'viewBox="0 0 '):
+            self.assertIn(needle, html)
+
+        # Extract and execute the ablation functions from src/ui/app.js in Node with a minimal DOM shim
+        app_src = (ROOT / 'src/ui/app.js').read_text(encoding='utf-8')
+        start = app_src.index('function parseAblations(out)')
+        end = app_src.index('function showMac(card, n, s)')
+        snippet = app_src[start:end]
+
+        node_script = r'''
+const vm = require('vm');
+function makeEl(tag, cls, html) {
+  return {
+    tag, className: cls || '', innerHTML: html != null ? String(html) : '', children: [],
+    appendChild(c) { this.children.push(c); return c; },
+  };
+}
+function esc(s) { return String(s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]); }
+const ctx = {
+  el: makeEl, esc, window: {},
+  Math, Number, String, Array, Object, JSON, isFinite,
+};
+vm.runInNewContext(process.env.SNIPPET, ctx);
+
+// 1. Full ablation (metrics + curves + heatmap + note) + malformed line + normal stdout + XSS escape
+const payload = {
+  title: 'Residual scaling <check> & test',
+  subtitle: '12-layer block variance',
+  metrics: [
+    {label: 'Step latency', broken: 7.35, fixed: 2.61, unit: 'ms', better: 'low', broken_label: 'Naive', fixed_label: 'Fused', delta: '2.82x faster'},
+    {label: 'Throughput', broken: 120, fixed: 360, unit: 'tok/s', better: 'high'},
+    {label: 'Param delta', broken: 1.0, fixed: 1.02, unit: 'M', better: 'note'},
+  ],
+  curves: {
+    x_label: 'Layer', y_label: 'std(x)', x: [0, 4, 8, 12],
+    series: [
+      {name: 'Unscaled', role: 'broken', y: [1.0, 2.9, 4.1, 5.0]},
+      {name: 'Scaled', role: 'fixed', y: [1.0, 1.06, 1.12, 1.17]},
+    ],
+  },
+  heatmap: {
+    title: 'Cross-attention weights',
+    rows: ['F', 'i', 'r'],
+    cols: ['F', 'r', 's', 't'],
+    values: [[0.6, 0.2, 0.1, 0.1], [0.1, 0.5, 0.3, 0.1], [0.05, 0.15, 0.2, 0.6]],
+  },
+  note: 'Scaling by 1/sqrt(2N) keeps std near 1.0.',
+};
+const rawOut = [
+  'normal line 1',
+  '@@ABLATION@@' + JSON.stringify(payload),
+  '@@ABLATION@@{malformed json',
+  'normal line 2',
+].join('\n');
+
+const box = makeEl('div', 'fb');
+ctx.showAblationAndDebug(box, rawOut, [['x', 'tensor(3, 4)']]);
+
+// Card wrap must appear before Output label and <pre class="printed">
+if (box.children[0].className !== 'abl-wrap') throw new Error('Expected abl-wrap first');
+const cardHtml = box.children[0].children[0].innerHTML;
+if (!cardHtml.includes('Residual scaling &lt;check&gt; &amp; test')) throw new Error('Title not escaped');
+if (!cardHtml.includes('2.82x faster')) throw new Error('Explicit delta missing');
+if (!cardHtml.includes('3.00x higher')) throw new Error('Auto delta missing');
+if (!cardHtml.includes('viewBox="0 0 360 150"')) throw new Error('Curves viewBox missing');
+if (!cardHtml.includes('stroke-dasharray="5 3"')) throw new Error('Broken dashed curve missing');
+if (!cardHtml.includes('Cross-attention weights')) throw new Error('Heatmap title missing');
+if ((cardHtml.match(/<rect /g) || []).length !== 24) throw new Error('Expected 12*2 rects for 3x4 heatmap');
+
+const printedEl = box.children.find(c => c.className === 'printed');
+if (!printedEl) throw new Error('Expected printed element');
+if (printedEl.innerHTML.includes('@@ABLATION@@')) throw new Error('Raw @@ABLATION@@ leaked into printed');
+if (printedEl.innerHTML !== 'normal line 1\nnormal line 2') throw new Error('Unexpected printed: ' + printedEl.innerHTML);
+
+// 2. Only @@ABLATION@@ with empty optional arrays must not throw and must not emit empty <pre class="printed">
+const box2 = makeEl('div', 'fb');
+const emptyPayload = {title: 'Minimal', metrics: [], curves: {series: []}, heatmap: {values: []}};
+ctx.showAblationAndDebug(box2, '@@ABLATION@@' + JSON.stringify(emptyPayload), []);
+if (box2.children.some(c => c.className === 'printed')) throw new Error('Empty printed should be omitted');
+console.log('ABLATION_NODE_OK');
+'''
+        proc = subprocess.run(
+            ['node', '-e', node_script],
+            env={**os.environ, 'SNIPPET': snippet},
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f'Node ablation check failed:\n{proc.stderr}\n{proc.stdout}')
+        self.assertIn('ABLATION_NODE_OK', proc.stdout)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

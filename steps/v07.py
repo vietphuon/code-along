@@ -736,6 +736,149 @@ _chk('wei is 4 x 8 x 8', lambda: wei.shape == (4, 8, 8))
 _chk('out matches torch attention with a causal mask and no scaling', lambda: torch.allclose(out, F.scaled_dot_product_attention(query(x), key(x), value(x), is_causal=True, scale=1.0), atol=1e-5))
 ''')
 
+C4B_GIVEN = READ + SPLIT + '''
+T = 16
+n_embd = 32
+mask_id = vocab_size  # 65 = [MASK] token
+mid = T // 2
+
+def get_mlm_batch(split, B=64):
+    d = train_data if split == "train" else val_data
+    ix = torch.randint(len(d) - T, (B,))
+    x = torch.stack([d[i:i + T] for i in ix]).clone()
+    y = x[:, mid].clone()
+    x[:, mid] = mask_id
+    return x, y
+
+def get_lm_batch(split, B=64):
+    d = train_data if split == "train" else val_data
+    ix = torch.randint(len(d) - T - 1, (B,))
+    x = torch.stack([d[i:i + T] for i in ix])
+    y = torch.stack([d[i + 1:i + T + 1] for i in ix])
+    return x, y'''
+C4B_CODE = '''class AttentionHead(nn.Module):
+    """ one head of self-attention: Encoder (causal=False) or Decoder (causal=True) """
+
+    def __init__(self, head_size, block_size, causal=True):
+        super().__init__()
+        self.key = nn.Linear(n_embd, head_size, bias=False)
+        self.query = nn.Linear(n_embd, head_size, bias=False)
+        self.value = nn.Linear(n_embd, head_size, bias=False)
+        self.causal = causal
+        self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))
+        self.last_wei = None
+
+    def forward(self, x):
+        B, t, C = x.shape
+        k = self.key(x)
+        q = self.query(x)
+        wei = q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5
+        if self.causal:
+            wei = wei.masked_fill(self.tril[:t, :t] == 0, float("-inf"))
+        wei = F.softmax(wei, dim=-1)
+        self.last_wei = wei
+        v = self.value(x)
+        return wei @ v
+
+class TinyBlock(nn.Module):
+    def __init__(self, causal=True, extra_mask_tok=False):
+        super().__init__()
+        self.tok = nn.Embedding(vocab_size + (1 if extra_mask_tok else 0), n_embd)
+        self.pos = nn.Embedding(T, n_embd)
+        self.h1 = AttentionHead(n_embd // 2, T, causal=causal)
+        self.h2 = AttentionHead(n_embd // 2, T, causal=causal)
+        self.proj = nn.Linear(n_embd, n_embd)
+        self.ffwd = nn.Sequential(nn.Linear(n_embd, 64), nn.ReLU(), nn.Linear(64, n_embd))
+        self.ln1 = nn.LayerNorm(n_embd)
+        self.ln2 = nn.LayerNorm(n_embd)
+        self.head = nn.Linear(n_embd, vocab_size)
+
+    def forward(self, idx):
+        B, t = idx.shape
+        x = self.tok(idx) + self.pos(torch.arange(t, device=idx.device))
+        h = self.ln1(x)
+        x = x + self.proj(torch.cat([self.h1(h), self.h2(h)], dim=-1))
+        x = x + self.ffwd(self.ln2(x))
+        return self.head(x)
+
+def run_mlm(causal):
+    torch.manual_seed(1337)
+    m = TinyBlock(causal=causal, extra_mask_tok=True)
+    opt = torch.optim.AdamW(m.parameters(), lr=8e-3)
+    for _ in range(220):
+        xb, yb = get_mlm_batch("train", 64)
+        loss = F.cross_entropy(m(xb)[:, mid, :], yb)
+        opt.zero_grad(set_to_none=True); loss.backward(); opt.step()
+    with torch.no_grad():
+        torch.manual_seed(99)
+        xv, yv = get_mlm_batch("val", 512)
+        logits = m(xv)[:, mid, :]
+        return F.cross_entropy(logits, yv).item(), (logits.argmax(-1) == yv).float().mean().item() * 100.0
+
+def run_lm(causal):
+    torch.manual_seed(1337)
+    m = TinyBlock(causal=causal, extra_mask_tok=False)
+    opt = torch.optim.AdamW(m.parameters(), lr=8e-3)
+    for _ in range(180):
+        xb, yb = get_lm_batch("train", 64)
+        loss = F.cross_entropy(m(xb).view(-1, vocab_size), yb.view(-1))
+        opt.zero_grad(set_to_none=True); loss.backward(); opt.step()
+    with torch.no_grad():
+        torch.manual_seed(99)
+        xv, yv = get_lm_batch("val", 512)
+        logits = m(xv)
+        vloss = F.cross_entropy(logits.view(-1, vocab_size), yv.view(-1)).item()
+        last_loss = F.cross_entropy(logits[:, -1, :], yv[:, -1]).item()
+        return vloss, last_loss
+
+enc_loss, enc_acc = run_mlm(causal=False)
+dec_loss, dec_acc = run_mlm(causal=True)
+leak_loss, leak_last = run_lm(causal=False)
+honest_loss, honest_last = run_lm(causal=True)'''
+C4B_A1 = '''        if self.causal:
+            wei = wei.masked_fill(self.tril[:t, :t] == 0, float("-inf"))'''
+C4B_M1 = '        # your code: if self.causal is True, mask the upper triangle of wei with -inf'
+C4B_A2 = '''enc_loss, enc_acc = run_mlm(causal=False)
+dec_loss, dec_acc = run_mlm(causal=True)
+leak_loss, leak_last = run_lm(causal=False)
+honest_loss, honest_last = run_lm(causal=True)'''
+C4B_M2 = '# your code: run Part A (run_mlm) and Part B (run_lm) for Encoder (causal=False) vs Decoder (causal=True)'
+V.step(kind='mac', id='c4b', part='C', at='1:04:30', title='Encoder vs Decoder: deleting the tril mask on Tiny Shakespeare',
+  say='The only structural difference between an Encoder and a Decoder is one line: whether <code>tril</code> masks the future. Implement the <code>self.causal</code> switch, then compare Encoder (<code>causal=False</code>) vs Decoder (<code>causal=True</code>) on real Tiny Shakespeare: first on BERT-style masked-character restoration, then on next-token language modeling.',
+  given=C4B_GIVEN,
+  box=cut(cut(C4B_CODE, C4B_A1, C4B_M1), C4B_A2, C4B_M2),
+  blanks=[(C4B_M1, C4B_A1), (C4B_M2, C4B_A2)],
+  hint='Guard <code>wei = wei.masked_fill(self.tril[:t, :t] == 0, float("-inf"))</code> with <code>if self.causal:</code>. Then call <code>run_mlm</code> and <code>run_lm</code> with <code>causal=False</code> and <code>causal=True</code>.',
+  holes='''        if self.____:
+            wei = wei.masked_fill(self.tril[:t, :t] == ____, float("-inf"))
+
+enc_loss, enc_acc = run_mlm(causal=____)
+dec_loss, dec_acc = run_mlm(causal=____)
+leak_loss, leak_last = run_lm(causal=____)
+honest_loss, honest_last = run_lm(causal=____)''',
+  checks='''
+torch.manual_seed(0)
+_x = torch.randn(2, 8, n_embd)
+_hc = AttentionHead(16, T, causal=True); _hc(_x)
+_he = AttentionHead(16, T, causal=False); _he(_x)
+_chk('causal=True zeroes the upper triangle of wei, while causal=False attends bidirectionally', lambda: _hc.last_wei[0].triu(1).abs().max().item() < 1e-6 and _he.last_wei[0].triu(1).abs().max().item() > 0.05)
+_chk('Part A (masked-char): Encoder beats causal Decoder on held-out val loss and accuracy', lambda: enc_loss < dec_loss - 0.15 and enc_acc > dec_acc + 4.0)
+_chk('Part B (next-token LM): deleting tril cheats val loss (< 0.5) while causal stays honest (> 1.5)', lambda: leak_loss < 0.5 and honest_loss > 1.5)
+_chk('Part B (autoregressive): leaked model collapses at the last position where no t+1 exists', lambda: leak_last > honest_last + 0.15 and leak_last > leak_loss + 1.5)
+if all(_c[1] for _c in _out):
+    import json as _ab_json
+    print('@@ABLATION@@' + _ab_json.dumps({
+        "title": "Encoder vs Decoder: deleting tril",
+        "subtitle": "Real Tiny Shakespeare (vocab=65, n_embd=32)",
+        "metrics": [
+            {"label": "Masked-char val loss", "broken": round(dec_loss, 3), "fixed": round(enc_loss, 3), "unit": "", "better": "low", "broken_label": "Causal (tril)", "fixed_label": "Encoder (full)"},
+            {"label": "Masked-char accuracy", "broken": round(dec_acc, 1), "fixed": round(enc_acc, 1), "unit": "%", "better": "high", "broken_label": "Causal (tril)", "fixed_label": "Encoder (full)"},
+            {"label": "Next-token LM val loss", "broken": round(leak_loss, 3), "fixed": round(honest_loss, 3), "unit": "", "better": "note", "broken_label": "No tril (leaked!)", "fixed_label": "Causal (tril)"},
+        ],
+        "note": "Encoders delete tril to read future context; decoders must keep tril or next-token loss cheats by peeking ahead."
+    }, separators=(",", ":")))
+''')
+
 # ---------- Part D: position embeddings and one head ----------
 POS_MODEL = '''class BigramLanguageModel(nn.Module):
 
@@ -827,6 +970,145 @@ _ref = lambda x: F.scaled_dot_product_attention(h.query(x), h.key(x), h.value(x)
 _chk('a 4 x 8 x 32 input gives 4 x 8 x 16', lambda: h(_x).shape == (4, 8, 16))
 _chk('the output matches torch scaled causal attention', lambda: torch.allclose(h(_x), _ref(_x), atol=1e-5))
 _chk('a shorter input, T = 5, also matches', lambda: torch.allclose(h(_x[:, :5]), _ref(_x[:, :5]), atol=1e-5))
+''')
+
+D3B_GIVEN = READ + SPLIT + '''
+T_src, T_tgt = 14, 10
+n_embd = 32
+bos_id = vocab_size       # 65 = <BOS>
+mask_id = vocab_size + 1  # 66 = corrupted vowel
+_vowels = torch.zeros(vocab_size + 2, dtype=torch.bool)
+for _v in "aeiouAEIOU":
+    if _v in stoi:
+        _vowels[stoi[_v]] = True
+
+def get_restore_batch(split, B=64):
+    d = train_data if split == "train" else val_data
+    ix = torch.randint(len(d) - T_src, (B,))
+    raw = torch.stack([d[i:i + T_src] for i in ix])  # (B, 14)
+    src = raw.clone()
+    src[_vowels[src]] = mask_id                      # vowel-dropped source
+    tgt_y = raw[:, 2:2 + T_tgt].contiguous()         # (B, 10) clean middle target
+    bos = torch.full((B, 1), bos_id, dtype=torch.long)
+    tgt_in = torch.cat([bos, tgt_y[:, :-1]], dim=1)  # (B, 10) shifted right
+    return src, tgt_in, tgt_y
+
+class CausalSelfAttentionHead(nn.Module):
+    def __init__(self, head_size, block_size):
+        super().__init__()
+        self.key = nn.Linear(n_embd, head_size, bias=False)
+        self.query = nn.Linear(n_embd, head_size, bias=False)
+        self.value = nn.Linear(n_embd, head_size, bias=False)
+        self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))
+        self.last_wei = None
+
+    def forward(self, x):
+        B, T, C = x.shape
+        k, q, v = self.key(x), self.query(x), self.value(x)
+        wei = q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5
+        wei = wei.masked_fill(self.tril[:T, :T] == 0, float("-inf"))
+        wei = F.softmax(wei, dim=-1)
+        self.last_wei = wei
+        return wei @ v'''
+D3B_CODE = '''class CrossAttentionHead(nn.Module):
+    """ one head of encoder-decoder cross-attention: Q from decoder, K & V from encoder """
+
+    def __init__(self, head_size):
+        super().__init__()
+        self.query = nn.Linear(n_embd, head_size, bias=False)
+        self.key = nn.Linear(n_embd, head_size, bias=False)
+        self.value = nn.Linear(n_embd, head_size, bias=False)
+        self.last_wei = None
+
+    def forward(self, x_dec, x_enc):
+        q = self.query(x_dec)  # (B, T_tgt, hs)
+        k = self.key(x_enc)    # (B, T_src, hs)
+        v = self.value(x_enc)  # (B, T_src, hs)
+        wei = q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5  # (B, T_tgt, T_src)
+        wei = F.softmax(wei, dim=-1)  # rectangular, no tril mask
+        self.last_wei = wei
+        return wei @ v
+
+class EncDecRestoration(nn.Module):
+    """ 1-block Encoder-Decoder: causal self-attn -> unmasked cross-attn -> ffwd """
+
+    def __init__(self):
+        super().__init__()
+        self.tok = nn.Embedding(vocab_size + 2, n_embd)
+        self.pos_enc = nn.Embedding(T_src, n_embd)
+        self.pos_dec = nn.Embedding(T_tgt, n_embd)
+        self.enc_ln = nn.LayerNorm(n_embd)
+        self.enc_ff = nn.Sequential(nn.Linear(n_embd, 64), nn.ReLU(), nn.Linear(64, n_embd))
+        self.sa = CausalSelfAttentionHead(n_embd, T_tgt)
+        self.ca = CrossAttentionHead(n_embd)
+        self.ffwd = nn.Sequential(nn.Linear(n_embd, 64), nn.ReLU(), nn.Linear(64, n_embd))
+        self.ln1 = nn.LayerNorm(n_embd)
+        self.ln2 = nn.LayerNorm(n_embd)
+        self.ln3 = nn.LayerNorm(n_embd)
+        self.lm_head = nn.Linear(n_embd, vocab_size)
+
+    def encode(self, src):
+        x_enc = self.tok(src) + self.pos_enc(torch.arange(src.shape[1], device=src.device))
+        return x_enc + self.enc_ff(self.enc_ln(x_enc))
+
+    def forward(self, src, tgt_in, ablate_enc=False):
+        x_enc = torch.zeros(src.shape[0], src.shape[1], n_embd, device=src.device) if ablate_enc else self.encode(src)
+        x_dec = self.tok(tgt_in) + self.pos_dec(torch.arange(tgt_in.shape[1], device=tgt_in.device))
+        x_dec = x_dec + self.sa(self.ln1(x_dec))
+        x_dec = x_dec + self.ca(self.ln2(x_dec), x_enc)
+        x_dec = x_dec + self.ffwd(self.ln3(x_dec))
+        return self.lm_head(x_dec)'''
+D3B_ANS = '''        q = self.query(x_dec)  # (B, T_tgt, hs)
+        k = self.key(x_enc)    # (B, T_src, hs)
+        v = self.value(x_enc)  # (B, T_src, hs)
+        wei = q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5  # (B, T_tgt, T_src)
+        wei = F.softmax(wei, dim=-1)  # rectangular, no tril mask'''
+D3B_MARK = '        # your code: q from x_dec, k & v from x_enc, scaled rectangular wei (no tril), softmax'
+V.step(kind='mac', id='d3b', part='D', at='1:19:35', title='Cross-Attention: rectangular (B, T_tgt, T_src) Encoder-Decoder on Tiny Shakespeare',
+  say='In cross-attention, queries come from the decoder (<code>x_dec</code>, length <code>T_tgt=10</code>) while keys and values come from the encoder (<code>x_enc</code>, length <code>T_src=14</code>). Implement <code>CrossAttentionHead.forward</code> with scaled dot products and NO <code>tril</code> mask, then train the 1-block Encoder-Decoder on vowel-corrupted Tiny Shakespeare.',
+  given=D3B_GIVEN,
+  box=cut(D3B_CODE, D3B_ANS, D3B_MARK),
+  blanks=[(D3B_MARK, D3B_ANS)],
+  hint='Project <code>q</code> from <code>x_dec</code>, and both <code>k</code> and <code>v</code> from <code>x_enc</code>. Multiply <code>q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5</code> and apply <code>F.softmax(wei, dim=-1)</code> with no causal mask.',
+  holes='''        q = self.query(____)
+        k = self.key(____)
+        v = self.value(____)
+        wei = q @ k.transpose(-2, -1) * k.shape[-1] ** ____
+        wei = F.softmax(____, dim=-1)''',
+  checks='''
+torch.manual_seed(1337)
+_m = EncDecRestoration()
+_opt = torch.optim.AdamW(_m.parameters(), lr=8e-3)
+for _ in range(300):
+    _src, _tin, _ty = get_restore_batch("train", 64)
+    _loss = F.cross_entropy(_m(_src, _tin).view(-1, vocab_size), _ty.reshape(-1))
+    _opt.zero_grad(set_to_none=True); _loss.backward(); _opt.step()
+with torch.no_grad():
+    torch.manual_seed(99)
+    _sv, _tiv, _tyv = get_restore_batch("val", 256)
+    _val_trained = F.cross_entropy(_m(_sv, _tiv).view(-1, vocab_size), _tyv.reshape(-1)).item()
+    _val_ablated = F.cross_entropy(_m(_sv, _tiv, ablate_enc=True).view(-1, vocab_size), _tyv.reshape(-1)).item()
+    _ = _m(_sv[:1], _tiv[:1])
+    _sa_w = _m.sa.last_wei
+    _ca_w = _m.ca.last_wei
+    _future_mass = torch.triu(_ca_w[0, :, :T_tgt], diagonal=1).sum().item() + _ca_w[0, :, T_tgt:].sum().item()
+    _diag_hits = sum(abs(int(_ca_w[0, i].argmax().item()) - (i + 2)) <= 1 for i in range(T_tgt))
+_chk('cross-attention weights are rectangular (1, 10, 14) with every row summing to 1.0', lambda: _ca_w.shape == (1, T_tgt, T_src) and torch.allclose(_ca_w.sum(-1), torch.ones(1, T_tgt), atol=1e-5))
+_chk('causal self-attention stays lower-triangular while cross-attention reads future source positions j > i', lambda: _sa_w[0].triu(1).abs().max().item() < 1e-6 and _future_mass > 1.0)
+_chk('trained Encoder-Decoder val loss beats ablated (x_enc=0) baseline cleanly', lambda: _val_trained < 1.2 and _val_ablated > _val_trained + 1.5)
+_chk('cross-attention heatmap aligns along the diagonal across the 10x14 Shakespeare snippet', lambda: _diag_hits >= 7)
+if all(_c[1] for _c in _out):
+    import json as _ab_json
+    _hm = [[round(float(v), 2) for v in row] for row in _ca_w[0].tolist()]
+    print('@@ABLATION@@' + _ab_json.dumps({
+        "title": "Cross-Attention: rectangular (10, 14) restoration",
+        "subtitle": "Real Tiny Shakespeare vowel-dropped source (T_src=14 -> T_tgt=10)",
+        "metrics": [
+            {"label": "Restoration val loss", "broken": round(_val_ablated, 3), "fixed": round(_val_trained, 3), "unit": "", "better": "low", "broken_label": "Ablated (x_enc=0)", "fixed_label": "Cross-Attn (10x14)"}
+        ],
+        "heatmap": _hm,
+        "note": "Decoder queries (T_tgt=10) attend freely to all encoder keys (T_src=14) with no tril mask, forming a clean diagonal alignment."
+    }, separators=(",", ":")))
 ''')
 
 # ---------- Part D bridge: train 1-head self-attention ----------

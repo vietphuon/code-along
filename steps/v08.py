@@ -619,6 +619,202 @@ _chk('the training text takes fewer tokens than bytes', lambda: 0 < len(_tok.enc
 _chk("regex boundary blocks cross-chunk merge on 'the", lambda: _tok.encode_ordinary("'the") == [39, 116, 104, 101])
 ''')
 
+G2B_GIVEN = '''import os, regex as re, tiktoken
+
+def get_stats(ids, counts=None):
+    counts = {} if counts is None else counts
+    for pair in zip(ids, ids[1:]):
+        counts[pair] = counts.get(pair, 0) + 1
+    return counts
+
+def merge(ids, pair, idx):
+    newids = []
+    i = 0
+    while i < len(ids):
+        if i < len(ids) - 1 and ids[i] == pair[0] and ids[i + 1] == pair[1]:
+            newids.append(idx)
+            i += 2
+        else:
+            newids.append(ids[i])
+            i += 1
+    return newids
+
+GPT4_SPLIT_PATTERN = r"""'(?i:[sdmt]|ll|ve|re)|[^\\r\\n\\p{L}\\p{N}]?+\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]++[\\r\\n]*|\\s*[\\r\\n]|\\s+(?!\\S)|\\s+"""
+GPT4_PAT = re.compile(GPT4_SPLIT_PATTERN)
+PUNCT = set(".,!?;:")
+
+if os.path.exists("data/taylorswift.txt"):
+    with open("data/taylorswift.txt", encoding="utf-8") as _f:
+        _raw = _f.read()
+    _i = _raw.find("Taylor Alison Swift")
+    prose_ts = _raw[_i:_i + 4000] if _i >= 0 else _raw[:4000]
+else:
+    prose_ts = ("Taylor Alison Swift is an American singer-songwriter. "
+                "Her songwriting, artistry, and entrepreneurship have influenced the music industry. ") * 25
+
+_dog_sentences = "\\n".join([
+    "She adopted a dog. Next door lived another dog, a noisy dog! Who owns that dog?",
+    "Feed the dog. Walk the dog, brush the dog! Never forget the dog?",
+    "Watch that dog. Call the dog, pet the dog! Where is my dog?",
+    "I saw a dog. You saw a dog, we saw a dog! Did you see the dog?",
+    "A fast dog. A slow dog, a happy dog! Is it a good dog?",
+    "One brown dog. Two white dog, three black dog! Which dog?",
+    "Near the dog. Behind the dog, beside the dog! Under the dog?",
+    "My loyal dog. Her gentle dog, his clever dog! Whose dog?",
+])
+train_corpus = (_dog_sentences + "\\n") * 4 + prose_ts[:1200]
+
+py_code = """def train_bpe(text, vocab_size):
+    num_merges = vocab_size - 256
+    ids = list(text.encode("utf-8"))
+    merges = {}
+    for i in range(num_merges):
+        stats = {}
+        for pair in zip(ids, ids[1:]):
+            stats[pair] = stats.get(pair, 0) + 1
+        if not stats:
+            break
+        top_pair = max(stats, key=stats.get)
+        idx = 256 + i
+        new_ids = []
+        j = 0
+        while j < len(ids):
+            if j < len(ids) - 1 and ids[j] == top_pair[0] and ids[j + 1] == top_pair[1]:
+                new_ids.append(idx)
+                j += 2
+            else:
+                new_ids.append(ids[j])
+                j += 1
+        ids = new_ids
+        merges[top_pair] = idx
+    return merges
+"""
+
+ko_text = (
+    "안녕하세요 👋 오늘은 바이트 페어 인코딩(BPE) 토크나이저를 공부합니다! 🚀\\n"
+    "한국어 음절 하나는 UTF-8에서 3바이트를 차지하고, 이모지 👋🔥✨ 는 4바이트입니다.\\n"
+    "같은 문장이라도 영어보다 토큰 수가 훨씬 많이 늘어나므로 컨텍스트 창이 빨리 찹니다. 💡\\n"
+) * 4
+
+def train_naive_bpe(text, num_merges):
+    ids = list(text.encode("utf-8"))
+    vocab = {i: bytes([i]) for i in range(256)}
+    merges = {}
+    for i in range(num_merges):
+        stats = get_stats(ids)
+        pair = max(stats, key=stats.get)
+        idx = 256 + i
+        ids = merge(ids, pair, idx)
+        merges[pair] = idx
+        vocab[idx] = vocab[pair[0]] + vocab[pair[1]]
+    return merges, vocab'''
+
+G2B_CODE = '''def train_regex_bpe(text, num_merges):
+    chunks = [list(ch.encode("utf-8")) for ch in re.findall(GPT4_PAT, text)]
+    vocab = {i: bytes([i]) for i in range(256)}
+    merges = {}
+    for i in range(num_merges):
+        stats = {}
+        for ch in chunks:
+            get_stats(ch, stats)
+        pair = max(stats, key=stats.get)
+        idx = 256 + i
+        chunks = [merge(ch, pair, idx) for ch in chunks]
+        merges[pair] = idx
+        vocab[idx] = vocab[pair[0]] + vocab[pair[1]]
+    return merges, vocab
+
+def count_polluted(vocab):
+    total = 0
+    for idx, b in vocab.items():
+        if idx >= 256:
+            s = b.decode("utf-8", errors="ignore")
+            if any(c.isalpha() for c in s) and any(c in PUNCT for c in s):
+                total += 1
+    return total
+
+def compression_stats(text, enc):
+    n_bytes = len(text.encode("utf-8"))
+    n_tokens = len(enc.encode(text))
+    return n_bytes, n_tokens, n_bytes / n_tokens'''
+
+G2B_ANS1 = '''        stats = {}
+        for ch in chunks:
+            get_stats(ch, stats)
+        pair = max(stats, key=stats.get)
+        idx = 256 + i
+        chunks = [merge(ch, pair, idx) for ch in chunks]'''
+G2B_MARK1 = '        # your code: sum get_stats over all chunks, pick top pair, merge inside each chunk\n        return {}, vocab'
+G2B_ANS2 = '''    for idx, b in vocab.items():
+        if idx >= 256:
+            s = b.decode("utf-8", errors="ignore")
+            if any(c.isalpha() for c in s) and any(c in PUNCT for c in s):
+                total += 1'''
+G2B_MARK2 = '    # your code: count merged tokens (idx >= 256) with both a letter and punctuation in PUNCT\n    pass'
+G2B_ANS3 = '''    n_bytes = len(text.encode("utf-8"))
+    n_tokens = len(enc.encode(text))
+    return n_bytes, n_tokens, n_bytes / n_tokens'''
+G2B_MARK3 = '    # your code: return (n_bytes, n_tokens, bytes_per_token)\n    return 0, 1, 0.0'
+G2B_BOX = (
+    cut(G2B_CODE, G2B_ANS1, G2B_MARK1)
+    .replace(G2B_ANS2, G2B_MARK2)
+    .replace(G2B_ANS3, G2B_MARK3)
+)
+
+V.step(kind='mac', id='g2b', part='G', at='1:26:45', title='BPE regex pre-split pollution & real corpus compression',
+  say='Contrast naive byte-level BPE (<code>train_naive_bpe</code>) with regex pre-split BPE (<code>train_regex_bpe</code>) on real English prose, then measure compression ratios for <code>gpt2</code> vs <code>cl100k_base</code> across English prose, indented Python code, and Korean + emoji text.',
+  given=G2B_GIVEN,
+  box=G2B_BOX,
+  blanks=[(G2B_MARK1, G2B_ANS1), (G2B_MARK2, G2B_ANS2), (G2B_MARK3, G2B_ANS3)],
+  hint='Sum <code>get_stats(ch, stats)</code> across every chunk in <code>chunks</code>, pick <code>max(stats, key=stats.get)</code>, and apply <code>merge(ch, pair, idx)</code> per chunk so merges never cross regex boundaries. Decode each merged token with <code>errors="ignore"</code> to test <code>isalpha()</code> and membership in <code>PUNCT</code>.',
+  holes='''        stats = {}
+        for ch in ____:
+            get_stats(ch, ____)
+        pair = max(stats, key=____)
+        idx = 256 + i
+        chunks = [merge(ch, ____, ____) for ch in chunks]
+    ...
+        if idx >= ____:
+            s = b.decode("utf-8", errors="ignore")
+            if any(c.____() for c in s) and any(c in ____ for c in s):
+                total += 1
+    ...
+    n_bytes = len(text.____("utf-8"))
+    n_tokens = len(enc.____(text))
+    return n_bytes, n_tokens, ____ / ____''',
+  checks='''
+import json as _json
+_m_naive, _v_naive = train_naive_bpe(train_corpus, 45)
+_m_regex, _v_regex = train_regex_bpe(train_corpus, 45)
+_p_naive = count_polluted(_v_naive)
+_p_regex = count_polluted(_v_regex)
+_chk('train_regex_bpe learns all 45 merges', lambda: len(_m_regex) == 45 and len(_v_regex) == 301)
+_chk('naive BPE produces cross-boundary letter+punctuation polluted tokens (> 0)', lambda: _p_naive > 0)
+_chk('regex pre-split BPE produces 0 polluted letter+punctuation merges', lambda: _p_regex == 0 and count_polluted({256: b"dog.", 257: b"dog"}) == 1)
+_enc_g2 = tiktoken.get_encoding("gpt2")
+_enc_g4 = tiktoken.get_encoding("cl100k_base")
+_en_b, _en_t4, _en_r4 = compression_stats(prose_ts, _enc_g4)
+_py_b, _py_t2, _py_r2 = compression_stats(py_code, _enc_g2)
+_py_b4, _py_t4, _py_r4 = compression_stats(py_code, _enc_g4)
+_ko_b, _ko_t4, _ko_r4 = compression_stats(ko_text, _enc_g4)
+_chk('cl100k_base achieves > 2.5x compression over UTF-8 bytes on English prose', lambda: _en_b == len(prose_ts.encode("utf-8")) and _en_r4 > 2.5)
+_chk('cl100k_base uses strictly fewer tokens than gpt2 on indented Python code', lambda: 0 < _py_t4 < _py_t2)
+_chk('Korean + emoji UTF-8 byte expansion lowers compression vs English prose', lambda: _ko_b > len(ko_text) and 1.0 < _ko_r4 < _en_r4)
+if all(_r[1] for _r in _out):
+    _ab = {
+        "title": "BPE regex pre-split & real compression",
+        "subtitle": "Pollution count + effective context across 3 domains",
+        "metrics": [
+            {"label": "Cross-boundary polluted merges", "broken": int(_p_naive), "fixed": int(_p_regex), "unit": " tokens", "better": "low", "broken_label": "Naive BPE", "fixed_label": "Regex BPE"},
+            {"label": "Python tokens (gpt2 vs cl100k)", "broken": int(_py_t2), "fixed": int(_py_t4), "unit": " toks", "better": "low", "broken_label": "gpt2", "fixed_label": "cl100k_base"},
+            {"label": "English bytes/token", "broken": 1.0, "fixed": round(float(_en_r4), 2), "unit": "x", "better": "high", "broken_label": "UTF-8 bytes", "fixed_label": "cl100k_base"},
+            {"label": "Korean+emoji bytes/token", "broken": 1.0, "fixed": round(float(_ko_r4), 2), "unit": "x", "better": "high", "broken_label": "UTF-8 bytes", "fixed_label": "cl100k_base"},
+        ],
+        "note": "Regex pre-splitting blocks punctuation pollution and cl100k_base collapses Python indentation into far fewer tokens.",
+    }
+    print("@@ABLATION@@" + _json.dumps(_ab, separators=(",", ":")))
+''')
+
 G_REGISTER = '''
     def register_special_tokens(self, special_tokens):
         self.special_tokens = special_tokens
