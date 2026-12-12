@@ -258,7 +258,7 @@ class TestMcpServer(unittest.TestCase):
                 by_name = {t['name']: t for t in tl}
                 self.assertIn('open_code_along', by_name)
                 self.assertEqual(by_name['open_code_along']['_meta']['ui']['resourceUri'], 'ui://code-along/app.html')
-                for app_only in ('db_get', 'db_status', 'db_update', 'db_set', 'run_step', 'start_train_job', 'poll_train_job', 'cancel_train_job', 'colab_usage', 'get_meme', 'get_chapter_bundle', 'open_obsidian'):
+                for app_only in ('db_get', 'db_status', 'db_update', 'db_set', 'run_step', 'start_train_job', 'poll_train_job', 'extend_train_job', 'finish_train_job', 'cancel_train_job', 'colab_usage', 'get_meme', 'get_chapter_bundle', 'open_obsidian'):
                     self.assertEqual(by_name[app_only]['_meta']['ui']['visibility'], ['app'])
 
                 rlist = rpc(30, 'resources/list')['result']['resources'][0]
@@ -615,6 +615,182 @@ class TestMissionControl(unittest.TestCase):
                 th.join(timeout=2.0)
                 self.assertEqual(m_retry_kill.call_count, 2)
                 self.assertTrue(any('Wake-retry unassigned gpu-l4-s-wake-777' in ln for ln in job['logs']))
+
+    def test_soft_stop_extend_finish_and_checkpoint_resume(self) -> None:
+        # 1. Verify live ETA projection, over_cap warning, and live extend_train_job
+        mgr = runner.TrainJobManager()
+        now = time.time()
+        fake_job = {
+            'id': 'tr_eta1',
+            'video': 'v07',
+            'step': 'i6',
+            'code': '',
+            'backend': 'colab',
+            'gpu': 'L4',
+            'device': 'cuda (NVIDIA L4)',
+            'phase': 'training',
+            'status': 'running',
+            'started_at': now - 250.0,
+            'finished_at': None,
+            'max_secs': 900,
+            'fresh_run': False,
+            'finish_requested': False,
+            'drive_mounted': True,
+            'control_path': None,
+            'session_name': None,
+            'colab_cfg_path': None,
+            'ticks': [
+                {'step': 0, 'max_iters': 5000, 'train': 4.2, 'val': 4.2, 'elapsed': 35.0},
+                {'step': 500, 'max_iters': 5000, 'train': 1.8, 'val': 1.9, 'elapsed': 135.0},
+            ],
+            'sample': None,
+            'logs': [],
+            'result': None,
+            'error': '',
+            'proc': None,
+            'cancel_requested': False,
+            'timed_out': False,
+            'colab_usage': None,
+            'cu': None,
+        }
+        mgr._jobs['tr_eta1'] = fake_job
+        snap1 = mgr.poll('tr_eta1')
+        self.assertTrue(snap1['over_cap'])
+        self.assertGreater(snap1['projected_total_secs'], 900)
+
+        snap2 = mgr.extend('tr_eta1', add_secs=900)
+        self.assertEqual(snap2['max_secs'], 1800)
+        self.assertFalse(snap2['over_cap'])
+
+        snap3 = mgr.finish('tr_eta1')
+        self.assertTrue(snap3['finish_requested'])
+
+        # 2. Real PyTorch soft-stop + atomic checkpoint save + resume + arch-mismatch guard
+        v7 = runner.get_video('v07')
+        s_d4 = next(x for x in v7.steps if x['id'] == 'd4')
+        fast_code = (
+            s_d4['ref']
+            .replace('max_iters = 5000', 'max_iters = 25')
+            .replace('eval_interval = 500', 'eval_interval = 10')
+            .replace('eval_iters = 200', 'eval_iters = 2')
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            ckpt_p = pathlib.Path(tmp) / 'v07_d4_last.pt'
+            mgr_real = runner.TrainJobManager()
+
+            def _wait_done(job_id: str, timeout: float = 30.0) -> dict:
+                end = time.time() + timeout
+                while time.time() < end:
+                    st = mgr_real.poll(job_id)
+                    if st['status'] != 'running':
+                        return st
+                    time.sleep(0.1)
+                raise AssertionError('Local training job did not finish in time')
+
+            # Run 1: soft-stop triggers at step 10 -> saves checkpoint & exits cleanly with sample
+            j1 = mgr_real.start(
+                'v07',
+                'd4',
+                fast_code,
+                extra_env={
+                    'CODEALONG_CKPT_PATH': str(ckpt_p),
+                    'CODEALONG_SOFT_DEADLINE_EPOCH': str(time.time() - 1.0),
+                },
+                backend='local',
+            )
+            st1 = _wait_done(j1['job_id'])
+            self.assertEqual(st1['status'], 'done')
+            self.assertEqual(st1['result']['error'], '')
+            self.assertIsNotNone(st1['sample'])
+            self.assertTrue(ckpt_p.is_file())
+            self.assertTrue(any('Graceful stop (soft safety deadline)' in ln for ln in st1['logs']))
+
+            # Run 2: auto-resumes from step 10 and finishes to step 24
+            j2 = mgr_real.start(
+                'v07',
+                'd4',
+                fast_code,
+                extra_env={'CODEALONG_CKPT_PATH': str(ckpt_p)},
+                backend='local',
+            )
+            st2 = _wait_done(j2['job_id'])
+            self.assertEqual(st2['status'], 'done')
+            self.assertEqual(st2['result']['error'], '')
+            self.assertTrue(any('[ckpt] Resumed from step 10' in ln for ln in st2['logs']))
+
+            # Run 3: changed architecture (n_embd = 16) safely ignores mismatched checkpoint
+            changed_code = fast_code.replace('n_embd = 32', 'n_embd = 16')
+            # First write a non-finished checkpoint at step 10 so resume is attempted
+            j3a = mgr_real.start(
+                'v07',
+                'd4',
+                fast_code,
+                extra_env={
+                    'CODEALONG_CKPT_PATH': str(ckpt_p),
+                    'CODEALONG_SOFT_DEADLINE_EPOCH': str(time.time() - 1.0),
+                },
+                backend='local',
+                fresh_run=True,
+            )
+            _wait_done(j3a['job_id'])
+            j3b = mgr_real.start(
+                'v07',
+                'd4',
+                changed_code,
+                extra_env={'CODEALONG_CKPT_PATH': str(ckpt_p)},
+                backend='local',
+            )
+            st3b = _wait_done(j3b['job_id'])
+            self.assertEqual(st3b['status'], 'done')
+            self.assertEqual(st3b['result']['error'], '')
+            self.assertTrue(any('Architecture changed' in ln for ln in st3b['logs']))
+
+
+class TestSignatureHints(unittest.TestCase):
+    def test_sigs_cover_bytes_encode_decode_and_args(self) -> None:
+        sigs = json.loads((ROOT / 'steps/sigs.json').read_text(encoding='utf-8'))
+
+        # .decode covers bytes.decode and tiktoken.Encoding.decode with parameter contracts
+        dec = {where: (sig, desc, args) for where, sig, desc, args in sigs['.decode']}
+        self.assertIn('bytes', dec)
+        self.assertIn('Encoding', dec)
+        self.assertEqual(dec['bytes'][0], "decode(encoding='utf-8', errors='strict')")
+        self.assertTrue(any(a.startswith('errors:') and "'replace'" in a for a in dec['bytes'][2]))
+
+        # .encode covers str.encode and tiktoken.Encoding.encode with parameter contracts
+        enc = {where: (sig, desc, args) for where, sig, desc, args in sigs['.encode']}
+        self.assertIn('str', enc)
+        self.assertIn('Encoding', enc)
+        self.assertEqual(enc['str'][0], "encode(encoding='utf-8', errors='strict')")
+        self.assertTrue(any(a.startswith('encoding:') for a in enc['str'][2]))
+        self.assertTrue(any(a.startswith('allowed_special') for a in enc['Encoding'][2]))
+
+        # .join covers both str.join and bytes.join with examples
+        join = {where: (sig, desc, args) for where, sig, desc, args in sigs['.join']}
+        self.assertIn('str', join)
+        self.assertIn('bytes', join)
+        self.assertTrue(any('Example:' in a for a in join['bytes'][2]))
+
+        # Supplemented tiktoken & bytes entries have descriptions and arg contracts
+        for key in ('tiktoken.get_encoding', 'tiktoken.Encoding', 'bytes', 're.findall', 're.split'):
+            self.assertIn(key, sigs)
+            where, sig, desc, args = sigs[key][0]
+            self.assertTrue(desc, f'{key} missing description')
+            self.assertTrue(args, f'{key} missing arg contracts')
+
+        # Common builtins seeded even when not in reference answers
+        for key in ('chr', 'ord', 'sorted', '.replace', '.split'):
+            self.assertIn(key, sigs)
+
+        # No broken leading '/' artifacts left after removing self
+        for key, entries in sigs.items():
+            for _, sig, _, _ in entries:
+                self.assertNotIn('(/', sig, f'{key} has dangling positional-only slash: {sig}')
+
+        # Built dist/app.html embeds updated SIGS table
+        html = (ROOT / 'dist/app.html').read_text(encoding='utf-8')
+        self.assertIn('iterable_of_bytes', html)
+        self.assertIn("decode(encoding='utf-8', errors='strict')", html)
 
 
 if __name__ == '__main__':

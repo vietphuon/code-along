@@ -649,7 +649,7 @@ class TrainJobManager:
                 cur = self._jobs.get(self._active_job_id)
                 if cur and cur['status'] == 'running':
                     raise RuntimeError(
-                        f"Training job {cur['video']}:{cur['step']} is already running ({cur['backend']}). "
+                        f"Training job {cur['video']}:{cur['step']} is already running ({cur['backend']}, job_id: {cur['id']}). "
                         'Cancel it or wait for it to finish.'
                     )
             job: dict[str, Any] = {

@@ -125,14 +125,33 @@ def load_videos() -> list[dict]:
     return videos
 
 
+EXTRA_SIG_NAMES = (
+    'all', 'any', 'bytearray', 'bytes', 'chr', 'dict', 'enumerate', 'filter',
+    'float', 'getattr', 'hasattr', 'int', 'isinstance', 'len', 'list', 'map',
+    'max', 'min', 'open', 'ord', 'print', 'range', 'reversed', 'set', 'sorted',
+    'str', 'sum', 'tuple', 'zip',
+    '.append', '.count', '.decode', '.encode', '.endswith', '.extend', '.find',
+    '.get', '.items', '.join', '.keys', '.lower', '.pop', '.replace', '.sort',
+    '.split', '.splitlines', '.startswith', '.strip', '.update', '.upper',
+    '.values',
+)
+
+
 def load_sigs(videos: list[dict], refresh: bool = False) -> dict:
     sigs_path = STEPS_DIR / 'sigs.json'
     if refresh or not sigs_path.is_file():
         texts = []
         for v in videos:
             for s in v['steps']:
-                texts.extend([s.get('given', ''), s.get('box', ''), s.get('answer', '')])
-        sigs = ca_lib.sig_table(ca_lib.sig_names(texts))
+                texts.extend([
+                    s.get('given', ''),
+                    s.get('box', ''),
+                    s.get('answer', ''),
+                    s.get('hint', ''),
+                    s.get('holes', ''),
+                ])
+        names = sorted(set(ca_lib.sig_names(texts)) | set(EXTRA_SIG_NAMES))
+        sigs = ca_lib.sig_table(names)
         sigs_path.write_text(json.dumps(sigs, sort_keys=True, ensure_ascii=False) + '\n', encoding='utf-8')
         return sigs
     return json.loads(sigs_path.read_text(encoding='utf-8'))

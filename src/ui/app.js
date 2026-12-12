@@ -18,7 +18,7 @@ function formatColabUsage(u) {
   const bal = u.balance != null ? u.balance.toFixed(2) + ' units' : 'balance ?';
   const mtd = u.ledger && u.ledger.mtd_runs ? ' · ' + Number(u.ledger.mtd_cu_spent || 0).toFixed(2) + ' CU MTD (' + u.ledger.mtd_runs + 'r)' : '';
   const act = u.active != null ? u.active + ' active VM' + (u.active === 1 ? '' : 's') : 'active ?';
-  const cap = u.max_secs ? Math.round(u.max_secs / 60) + 'm cap' : '15m cap';
+  const cap = u.max_secs ? Math.round(u.max_secs / 60) + 'm default' : '30m default';
   return bal + mtd + ' · ' + act + ' · ' + cap + ' · auto-kill';
 }
 function formatCuSpent(cu) {
@@ -449,13 +449,17 @@ function card(v, s) {
   c.appendChild(tdet);
   let selectedBackend = isTrain && tm.default_backend === 'colab' ? 'colab' : 'local';
   let selectedGpu = (isTrain && tm.default_gpu) || 'T4';
+  let selectedCapSecs = 1800;
+  let freshRun = false;
   const runBtnLabel = () => {
     if (!isTrain) return 'Run checks';
-    if (selectedBackend === 'colab') return 'Run on Colab ' + selectedGpu + ' (auto-kill)';
+    if (selectedBackend === 'colab') return 'Run on Colab ' + selectedGpu + ' (' + Math.round(selectedCapSecs / 60) + 'm cap)';
     return 'Run training (~' + fmtWall(tm.est_secs) + ')';
   };
   let computeBar = null;
   let gpuSel = null;
+  let capSel = null;
+  let freshLbl = null;
   if (isTrain) {
     computeBar = el('div', 'tr-compute');
     const seg = el('div', 'tr-seg');
@@ -471,11 +475,25 @@ function card(v, s) {
       if (g === selectedGpu) opt.selected = true;
       gpuSel.appendChild(opt);
     });
+    capSel = el('select', 'tr-gpu');
+    capSel.setAttribute('aria-label', 'Colab safety cap');
+    [[900, '15m cap'], [1800, '30m cap'], [3600, '60m cap']].forEach(([sec, lbl]) => {
+      const opt = document.createElement('option');
+      opt.value = String(sec);
+      opt.textContent = lbl;
+      if (sec === selectedCapSecs) opt.selected = true;
+      capSel.appendChild(opt);
+    });
+    freshLbl = el('label', 'tr-fresh', '<input type="checkbox"> Fresh run');
+    freshLbl.title = 'Unchecked: auto-resume matching Google Drive checkpoint if found';
+    freshLbl.querySelector('input').addEventListener('change', e => { freshRun = !!e.target.checked; });
     const balBadge = el('span', 'tr-colab-bal', esc(formatColabUsage(COLAB_USAGE)));
     const syncComputeUi = () => {
       bLocal.classList.toggle('on', selectedBackend === 'local');
       bColab.classList.toggle('on', selectedBackend === 'colab');
       gpuSel.hidden = selectedBackend !== 'colab';
+      capSel.hidden = selectedBackend !== 'colab';
+      freshLbl.hidden = selectedBackend !== 'colab';
       balBadge.hidden = selectedBackend !== 'colab';
       go.textContent = runBtnLabel();
       if (selectedBackend === 'colab') refreshColabUsage(false);
@@ -483,7 +501,8 @@ function card(v, s) {
     bLocal.addEventListener('click', () => { selectedBackend = 'local'; syncComputeUi(); });
     bColab.addEventListener('click', () => { selectedBackend = 'colab'; syncComputeUi(); });
     gpuSel.addEventListener('change', () => { selectedGpu = gpuSel.value; go.textContent = runBtnLabel(); });
-    computeBar.append(seg, gpuSel, balBadge);
+    capSel.addEventListener('change', () => { selectedCapSecs = Number(capSel.value) || 1800; go.textContent = runBtnLabel(); });
+    computeBar.append(seg, gpuSel, capSel, freshLbl, balBadge);
     c.appendChild(computeBar);
     if (selectedBackend === 'colab') refreshColabUsage(false);
   }
@@ -491,13 +510,19 @@ function card(v, s) {
   const go = el('button', null, runBtnLabel()); go.type = 'button';
   if (isTrain && computeBar) {
     gpuSel.hidden = selectedBackend !== 'colab';
+    capSel.hidden = selectedBackend !== 'colab';
+    freshLbl.hidden = selectedBackend !== 'colab';
     computeBar.querySelector('.tr-colab-bal').hidden = selectedBackend !== 'colab';
   }
+  const extendBtn = isTrain ? el('button', 'extendbtn', '+15m Extend') : null;
+  if (extendBtn) { extendBtn.type = 'button'; extendBtn.hidden = true; }
+  const finishBtn = isTrain ? el('button', 'finishbtn', 'Finish & Grade Now') : null;
+  if (finishBtn) { finishBtn.type = 'button'; finishBtn.hidden = true; }
   const cancelBtn = isTrain ? el('button', 'cancelbtn', 'Cancel run') : null;
   if (cancelBtn) { cancelBtn.type = 'button'; cancelBtn.hidden = true; }
   const hb = el('button', 'hintbtn', RUNG[0]); hb.type = 'button';
   const reset = el('button', null, 'Reset to starter'); reset.type = 'button';
-  if (cancelBtn) row.append(go, cancelBtn, hb, reset);
+  if (cancelBtn) row.append(go, extendBtn, finishBtn, cancelBtn, hb, reset);
   else row.append(go, hb, reset);
   if (window.__CA_BRIDGE__ && window.__CA_BRIDGE__.canUpdateContext()) {
     const ask = el('button', 'chatbtn', 'Send to chat'); ask.type = 'button';
@@ -544,9 +569,10 @@ function card(v, s) {
     head.appendChild(refLbl);
     const prog = el('div', 'trprog');
     const progRow = el('div', 'trprog-row', '<span class="tr-st">' + (selectedBackend === 'colab' ? 'Ready to rent ephemeral Colab ' + esc(selectedGpu) + ' GPU' : 'Ready to train locally on M1') + '</span><span class="tr-el">0.0s</span>');
+    const etaWarn = el('div', 'tr-etawarn'); etaWarn.hidden = true;
     const bar = el('div', 'trbar', '<span></span>');
     const logBox = el('div', 'trlog'); logBox.hidden = true;
-    prog.append(progRow, bar, logBox);
+    prog.append(progRow, etaWarn, bar, logBox);
     const chartBox = el('div', 'trchart');
     const sampBox = el('div', 'trsamples');
     const ladderBox = el('div', 'trladder');
@@ -598,6 +624,32 @@ function card(v, s) {
     c._trainPanel = trainPanel;
     c._redrawTrain = redrawPanel;
     TRAIN_REDRAW.push(redrawPanel);
+    if (extendBtn) {
+      extendBtn.addEventListener('click', async () => {
+        if (!activeJobId || !window.__CA_BRIDGE__ || typeof window.__CA_BRIDGE__.extendTrainJob !== 'function') return;
+        extendBtn.disabled = true;
+        extendBtn.textContent = 'Extending…';
+        try {
+          const r = await window.__CA_BRIDGE__.extendTrainJob(activeJobId, 900);
+          if (r && r.job && r.job.max_secs) {
+            extendBtn.textContent = '+15m (now ' + Math.round(r.job.max_secs / 60) + 'm)';
+          } else {
+            extendBtn.textContent = '+15m Extend';
+          }
+        } catch (e) {
+          extendBtn.textContent = '+15m Extend';
+        }
+        setTimeout(() => { extendBtn.disabled = false; extendBtn.textContent = '+15m Extend'; }, 1500);
+      });
+    }
+    if (finishBtn) {
+      finishBtn.addEventListener('click', async () => {
+        if (!activeJobId || !window.__CA_BRIDGE__ || typeof window.__CA_BRIDGE__.finishTrainJob !== 'function') return;
+        finishBtn.disabled = true;
+        finishBtn.textContent = 'Finishing & grading…';
+        try { await window.__CA_BRIDGE__.finishTrainJob(activeJobId); } catch (e) {}
+      });
+    }
     if (cancelBtn) {
       cancelBtn.addEventListener('click', async () => {
         if (!activeJobId || !window.__CA_BRIDGE__) return;
@@ -608,15 +660,25 @@ function card(v, s) {
     }
   }
 
+  const hideRunBtns = () => {
+    if (extendBtn) { extendBtn.hidden = true; extendBtn.disabled = false; extendBtn.textContent = '+15m Extend'; }
+    if (finishBtn) { finishBtn.hidden = true; finishBtn.disabled = false; finishBtn.textContent = 'Finish & Grade Now'; }
+    if (cancelBtn) { cancelBtn.hidden = true; cancelBtn.disabled = false; cancelBtn.textContent = 'Cancel run'; }
+    const ew = trainPanel && trainPanel.querySelector('.tr-etawarn');
+    if (ew) ew.hidden = true;
+  };
+
   // an error in a run shows in the card and never leaves the button off
   go.addEventListener('click', () => (isTrain ? runTrain() : runIt()).catch(e => {
     out.appendChild(el('div', 'fb no', 'The page hit an error: ' + esc(String(e && e.message || e))));
     go.disabled = false;
-    if (cancelBtn) { cancelBtn.hidden = true; cancelBtn.disabled = false; cancelBtn.textContent = 'Cancel run'; }
+    hideRunBtns();
     activeJobId = null;
   }));
 
-  async function runTrain() {
+  const jobStorageKey = 'ca-active-job-' + n + ':' + s.id;
+
+  async function runTrain(reattachJobId) {
     const B = window.__CA_BRIDGE__;
     if (!B || typeof B.startTrainJob !== 'function') {
       out.innerHTML = ''; out.appendChild(el('div', 'fb no', 'Live training runner is not available here.'));
@@ -628,37 +690,82 @@ function card(v, s) {
     liveTicks = []; liveSample = null;
     const stEl = trainPanel.querySelector('.tr-st');
     const elEl = trainPanel.querySelector('.tr-el');
-    const runBackend = selectedBackend;
-    const runGpu = selectedGpu;
+    const etaWarn = trainPanel.querySelector('.tr-etawarn');
+    let runBackend = selectedBackend;
+    let runGpu = selectedGpu;
     const bar = trainPanel.querySelector('.trbar');
     const fill = bar.querySelector('span');
     const logBox = trainPanel.querySelector('.trlog');
     bar.className = 'trbar'; fill.style.width = '2%';
-    stEl.textContent = runBackend === 'colab' ? ('Renting ephemeral Colab ' + runGpu + ' VM…') : 'Starting PyTorch on M1…';
+    if (etaWarn) etaWarn.hidden = true;
+    stEl.textContent = reattachJobId
+      ? ('Reconnecting to live job ' + reattachJobId + '…')
+      : (runBackend === 'colab' ? ('Renting ephemeral Colab ' + runGpu + ' VM…') : 'Starting PyTorch on M1…');
     elEl.textContent = '0.0s';
     logBox.hidden = false; logBox.textContent = '';
 
-    const started = await B.startTrainJob({
-      video: 'v' + String(n).padStart(2, '0'),
-      step: s.id,
-      code: ta.value,
-      backend: runBackend,
-      gpu: runGpu,
-    });
-    if (started.off) {
-      bar.className = 'trbar no'; fill.style.width = '100%';
-      stEl.textContent = 'Could not start training';
-      out.appendChild(el('div', 'fb no', '<b>Training did not start</b><span>' + esc(started.off) + '</span>'));
-      go.disabled = false;
-      return;
-    }
-    let job = started.job;
-    activeJobId = job.job_id || null;
-    if (cancelBtn && activeJobId && job.status === 'running') {
-      cancelBtn.hidden = false; cancelBtn.disabled = false;
-      cancelBtn.textContent = runBackend === 'colab' ? 'Cancel & kill VM' : 'Cancel run';
+    let job = null;
+    if (reattachJobId) {
+      const polled = await B.pollTrainJob(reattachJobId);
+      if (polled.off || !polled.job) {
+        bar.className = 'trbar no'; fill.style.width = '100%';
+        stEl.textContent = 'Could not reconnect';
+        out.appendChild(el('div', 'fb no', '<b>Reconnect failed</b><span>' + esc(polled.off || 'Job not found') + '</span>'));
+        go.disabled = false;
+        return;
+      }
+      job = polled.job;
+      if (job.backend) runBackend = job.backend;
+      if (job.gpu) runGpu = job.gpu;
+    } else {
+      const started = await B.startTrainJob({
+        video: 'v' + String(n).padStart(2, '0'),
+        step: s.id,
+        code: ta.value,
+        backend: runBackend,
+        gpu: runGpu,
+        max_secs: runBackend === 'colab' ? selectedCapSecs : undefined,
+        fresh_run: runBackend === 'colab' ? freshRun : false,
+      });
+      if (started.off) {
+        const matchId = String(started.off).match(/tr_[0-9a-f]{6,}/i);
+        let savedId = '';
+        try { savedId = localStorage.getItem(jobStorageKey) || ''; } catch (e) {}
+        const candidateId = (matchId && matchId[0]) || (/already running/i.test(started.off) ? savedId : '');
+        if (candidateId) {
+          return runTrain(candidateId);
+        }
+        bar.className = 'trbar no'; fill.style.width = '100%';
+        stEl.textContent = 'Could not start training';
+        const errBox = el('div', 'fb no', '<b>Training did not start</b><span>' + esc(started.off) + '</span>');
+        if (/already running/i.test(started.off)) {
+          const reconRow = el('div', 'row');
+          const inp = document.createElement('input');
+          inp.type = 'text'; inp.placeholder = 'tr_... job id'; inp.className = 'tr-gpu';
+          const rbtn = el('button', 'finishbtn', 'Reconnect live job'); rbtn.type = 'button';
+          rbtn.addEventListener('click', () => { const id = inp.value.trim(); if (id) runTrain(id); });
+          reconRow.append(inp, rbtn);
+          errBox.appendChild(reconRow);
+        }
+        out.appendChild(errBox);
+        go.disabled = false;
+        return;
+      }
+      job = started.job;
     }
 
+    activeJobId = job.job_id || reattachJobId || null;
+    if (activeJobId) { try { localStorage.setItem(jobStorageKey, activeJobId); } catch (e) {} }
+    if (activeJobId && job.status === 'running') {
+      if (extendBtn && runBackend === 'colab') { extendBtn.hidden = false; extendBtn.disabled = false; extendBtn.textContent = '+15m Extend'; }
+      if (finishBtn) { finishBtn.hidden = false; finishBtn.disabled = false; finishBtn.textContent = 'Finish & Grade Now'; }
+      if (cancelBtn) {
+        cancelBtn.hidden = false; cancelBtn.disabled = false;
+        cancelBtn.textContent = runBackend === 'colab' ? 'Cancel & kill VM' : 'Cancel run';
+      }
+    }
+
+    let pollMisses = 0;
     while (job && job.status === 'running' && activeJobId) {
       liveTicks = job.ticks || [];
       if (job.sample) liveSample = job.sample;
@@ -674,28 +781,45 @@ function card(v, s) {
         stEl.textContent = 'Step ' + last.step + '/' + last.max_iters + ' · train ' + last.train.toFixed(4) + vl + ' · ' + devLabel;
       } else if (runBackend === 'colab') {
         if (job.phase === 'provisioning') stEl.textContent = 'Renting ephemeral Colab ' + runGpu + ' VM…';
-        else if (job.phase === 'uploading') stEl.textContent = 'Staging dataset onto Colab ' + runGpu + '…';
+        else if (job.phase === 'uploading') stEl.textContent = 'Mounting Drive & staging dataset on Colab ' + runGpu + '…';
         else stEl.textContent = 'Running on ' + devLabel + ' (first eval)…';
       } else {
         stEl.textContent = 'Running on M1 MPS (warming up / first eval)…';
       }
-      elEl.textContent = (job.elapsed || 0).toFixed(1) + 's';
+      const etaTxt = job.eta_remaining_secs != null ? (' · ETA ~' + fmtWall(job.eta_remaining_secs)) : '';
+      const capTxt = runBackend === 'colab' && job.max_secs ? (' · ' + Math.round(job.max_secs / 60) + 'm cap') : '';
+      elEl.textContent = (job.elapsed || 0).toFixed(1) + 's' + etaTxt + capTxt;
+      if (etaWarn) {
+        if (job.over_cap && !job.finish_requested) {
+          etaWarn.hidden = false;
+          etaWarn.textContent = 'Pace projects ~' + fmtWall(job.projected_total_secs) + ' total (> ' + Math.round((job.max_secs || 1800) / 60) + 'm cap) — click +15m Extend or Finish & Grade Now (soft-stop will still save & grade automatically).';
+        } else {
+          etaWarn.hidden = true;
+        }
+      }
       if (job.logs && job.logs.length) {
         logBox.textContent = job.logs.join('\n');
         logBox.scrollTop = logBox.scrollHeight;
       }
       c._redrawTrain();
-      await new Promise(r => setTimeout(r, 800));
+      await new Promise(r => setTimeout(r, pollMisses ? 2000 : 1200));
       const polled = await B.pollTrainJob(activeJobId);
       if (polled.off) {
-        job = {status: 'done', result: {error: polled.off, checks: [], pass: 0, total: 0, secs: job.elapsed || 0}};
-        break;
+        pollMisses++;
+        stEl.textContent = 'Connection hiccup (' + pollMisses + '/20) — reconnecting to ' + activeJobId + '…';
+        if (pollMisses >= 20) {
+          job = {status: 'done', result: {error: 'Lost UI connection after 20 retries (' + polled.off + '). Job ' + activeJobId + ' may still be running — click Reconnect.', checks: [], pass: 0, total: 0, secs: job.elapsed || 0}};
+          break;
+        }
+        continue;
       }
+      pollMisses = 0;
       job = polled.job;
     }
 
+    if (pollMisses < 20) { try { localStorage.removeItem(jobStorageKey); } catch (e) {} }
     activeJobId = null;
-    if (cancelBtn) { cancelBtn.hidden = true; cancelBtn.disabled = false; cancelBtn.textContent = 'Cancel run'; }
+    hideRunBtns();
     liveTicks = (job && job.ticks) || liveTicks;
     if (job && job.sample) liveSample = job.sample;
     if (job && job.logs && job.logs.length) { logBox.textContent = job.logs.join('\n'); logBox.scrollTop = logBox.scrollHeight; }

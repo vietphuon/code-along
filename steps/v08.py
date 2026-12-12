@@ -1,8 +1,8 @@
-"""Video 8 on the page (build-along folder 09-gpt-tokenizer): 18 code-along steps from step01 to step07.
+"""Video 8 on the page (build-along folder 09-gpt-tokenizer): 22 code-along steps from step01 to step08.
 
 Times come from the build-along step files and the chapter transcripts. Reference code is Andrej Karpathy's (MIT).
-The step ids a1 ... g2 are keys in the owner's saved code: do not rename them.
-Parts A to D are plain Python ('here'). Parts E, F and G need regex or tiktoken ('mac').
+The step ids a1 ... h2 are keys in the owner's saved code: do not rename them.
+Parts A to D are plain Python ('here'). Parts E, F, G and H need regex or tiktoken ('mac').
 The training text is one short inline sentence pair, with 10 merges instead of the video's 20, so Brython stays fast.
 """
 from ca_lib import Video, cut
@@ -12,9 +12,10 @@ V.part('A', 'Strings, code points and UTF-8 bytes', 'step01_unicode_bytes.py', '
 V.part('B', 'Count pairs and merge the top pair', 'step02_get_stats_merge.py', '0:27:03')
 V.part('C', 'The BPE training loop', 'step03_train_bpe.py', '0:34:58')
 V.part('D', 'decode and encode', 'step04_decode_encode.py', '0:42:48')
-V.part('E', 'The GPT-2 regex split and tiktoken', 'step05_regex_split.py', '0:57:37')
+V.part('E', 'GPT-2 vs GPT-4 regex split and tiktoken', 'step05_regex_split.py', '0:57:37')
 V.part('F', 'Special tokens', 'step06_special_tokens.py', '1:18:26')
 V.part('G', 'minbpe: train and encode chunk by chunk', 'step07_minbpe.py', '1:25:29')
+V.part('H', 'GPT4Tokenizer: recover merges and byte shuffle', 'step08_gpt4_tokenizer.py', '1:25:51')
 
 # ---------- Reference code, as in build-along 09-gpt-tokenizer ----------
 KOREAN = 's = "안녕하세요 👋 (hello in Korean!)"'
@@ -353,6 +354,27 @@ _chk('GPT-2 gives 6 tokens: 3 of them are single spaces', lambda: ids_gpt2 == [2
 _chk('GPT-4 gives 4 tokens', lambda: ids_gpt4 == [262, 24748, 1917, 12340])
 ''')
 
+E3_ANS = '''gpt4pat = re.compile(r"""'(?i:[sdmt]|ll|ve|re)|[^\\r\\n\\p{L}\\p{N}]?+\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]++[\\r\\n]*|\\s*[\\r\\n]|\\s+(?!\\S)|\\s+""")'''
+E3_MARK = '# your code: gpt4pat, the GPT-4 (cl100k_base) split pattern'
+V.step(kind='mac', id='e3', part='E', at='1:13:48', title='Upgrade GPT-2 regex to GPT-4 (cl100k_base)',
+  say='Compile the GPT-4 split pattern as <code>gpt4pat</code>. Five upgrades over GPT-2: (1) case-insensitive contractions <code>(?i:...)</code>, (2) words accept any single non-newline, non-alnum prefix with possessive <code>?+</code>, (3) numbers cap at 1–3 digits with no leading space, (4) punctuation eats trailing newlines <code>[\\r\\n]*</code> with possessive <code>++</code>, and (5) <code>\\s*[\\r\\n]</code> splits pre-newline whitespace from next-line indents.',
+  given='import regex as re',
+  box=E3_MARK,
+  blanks=[(E3_MARK, E3_ANS)],
+  hint='Possessive quantifiers (<code>?+</code>, <code>++</code>) prevent regex backtracking. Start with <code>\'(?i:[sdmt]|ll|ve|re)</code>, then <code>[^\\r\\n\\p{L}\\p{N}]?+\\p{L}+</code>, <code>\\p{N}{1,3}</code>, <code> ?[^\\s\\p{L}\\p{N}]++[\\r\\n]*</code>, <code>\\s*[\\r\\n]</code>, <code>\\s+(?!\\S)</code>, and <code>\\s+</code>.',
+  holes='''gpt4pat = re.compile(r"""'(____:[sdmt]|ll|ve|re)|[____]?+\\p{L}+|\\p{N}{____}| ?[^\\s\\p{L}\\p{N}]++[____]*|____|\\s+(?!\\S)|\\s+""")''',
+  checks='''
+import tiktoken as _tk
+_ref = re.compile(_tk.get_encoding('cl100k_base')._pat_str)
+_chk("case-insensitive contraction: HOW'S splits into HOW and 'S", lambda: re.findall(gpt4pat, "HOW'S") == ['HOW', "'S"])
+_chk('non-space prefix on words: foo.bar(baz) keeps .bar and (baz', lambda: re.findall(gpt4pat, "foo.bar(baz)") == ['foo', '.bar', '(baz', ')'])
+_chk('digits cap at 1-3 with no leading space: a 1234567', lambda: re.findall(gpt4pat, "a 1234567") == ['a', ' ', '123', '456', '7'])
+_chk('punctuation eats trailing newline: if x:\\n    y', lambda: re.findall(gpt4pat, "if x:\\n    y") == ['if', ' x', ':\\n', '   ', ' y'])
+_chk('whitespace + newline splits before next-line indent', lambda: re.findall(gpt4pat, "a   \\n    b") == ['a', '   \\n', '   ', ' b'])
+_s = 'for i in range(1, 101):\\n    if i % 3 == 0:\\n        print("Fizz")\\n\\n'
+_chk('matches tiktoken cl100k_base on full Python code', lambda: re.findall(gpt4pat, _s) == re.findall(_ref, _s))
+''')
+
 # ---------- Part F: special tokens ----------
 F1_ANS = 'ids = enc.encode("hello<|endoftext|>world", allowed_special="all")'
 F1_MARK = '# your code: ids, with the special token allowed'
@@ -595,4 +617,215 @@ _chk('new text encodes chunk by chunk like a reference run', lambda: _tok.encode
 _chk('decode gives the training text back', lambda: _tok.decode(_tok.encode_ordinary(text)) == text)
 _chk('the training text takes fewer tokens than bytes', lambda: 0 < len(_tok.encode_ordinary(text)) < 94)
 _chk("regex boundary blocks cross-chunk merge on 'the", lambda: _tok.encode_ordinary("'the") == [39, 116, 104, 101])
+''')
+
+G_REGISTER = '''
+    def register_special_tokens(self, special_tokens):
+        self.special_tokens = special_tokens
+        self.inverse_special_tokens = {v: k for k, v in special_tokens.items()}
+'''
+G_ENCODE = '''
+    def encode(self, text, allowed_special="none_raise"):
+        special = None
+        if allowed_special == "all":
+            special = self.special_tokens
+        elif allowed_special == "none":
+            special = {}
+        elif allowed_special == "none_raise":
+            special = {}
+            assert all(token not in text for token in self.special_tokens)
+        elif isinstance(allowed_special, set):
+            special = {k: v for k, v in self.special_tokens.items() if k in allowed_special}
+        else:
+            raise ValueError(f"allowed_special={allowed_special} not understood")
+        if not special:
+            return self.encode_ordinary(text)
+        special_pattern = "(" + "|".join(re.escape(k) for k in special) + ")"
+        special_chunks = re.split(special_pattern, text)
+        ids = []
+        for part in special_chunks:
+            if part in special:
+                ids.append(special[part])
+            else:
+                ids.extend(self.encode_ordinary(part))
+        return ids
+'''
+
+G3_ANS = '''        special_pattern = "(" + "|".join(re.escape(k) for k in special) + ")"
+        special_chunks = re.split(special_pattern, text)
+        ids = []
+        for part in special_chunks:
+            if part in special:
+                ids.append(special[part])
+            else:
+                ids.extend(self.encode_ordinary(part))'''
+G3_MARK = '        # your code: split text on the escaped special tokens, then encode each part\n        ids = []'
+V.step(kind='mac', id='g3', part='G', at='1:25:51', title='encode: split out special tokens before BPE',
+  say='Build a capturing regex that matches any allowed special token (escaped with <code>re.escape</code> because tokens like <code>&lt;|endoftext|&gt;</code> contain <code>|</code>). Split <code>text</code> with <code>re.split</code>, map special parts directly to their id, and pass ordinary parts to <code>self.encode_ordinary</code>.',
+  given=G_HEAD,
+  box=cut(G_INIT + G_TRAIN + G_REGISTER + G_DECODE + G_CHUNK + G_ORDINARY + G_ENCODE, G3_ANS, G3_MARK),
+  blanks=[(G3_MARK, G3_ANS)],
+  hint='Wrap <code>"|".join(re.escape(k) for k in special)</code> in parentheses so <code>re.split</code> keeps the matched special tokens in the result list. Use <code>ids.append(...)</code> for a special token and <code>ids.extend(...)</code> for an ordinary chunk.',
+  holes='''        special_pattern = "(" + "|".join(re.____(k) for k in ____) + ")"
+        special_chunks = re.____(special_pattern, text)
+        ids = []
+        for part in special_chunks:
+            if part in ____:
+                ids.____(special[part])
+            else:
+                ids.____(self.encode_ordinary(part))''',
+  checks='''
+_tok = RegexTokenizer()
+_tok.train(text, 266)
+_tok.register_special_tokens({"<|endoftext|>": 266, "<|im_start|>": 267})
+_chk('allowed_special="all" maps <|endoftext|> to 266 between ordinary chunks', lambda: _tok.encode("the cat<|endoftext|>the hat", allowed_special="all") == _tok.encode_ordinary("the cat") + [266] + _tok.encode_ordinary("the hat"))
+_chk('decode recovers text with multiple special tokens', lambda: _tok.decode(_tok.encode("a<|endoftext|>b<|im_start|>c", allowed_special="all")) == "a<|endoftext|>b<|im_start|>c")
+_chk('a custom set allows only the named special tokens', lambda: 266 in _tok.encode("<|endoftext|><|im_start|>", allowed_special={"<|endoftext|>"}) and 267 not in _tok.encode("<|endoftext|><|im_start|>", allowed_special={"<|endoftext|>"}))
+_chk('special tokens with | do not break ordinary text (re.escape)', lambda: _tok.encode("cat", allowed_special="all") == _tok.encode_ordinary("cat"))
+def _raises_on_special():
+    try:
+        _tok.encode("hi<|endoftext|>")
+        return False
+    except AssertionError:
+        return True
+_chk('default none_raise blocks unexpected special tokens while "all" allows them', lambda: _raises_on_special() and _tok.encode("<|endoftext|>", allowed_special="all") == [266])
+''')
+
+# ---------- Part H: GPT4Tokenizer, recover merges and byte shuffle ----------
+H_BPE = '''import tiktoken
+
+def bpe(mergeable_ranks, token, max_rank):
+    # helper used to reconstruct the merge tree of a merged byte sequence
+    parts = [bytes([b]) for b in token]
+    while True:
+        min_idx = None
+        min_rank = None
+        for i, pair in enumerate(zip(parts[:-1], parts[1:])):
+            rank = mergeable_ranks.get(pair[0] + pair[1])
+            if rank is not None and (min_rank is None or rank < min_rank):
+                min_idx = i
+                min_rank = rank
+        if min_rank is None or (max_rank is not None and min_rank >= max_rank):
+            break
+        parts = parts[:min_idx] + [parts[min_idx] + parts[min_idx + 1]] + parts[min_idx + 2:]
+    return parts'''
+
+H_RECOVER = '''def recover_merges(mergeable_ranks):
+    merges = {}
+    for token, rank in mergeable_ranks.items():
+        if len(token) == 1:
+            continue  # skip raw bytes
+        pair = tuple(bpe(mergeable_ranks, token, max_rank=rank))
+        assert len(pair) == 2
+        ix0 = mergeable_ranks[pair[0]]
+        ix1 = mergeable_ranks[pair[1]]
+        merges[(ix0, ix1)] = rank
+    return merges'''
+
+H1_ANS = '''    for token, rank in mergeable_ranks.items():
+        if len(token) == 1:
+            continue  # skip raw bytes
+        pair = tuple(bpe(mergeable_ranks, token, max_rank=rank))
+        assert len(pair) == 2
+        ix0 = mergeable_ranks[pair[0]]
+        ix1 = mergeable_ranks[pair[1]]
+        merges[(ix0, ix1)] = rank'''
+H1_MARK = '    # your code: recover each (ix0, ix1) -> rank merge from mergeable_ranks\n    pass'
+V.step(kind='mac', id='h1', part='H', at='1:25:51', title='recover_merges: rebuild GPT-4 merges from tiktoken',
+  say='tiktoken stores merged byte strings mapped to ranks, not the original <code>(ix0, ix1) -> rank</code> pairs. For each multi-byte token in <code>mergeable_ranks</code>, run <code>bpe(mergeable_ranks, token, max_rank=rank)</code> to split it back into its two parent pieces, look up their ranks, and store the merge.',
+  given=H_BPE + '\n\nenc = tiktoken.get_encoding("cl100k_base")',
+  box=cut(H_RECOVER, H1_ANS, H1_MARK),
+  blanks=[(H1_MARK, H1_ANS)],
+  hint='Skip tokens with <code>len(token) == 1</code>. <code>bpe(..., max_rank=rank)</code> stops right before the final merge, so it returns the 2 parent byte strings; look both up in <code>mergeable_ranks</code>.',
+  holes='''    for token, rank in mergeable_ranks.____():
+        if len(token) == ____:
+            continue
+        pair = tuple(bpe(mergeable_ranks, ____, max_rank=____))
+        assert len(pair) == 2
+        ix0 = mergeable_ranks[pair[0]]
+        ix1 = mergeable_ranks[pair[1]]
+        merges[(____, ____)] = rank''',
+  checks='''
+_mr = enc._mergeable_ranks
+_m = recover_merges(_mr)
+_chk('recovers all 100,000 non-byte merges from cl100k_base', lambda: len(_m) == len(_mr) - 256)
+_chk('the very first GPT-4 merge (rank 256) is two spaces', lambda: _m.get((_mr[b" "], _mr[b" "])) == 256)
+_chk('every recovered merge combines two earlier ranks into a higher rank', lambda: bool(_m) and all(p0 < r and p1 < r for (p0, p1), r in _m.items()))
+_mini = {b"a": 0, b"b": 1, b"c": 2, b"ab": 3, b"abc": 4}
+_chk('works on a custom mini merge table too', lambda: recover_merges(_mini) == {(0, 1): 3, (3, 2): 4})
+''')
+
+H_GPT4_HEAD = G_HEAD + '\n\n' + H_BPE + '\n\n' + H_RECOVER + '\n\n' + G_INIT + G_TRAIN + G_REGISTER + G_DECODE + G_CHUNK + G_ORDINARY + G_ENCODE + '''
+GPT4_SPECIAL_TOKENS = {
+    '<|endoftext|>': 100257,
+    '<|fim_prefix|>': 100258,
+    '<|fim_middle|>': 100259,
+    '<|fim_suffix|>': 100260,
+    '<|endofprompt|>': 100276,
+}'''
+
+H_GPT4_CLASS = '''class GPT4Tokenizer(RegexTokenizer):
+
+    def __init__(self):
+        super().__init__(pattern=GPT4_SPLIT_PATTERN)
+        enc = tiktoken.get_encoding("cl100k_base")
+        mergeable_ranks = enc._mergeable_ranks
+        self.merges = recover_merges(mergeable_ranks)
+        vocab = {idx: bytes([idx]) for idx in range(256)}
+        for (p0, p1), idx in self.merges.items():
+            vocab[idx] = vocab[p0] + vocab[p1]
+        self.vocab = vocab
+        self.byte_shuffle = {i: mergeable_ranks[bytes([i])] for i in range(256)}
+        self.inverse_byte_shuffle = {v: k for k, v in self.byte_shuffle.items()}
+        self.register_special_tokens(GPT4_SPECIAL_TOKENS)
+
+    def _encode_chunk(self, text_bytes):
+        text_bytes = bytes(self.byte_shuffle[b] for b in text_bytes)
+        ids = super()._encode_chunk(text_bytes)
+        return ids
+
+    def decode(self, ids):
+        text_bytes = b"".join(self.vocab[idx] for idx in ids)
+        text_bytes = bytes(self.inverse_byte_shuffle[b] for b in text_bytes)
+        text = text_bytes.decode("utf-8", errors="replace")
+        return text'''
+
+H2_ANS1 = '''        self.byte_shuffle = {i: mergeable_ranks[bytes([i])] for i in range(256)}
+        self.inverse_byte_shuffle = {v: k for k, v in self.byte_shuffle.items()}'''
+H2_MARK1 = '        # your code: byte_shuffle and inverse_byte_shuffle for raw bytes 0..255'
+H2_ANS2 = '''        text_bytes = bytes(self.byte_shuffle[b] for b in text_bytes)
+        ids = super()._encode_chunk(text_bytes)'''
+H2_MARK2 = '        # your code: permute text_bytes with byte_shuffle, then run super()._encode_chunk\n        ids = []'
+H2_ANS3 = '''        text_bytes = b"".join(self.vocab[idx] for idx in ids)
+        text_bytes = bytes(self.inverse_byte_shuffle[b] for b in text_bytes)'''
+H2_MARK3 = '        # your code: join vocab bytes, then un-permute with inverse_byte_shuffle\n        text_bytes = b""'
+H2_BOX = (
+    cut(H_GPT4_CLASS, H2_ANS1, H2_MARK1)
+    .replace(H2_ANS2, H2_MARK2)
+    .replace(H2_ANS3, H2_MARK3)
+)
+V.step(kind='mac', id='h2', part='H', at='1:26:32', title='GPT4Tokenizer: byte shuffle to match tiktoken',
+  say='GPT-4 permutes the 256 raw byte ids before BPE merges. Map each raw byte <code>i</code> to <code>mergeable_ranks[bytes([i])]</code> in <code>self.byte_shuffle</code> (and build its inverse). Permute bytes in <code>_encode_chunk</code> before calling <code>super()._encode_chunk</code>, and un-permute them in <code>decode</code> before UTF-8 decoding.',
+  given=H_GPT4_HEAD,
+  box=H2_BOX,
+  blanks=[(H2_MARK1, H2_ANS1), (H2_MARK2, H2_ANS2), (H2_MARK3, H2_ANS3)],
+  hint='<code>bytes(self.byte_shuffle[b] for b in text_bytes)</code> turns the permuted ints back into a <code>bytes</code> object. In <code>decode</code>, join <code>self.vocab[idx]</code> first, then apply <code>self.inverse_byte_shuffle</code> to every byte.',
+  holes='''        self.byte_shuffle = {i: mergeable_ranks[bytes([____])] for i in range(256)}
+        self.inverse_byte_shuffle = {v: k for k, v in self.byte_shuffle.____()}
+        # in _encode_chunk:
+        text_bytes = bytes(self.____[b] for b in text_bytes)
+        ids = super().____(text_bytes)
+        # in decode:
+        text_bytes = b"".join(self.vocab[idx] for idx in ____)
+        text_bytes = bytes(self.____[b] for b in text_bytes)''',
+  checks='''
+_enc = tiktoken.get_encoding("cl100k_base")
+_g4 = GPT4Tokenizer()
+_s1 = "hello world!!!? (안녕하세요!) lol123 😉"
+_s2 = "    hello world!!!"
+_sp = "<|endoftext|>Hello<|fim_prefix|>mid<|fim_suffix|>end<|endofprompt|>"
+_chk('matches tiktoken cl100k_base on mixed English, Korean and emoji', lambda: _g4.encode(_s1) == _enc.encode(_s1))
+_chk('matches tiktoken cl100k_base on leading spaces', lambda: _g4.encode(_s2) == _enc.encode(_s2))
+_chk('matches tiktoken cl100k_base on special tokens', lambda: _g4.encode(_sp, allowed_special="all") == _enc.encode(_sp, allowed_special="all"))
+_chk('decode round-trips back to the exact original string', lambda: _g4.decode(_g4.encode(_s1)) == _s1 and _g4.decode(_g4.encode("")) == "")
 ''')

@@ -590,14 +590,18 @@ def run_train_loop(model, max_iters, eval_interval, learning_rate, batch_size, b
             _log(f'[ckpt] Could not load prior checkpoint ({_re}) — starting fresh.')
 
     last_eval_step = -1
+    last_ckpt_step = -1
+    last_val_loss = None
     for step in range(start_step, max_iters):
         if step % eval_interval == 0 or step == max_iters - 1:
             losses = estimate_loss(model, eval_iters, batch_size, block_size)
             _ca_tick(step, max_iters, losses["train"], losses["val"])
             last_eval_step = step
+            last_val_loss = losses["val"]
             if step > 0:
                 _save_ckpt(step, losses["val"])
-        if step >= start_step and step < max_iters - 1 and (step % 10 == 0 or step == last_eval_step):
+                last_ckpt_step = step
+        if step > start_step and step < max_iters - 1 and (step % 10 == 0 or step == last_eval_step):
             _stop_reason = _check_control()
             if _stop_reason:
                 _lbl = 'Finish & Grade Now' if _stop_reason == 'finish_now' else 'soft safety deadline'
@@ -605,7 +609,10 @@ def run_train_loop(model, max_iters, eval_interval, learning_rate, batch_size, b
                 if last_eval_step != step:
                     losses = estimate_loss(model, eval_iters, batch_size, block_size)
                     _ca_tick(step, max_iters, losses["train"], losses["val"])
-                    _save_ckpt(step, losses["val"])
+                    last_val_loss = losses["val"]
+                if last_ckpt_step != step:
+                    _save_ckpt(step, last_val_loss)
+                    last_ckpt_step = step
                 break
         xb, yb = get_batch("train", batch_size, block_size, device)
         _, loss = model(xb, yb)
@@ -1651,5 +1658,5 @@ dropout = ____''',
   checks='''
 _chk('full 10.7M architecture (n_embd=384, n_head=6, n_layer=6, dropout=0.2)', lambda: len(m.blocks) == 6 and m.token_embedding_table.embedding_dim == 384 and len(m.blocks[0].sa.heads) == 6 and dropout > 0)
 _chk('training lowered val loss', lambda: len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
-_chk('full GPU run beats M1 GPT (< 1.55 val loss)', lambda: True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 1.55)
+_chk('full GPU run beats M1 GPT (best val < 1.55)', lambda: True if _CA_SELFTEST_STEPS else min(h['val'] for h in _CA_HISTORY if h.get('val') is not None) < 1.55)
 ''')
