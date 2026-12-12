@@ -1,0 +1,146 @@
+{
+  "step": "7:h2",
+  "title": "Pre-norm: a LayerNorm before each sublayer",
+  "duration": 123.1833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_post_norm",
+      "title": "Post-Norm (2017)",
+      "caption": "The 2017 Transformer placed LayerNorm directly on the residual highway after each addition.",
+      "start": 0.0,
+      "end": 32.4333
+    },
+    {
+      "index": 2,
+      "id": "ch2_pre_norm",
+      "title": "The Pre-Norm Shift",
+      "caption": "Modern GPT moves ln1 and ln2 onto the side branches before each sublayer, leaving the highway untouched.",
+      "start": 32.4333,
+      "end": 69.3667
+    },
+    {
+      "index": 3,
+      "id": "ch3_grad_highway",
+      "title": "Unimpeded Gradient Highway",
+      "caption": "Without LayerNorm on the residual path, backward gradients flow cleanly through an exact identity path.",
+      "start": 69.3667,
+      "end": 92.2333
+    },
+    {
+      "index": 4,
+      "id": "ch4_code_block",
+      "title": "Exact Karpathy Code",
+      "caption": "Four lines in Block define self.ln1 and self.ln2 and apply them right before self.sa and self.ffwd.",
+      "start": 92.2333,
+      "end": 123.1833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "h2_1_residual_recap",
+      "start": 0.0,
+      "end": 9.15,
+      "target": 9.15
+    },
+    {
+      "index": 2,
+      "id": "h2_2_post_norm_2017",
+      "start": 9.15,
+      "end": 16.4167,
+      "target": 7.28
+    },
+    {
+      "index": 3,
+      "id": "h2_3_highway_blocked",
+      "start": 16.4167,
+      "end": 23.4,
+      "target": 6.98
+    },
+    {
+      "index": 4,
+      "id": "h2_4_grad_distort",
+      "start": 23.4,
+      "end": 32.4333,
+      "target": 9.039
+    },
+    {
+      "index": 5,
+      "id": "h2_5_move_ln",
+      "start": 32.4333,
+      "end": 41.3667,
+      "target": 8.93
+    },
+    {
+      "index": 6,
+      "id": "h2_6_ln1_sa",
+      "start": 41.3667,
+      "end": 50.9333,
+      "target": 9.57
+    },
+    {
+      "index": 7,
+      "id": "h2_7_ln2_ffwd",
+      "start": 50.9333,
+      "end": 59.3833,
+      "target": 8.44
+    },
+    {
+      "index": 8,
+      "id": "h2_8_full_block",
+      "start": 59.3833,
+      "end": 69.3667,
+      "target": 9.98
+    },
+    {
+      "index": 9,
+      "id": "h2_9_backprop_flow",
+      "start": 69.3667,
+      "end": 74.8167,
+      "target": 5.45
+    },
+    {
+      "index": 10,
+      "id": "h2_10_identity_path",
+      "start": 74.8167,
+      "end": 83.9333,
+      "target": 9.12
+    },
+    {
+      "index": 11,
+      "id": "h2_11_deep_stack",
+      "start": 83.9333,
+      "end": 92.2333,
+      "target": 8.31
+    },
+    {
+      "index": 12,
+      "id": "h2_12_init_ln",
+      "start": 92.2333,
+      "end": 102.1333,
+      "target": 9.89
+    },
+    {
+      "index": 13,
+      "id": "h2_13_forward_lines",
+      "start": 102.1333,
+      "end": 113.0167,
+      "target": 10.88
+    },
+    {
+      "index": 14,
+      "id": "h2_14_wrap",
+      "start": 113.0167,
+      "end": 123.1833,
+      "target": 9.68
+    }
+  ],
+  "video": "v07_h2.mp4",
+  "bytes": 4956371,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

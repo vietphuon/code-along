@@ -1,0 +1,139 @@
+{
+  "step": "7:i3",
+  "title": "generate: crop context to block_size",
+  "duration": 105.7,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_overflow",
+      "title": "The Overflow Bug",
+      "caption": "position_embedding_table only has block_size rows, so feeding T > block_size crashes with an index error.",
+      "start": 0.0,
+      "end": 24.0667
+    },
+    {
+      "index": 2,
+      "id": "ch2_crop",
+      "title": "The Sliding Crop",
+      "caption": "Slice idx_cond = idx[:, -block_size:] so the model sees only the last block_size tokens while idx stays intact.",
+      "start": 24.0667,
+      "end": 51.5667
+    },
+    {
+      "index": 3,
+      "id": "ch3_sample",
+      "title": "Last Step & Sampling",
+      "caption": "Slice the final timestep logits[:, -1, :], apply softmax, and sample idx_next via torch.multinomial.",
+      "start": 51.5667,
+      "end": 82.1667
+    },
+    {
+      "index": 4,
+      "id": "ch4_loop",
+      "title": "Autoregressive Loop",
+      "caption": "Concatenate idx_next onto idx and slide the block_size window right on each generation step.",
+      "start": 82.1667,
+      "end": 105.7
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_grow_seq",
+      "start": 0.0,
+      "end": 7.4667,
+      "target": 7.47
+    },
+    {
+      "index": 2,
+      "id": "b1b_pos_limit",
+      "start": 7.4667,
+      "end": 15.4333,
+      "target": 7.97
+    },
+    {
+      "index": 3,
+      "id": "b1c_crash",
+      "start": 15.4333,
+      "end": 24.0667,
+      "target": 8.64
+    },
+    {
+      "index": 4,
+      "id": "b2a_slice_code",
+      "start": 24.0667,
+      "end": 33.75,
+      "target": 9.67
+    },
+    {
+      "index": 5,
+      "id": "b2b_keep_full",
+      "start": 33.75,
+      "end": 42.8333,
+      "target": 9.09
+    },
+    {
+      "index": 6,
+      "id": "b2c_safe_lookup",
+      "start": 42.8333,
+      "end": 51.5667,
+      "target": 8.74
+    },
+    {
+      "index": 7,
+      "id": "b3a_run_model",
+      "start": 51.5667,
+      "end": 58.0,
+      "target": 6.43
+    },
+    {
+      "index": 8,
+      "id": "b3b_slice_last",
+      "start": 58.0,
+      "end": 68.45,
+      "target": 10.45
+    },
+    {
+      "index": 9,
+      "id": "b3c_softmax",
+      "start": 68.45,
+      "end": 75.8333,
+      "target": 7.38
+    },
+    {
+      "index": 10,
+      "id": "b3d_multinomial",
+      "start": 75.8333,
+      "end": 82.1667,
+      "target": 6.33
+    },
+    {
+      "index": 11,
+      "id": "b4a_concat",
+      "start": 82.1667,
+      "end": 90.6833,
+      "target": 8.52
+    },
+    {
+      "index": 12,
+      "id": "b4b_window_slides",
+      "start": 90.6833,
+      "end": 97.3333,
+      "target": 6.65
+    },
+    {
+      "index": 13,
+      "id": "b4c_unbounded",
+      "start": 97.3333,
+      "end": 105.7,
+      "target": 7.86
+    }
+  ],
+  "video": "v07_i3.mp4",
+  "bytes": 3641826,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

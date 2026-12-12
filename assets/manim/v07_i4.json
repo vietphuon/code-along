@@ -1,0 +1,146 @@
+{
+  "step": "7:i4",
+  "title": "Dropout in Head, MultiHeadAttention, and FeedFoward",
+  "duration": 123.3333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_overfit",
+      "title": "Scaling & Overfitting",
+      "caption": "Scaling GPT to millions of parameters on Tiny Shakespeare causes train loss to dive while val loss climbs.",
+      "start": 0.0,
+      "end": 26.0167
+    },
+    {
+      "index": 2,
+      "id": "ch2_sites",
+      "title": "Three Dropout Sites",
+      "caption": "Add nn.Dropout(dropout) after softmax in Head, after self.proj in MultiHeadAttention, and at the end of FeedFoward.",
+      "start": 26.0167,
+      "end": 56.9833
+    },
+    {
+      "index": 3,
+      "id": "ch3_mask",
+      "title": "Masking & Rescaling",
+      "caption": "In train() mode, dropout randomly zeroes entries with probability p and rescales survivors by 1/(1-p).",
+      "start": 56.9833,
+      "end": 94.6667
+    },
+    {
+      "index": 4,
+      "id": "ch4_eval",
+      "title": "Implicit Ensemble",
+      "caption": "Training samples thinned sub-networks; model.eval() restores all weights as an implicit ensemble.",
+      "start": 94.6667,
+      "end": 123.3333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_scale_up",
+      "start": 0.0,
+      "end": 8.9167,
+      "target": 8.93
+    },
+    {
+      "index": 2,
+      "id": "b1b_gap_opens",
+      "start": 8.9167,
+      "end": 19.4,
+      "target": 10.48
+    },
+    {
+      "index": 3,
+      "id": "b1c_memorize",
+      "start": 19.4,
+      "end": 26.0167,
+      "target": 6.62
+    },
+    {
+      "index": 4,
+      "id": "b2a_where_dropout",
+      "start": 26.0167,
+      "end": 36.0667,
+      "target": 10.05
+    },
+    {
+      "index": 5,
+      "id": "b2b_site_head",
+      "start": 36.0667,
+      "end": 43.45,
+      "target": 7.38
+    },
+    {
+      "index": 6,
+      "id": "b2c_site_mha",
+      "start": 43.45,
+      "end": 50.85,
+      "target": 7.39
+    },
+    {
+      "index": 7,
+      "id": "b2d_site_ffn",
+      "start": 50.85,
+      "end": 56.9833,
+      "target": 6.14
+    },
+    {
+      "index": 8,
+      "id": "b3a_zero_p",
+      "start": 56.9833,
+      "end": 65.7167,
+      "target": 8.74
+    },
+    {
+      "index": 9,
+      "id": "b3b_random_mask",
+      "start": 65.7167,
+      "end": 73.9667,
+      "target": 8.24
+    },
+    {
+      "index": 10,
+      "id": "b3c_rescale",
+      "start": 73.9667,
+      "end": 84.8333,
+      "target": 10.874
+    },
+    {
+      "index": 11,
+      "id": "b3d_no_coadapt",
+      "start": 84.8333,
+      "end": 94.6667,
+      "target": 9.83
+    },
+    {
+      "index": 12,
+      "id": "b4a_subnetworks",
+      "start": 94.6667,
+      "end": 102.4667,
+      "target": 7.8
+    },
+    {
+      "index": 13,
+      "id": "b4b_eval_off",
+      "start": 102.4667,
+      "end": 112.3167,
+      "target": 9.85
+    },
+    {
+      "index": 14,
+      "id": "b4c_gap_closed",
+      "start": 112.3167,
+      "end": 123.3333,
+      "target": 10.51
+    }
+  ],
+  "video": "v07_i4.mp4",
+  "bytes": 4170544,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

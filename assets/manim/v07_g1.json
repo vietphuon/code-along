@@ -1,0 +1,153 @@
+{
+  "step": "7:g1",
+  "title": "Block: attention then feed-forward, with residuals",
+  "duration": 124.7833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_block",
+      "title": "The Transformer Block",
+      "caption": "A Block pairs multi-head attention with feed-forward, ready to be stacked deep.",
+      "start": 0.0,
+      "end": 25.5833
+    },
+    {
+      "index": 2,
+      "id": "ch2_residual",
+      "title": "Residual Highway",
+      "caption": "x = x + self.sa(x) and x = x + self.ffwd(x) keep an unbroken express highway.",
+      "start": 25.5833,
+      "end": 63.75
+    },
+    {
+      "index": 3,
+      "id": "ch3_proj_4x",
+      "title": "Projections & 4x Widening",
+      "caption": "MultiHeadAttention adds self.proj, and FeedFoward widens 32 -> 128 -> 32 before rejoining the highway.",
+      "start": 63.75,
+      "end": 94.0
+    },
+    {
+      "index": 4,
+      "id": "ch4_grad_flow",
+      "title": "Unimpeded Gradient Flow",
+      "caption": "Addition distributes gradients equally to both branches, forming a direct backward superhighway.",
+      "start": 94.0,
+      "end": 124.7833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_interleave",
+      "start": 0.0,
+      "end": 7.9,
+      "target": 7.91
+    },
+    {
+      "index": 2,
+      "id": "b1b_sublayers",
+      "start": 7.9,
+      "end": 18.8167,
+      "target": 10.92
+    },
+    {
+      "index": 3,
+      "id": "b1c_deep_problem",
+      "start": 18.8167,
+      "end": 25.5833,
+      "target": 6.76
+    },
+    {
+      "index": 4,
+      "id": "b2a_fork_add",
+      "start": 25.5833,
+      "end": 33.75,
+      "target": 8.16
+    },
+    {
+      "index": 5,
+      "id": "b2b_two_eqs",
+      "start": 33.75,
+      "end": 47.35,
+      "target": 13.6
+    },
+    {
+      "index": 6,
+      "id": "b2c_highway_visual",
+      "start": 47.35,
+      "end": 55.2,
+      "target": 7.85
+    },
+    {
+      "index": 7,
+      "id": "b2d_zero_init",
+      "start": 55.2,
+      "end": 63.75,
+      "target": 8.55
+    },
+    {
+      "index": 8,
+      "id": "b3a_sa_proj",
+      "start": 63.75,
+      "end": 71.1,
+      "target": 7.36
+    },
+    {
+      "index": 9,
+      "id": "b3b_ffwd_4x",
+      "start": 71.1,
+      "end": 78.4,
+      "target": 7.29
+    },
+    {
+      "index": 10,
+      "id": "b3c_bottleneck",
+      "start": 78.4,
+      "end": 86.9,
+      "target": 8.51
+    },
+    {
+      "index": 11,
+      "id": "b3d_more_compute",
+      "start": 86.9,
+      "end": 94.0,
+      "target": 7.1
+    },
+    {
+      "index": 12,
+      "id": "b4a_backprop",
+      "start": 94.0,
+      "end": 100.9667,
+      "target": 6.96
+    },
+    {
+      "index": 13,
+      "id": "b4b_add_distributes",
+      "start": 100.9667,
+      "end": 107.2167,
+      "target": 6.26
+    },
+    {
+      "index": 14,
+      "id": "b4c_superhighway",
+      "start": 107.2167,
+      "end": 115.5667,
+      "target": 8.34
+    },
+    {
+      "index": 15,
+      "id": "b4d_stack_blocks",
+      "start": 115.5667,
+      "end": 124.7833,
+      "target": 8.72
+    }
+  ],
+  "video": "v07_g1.mp4",
+  "bytes": 4321547,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

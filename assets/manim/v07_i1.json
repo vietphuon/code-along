@@ -1,0 +1,139 @@
+{
+  "step": "7:i1",
+  "title": "n_layer Blocks and a final LayerNorm",
+  "duration": 105.3,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_stack",
+      "title": "Stacking Blocks",
+      "caption": "Unpack n_layer Pre-Norm Blocks into nn.Sequential while keeping shape (B, T, C) invariant.",
+      "start": 0.0,
+      "end": 27.7833
+    },
+    {
+      "index": 2,
+      "id": "ch2_drift",
+      "title": "Residual Drift",
+      "caption": "Pre-Norm normalizes side branches, so adding unnormalized deltas causes residual amplitude to grow with depth.",
+      "start": 27.7833,
+      "end": 57.2833
+    },
+    {
+      "index": 3,
+      "id": "ch3_ln_f",
+      "title": "Final LayerNorm",
+      "caption": "Insert self.ln_f = nn.LayerNorm(n_embd) right before lm_head to recenter every token vector.",
+      "start": 57.2833,
+      "end": 79.3333
+    },
+    {
+      "index": 4,
+      "id": "ch4_ready",
+      "title": "Ready for Logits",
+      "caption": "Normalized features feed lm_head cleanly at any depth, completing the Transformer trunk.",
+      "start": 79.3333,
+      "end": 105.3
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_one_block",
+      "start": 0.0,
+      "end": 8.95,
+      "target": 8.95
+    },
+    {
+      "index": 2,
+      "id": "b1b_sequential",
+      "start": 8.95,
+      "end": 17.3167,
+      "target": 8.37
+    },
+    {
+      "index": 3,
+      "id": "b1c_same_shape",
+      "start": 17.3167,
+      "end": 27.7833,
+      "target": 10.47
+    },
+    {
+      "index": 4,
+      "id": "b2a_prenorm_inside",
+      "start": 27.7833,
+      "end": 36.2833,
+      "target": 8.5
+    },
+    {
+      "index": 5,
+      "id": "b2b_deltas_add",
+      "start": 36.2833,
+      "end": 43.0,
+      "target": 6.72
+    },
+    {
+      "index": 6,
+      "id": "b2c_amplitude_grows",
+      "start": 43.0,
+      "end": 50.3667,
+      "target": 7.36
+    },
+    {
+      "index": 7,
+      "id": "b2d_variance_plot",
+      "start": 50.3667,
+      "end": 57.2833,
+      "target": 6.92
+    },
+    {
+      "index": 8,
+      "id": "b3a_before_head",
+      "start": 57.2833,
+      "end": 66.0,
+      "target": 8.71
+    },
+    {
+      "index": 9,
+      "id": "b3b_insert_lnf",
+      "start": 66.0,
+      "end": 72.9,
+      "target": 6.9
+    },
+    {
+      "index": 10,
+      "id": "b3c_recenter",
+      "start": 72.9,
+      "end": 79.3333,
+      "target": 6.44
+    },
+    {
+      "index": 11,
+      "id": "b4a_clean_input",
+      "start": 79.3333,
+      "end": 87.85,
+      "target": 8.52
+    },
+    {
+      "index": 12,
+      "id": "b4b_scale_depth",
+      "start": 87.85,
+      "end": 96.6833,
+      "target": 8.83
+    },
+    {
+      "index": 13,
+      "id": "b4c_summary",
+      "start": 96.6833,
+      "end": 105.3,
+      "target": 8.12
+    }
+  ],
+  "video": "v07_i1.mp4",
+  "bytes": 4452849,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

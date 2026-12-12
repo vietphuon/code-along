@@ -1,0 +1,146 @@
+{
+  "step": "7:h1",
+  "title": "LayerNorm1d: normalize each row, not each column",
+  "duration": 112.8667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_bn_vs_ln",
+      "title": "BatchNorm vs LayerNorm",
+      "caption": "BatchNorm slices vertically across examples; LayerNorm flips dim=0 to dim=1 to slice horizontally across one token's features.",
+      "start": 0.0,
+      "end": 32.6667
+    },
+    {
+      "index": 2,
+      "id": "ch2_row_stats",
+      "title": "Row Mean & Variance",
+      "caption": "Compute each token's mean and variance along dim=1 with keepdim=True so subtraction broadcasts cleanly.",
+      "start": 32.6667,
+      "end": 62.4
+    },
+    {
+      "index": 3,
+      "id": "ch3_normalize",
+      "title": "Zero Mean, Unit Variance",
+      "caption": "Subtracting xmean and dividing by sqrt(xvar + eps) puts every token row onto mean 0.00 and variance 1.00.",
+      "start": 62.4,
+      "end": 88.0167
+    },
+    {
+      "index": 4,
+      "id": "ch4_gamma_beta",
+      "title": "Learnable Gamma & Beta",
+      "caption": "Per-channel scale gamma and offset beta let the network recover any expressive range it needs.",
+      "start": 88.0167,
+      "end": 112.8667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "h1_1_batch_grid",
+      "start": 0.0,
+      "end": 7.1,
+      "target": 7.11
+    },
+    {
+      "index": 2,
+      "id": "h1_2_bn_col",
+      "start": 7.1,
+      "end": 15.6167,
+      "target": 8.52
+    },
+    {
+      "index": 3,
+      "id": "h1_3_ln_flip",
+      "start": 15.6167,
+      "end": 23.7,
+      "target": 8.07
+    },
+    {
+      "index": 4,
+      "id": "h1_4_no_buffers",
+      "start": 23.7,
+      "end": 32.6667,
+      "target": 8.97
+    },
+    {
+      "index": 5,
+      "id": "h1_5_zoom_row",
+      "start": 32.6667,
+      "end": 37.8667,
+      "target": 5.21
+    },
+    {
+      "index": 6,
+      "id": "h1_6_row_mean",
+      "start": 37.8667,
+      "end": 46.9167,
+      "target": 9.05
+    },
+    {
+      "index": 7,
+      "id": "h1_7_row_var",
+      "start": 46.9167,
+      "end": 54.45,
+      "target": 7.52
+    },
+    {
+      "index": 8,
+      "id": "h1_8_all_rows",
+      "start": 54.45,
+      "end": 62.4,
+      "target": 7.96
+    },
+    {
+      "index": 9,
+      "id": "h1_9_formula",
+      "start": 62.4,
+      "end": 70.7667,
+      "target": 8.36
+    },
+    {
+      "index": 10,
+      "id": "h1_10_shift_scale",
+      "start": 70.7667,
+      "end": 79.1667,
+      "target": 8.41
+    },
+    {
+      "index": 11,
+      "id": "h1_11_numberline",
+      "start": 79.1667,
+      "end": 88.0167,
+      "target": 8.85
+    },
+    {
+      "index": 12,
+      "id": "h1_12_too_strict",
+      "start": 88.0167,
+      "end": 95.1,
+      "target": 7.07
+    },
+    {
+      "index": 13,
+      "id": "h1_13_apply_gb",
+      "start": 95.1,
+      "end": 103.6,
+      "target": 8.51
+    },
+    {
+      "index": 14,
+      "id": "h1_14_wrap",
+      "start": 103.6,
+      "end": 112.8667,
+      "target": 8.76
+    }
+  ],
+  "video": "v07_h1.mp4",
+  "bytes": 5452421,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

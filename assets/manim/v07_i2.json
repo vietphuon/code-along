@@ -1,0 +1,139 @@
+{
+  "step": "7:i2",
+  "title": "The full model's forward pass",
+  "duration": 103.9,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_embed",
+      "title": "Inputs & Embeddings",
+      "caption": "Convert integer tokens idx (B, T) into the initial (B, T, C) stream via tok_emb + pos_emb.",
+      "start": 0.0,
+      "end": 25.8667
+    },
+    {
+      "index": 2,
+      "id": "ch2_trunk",
+      "title": "Through the Trunk",
+      "caption": "Stream x passes through self.blocks, self.ln_f, and self.lm_head to produce vocabulary logits.",
+      "start": 25.8667,
+      "end": 46.1833
+    },
+    {
+      "index": 3,
+      "id": "ch3_logits",
+      "title": "Vocabulary Logits",
+      "caption": "lm_head outputs a (B, T, 65) tensor holding a 65-token score spectrum at every position.",
+      "start": 46.1833,
+      "end": 61.85
+    },
+    {
+      "index": 4,
+      "id": "ch4_branch",
+      "title": "Train vs Inference",
+      "caption": "Training flattens logits to (B*T, V) for F.cross_entropy; inference skips loss and returns None.",
+      "start": 61.85,
+      "end": 103.9
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_start_idx",
+      "start": 0.0,
+      "end": 8.1167,
+      "target": 8.12
+    },
+    {
+      "index": 2,
+      "id": "b1b_tok_pos",
+      "start": 8.1167,
+      "end": 17.3167,
+      "target": 9.2
+    },
+    {
+      "index": 3,
+      "id": "b1c_stream_x",
+      "start": 17.3167,
+      "end": 25.8667,
+      "target": 8.56
+    },
+    {
+      "index": 4,
+      "id": "b2a_blocks_pass",
+      "start": 25.8667,
+      "end": 31.85,
+      "target": 5.98
+    },
+    {
+      "index": 5,
+      "id": "b2b_lnf_pass",
+      "start": 31.85,
+      "end": 38.1,
+      "target": 6.25
+    },
+    {
+      "index": 6,
+      "id": "b2c_lm_head",
+      "start": 38.1,
+      "end": 46.1833,
+      "target": 8.08
+    },
+    {
+      "index": 7,
+      "id": "b3a_logit_shape",
+      "start": 46.1833,
+      "end": 52.4833,
+      "target": 6.3
+    },
+    {
+      "index": 8,
+      "id": "b3b_every_slot",
+      "start": 52.4833,
+      "end": 61.85,
+      "target": 9.36
+    },
+    {
+      "index": 9,
+      "id": "b4a_two_paths",
+      "start": 61.85,
+      "end": 68.1167,
+      "target": 6.28
+    },
+    {
+      "index": 10,
+      "id": "b4b_flatten",
+      "start": 68.1167,
+      "end": 78.45,
+      "target": 10.32
+    },
+    {
+      "index": 11,
+      "id": "b4c_cross_entropy",
+      "start": 78.45,
+      "end": 87.6167,
+      "target": 9.17
+    },
+    {
+      "index": 12,
+      "id": "b4d_inference",
+      "start": 87.6167,
+      "end": 95.65,
+      "target": 8.04
+    },
+    {
+      "index": 13,
+      "id": "b4e_complete",
+      "start": 95.65,
+      "end": 103.9,
+      "target": 7.75
+    }
+  ],
+  "video": "v07_i2.mp4",
+  "bytes": 3380119,
+  "audio": true,
+  "ttsEngine": "gemini"
+}
