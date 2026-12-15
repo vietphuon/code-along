@@ -514,7 +514,7 @@ G1_ANS = '''with torch.no_grad():
     emb = C[Xdev]
     h = torch.tanh(emb.view(-1, 6) @ W1 + b1)
     dev_loss = F.cross_entropy(h @ W2 + b2, Ydev).item()'''
-V.step(kind='mac', id='g1', part='G', at='1:00:22', title='Compare train_loss and dev_loss under torch.no_grad()',
+V.step(kind='mac', id='g1', part='G', at='1:00:22', optional=True, title='Compare train_loss and dev_loss under torch.no_grad()',
   say='Compare <code>train_loss</code> and <code>dev_loss</code> side by side under <code>torch.no_grad()</code>. When both losses are nearly equal, the net is underfitting rather than overfitting, which justifies scaling up.',
   given=E3_GIVEN, box=G1_M + '\n',
   blanks=[(G1_M, G1_ANS)],
@@ -554,7 +554,7 @@ G2_ANS = '''    lr = 0.1 if i < 100 else 0.01
     lrs.append(lr)
     for p in parameters:
         p.data += -lr * p.grad'''
-V.step(kind='mac', id='g2', part='G', at='1:09:40', title='2-stage learning rate decay (0.1 -> 0.01)',
+V.step(kind='mac', id='g2', part='G', at='1:09:40', optional=True, title='2-stage learning rate decay (0.1 -> 0.01)',
   say='Run a 2-stage learning rate schedule: use <code>lr = 0.1</code> for the first 100 steps (<code>i &lt; 100</code>), then decay to <code>0.01</code> for the last 100 steps. Append each <code>lr</code> to <code>lrs</code> and update every parameter.',
   given=F_GIVEN, box=G2_BOX,
   blanks=[(G2_M, G2_ANS)],

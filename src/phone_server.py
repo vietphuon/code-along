@@ -252,16 +252,7 @@ def make_handler(store: ProgressStore, token: str, app_html: pathlib.Path):
 
             if path == '/api/status':
                 all_docs = store.list_all()
-                videos = {}
-                for n in range(1, 10):
-                    suf = '' if n == 1 else f'-{n:02d}'
-                    c = all_docs.get(f'codealong/code{suf}') or {}
-                    g = all_docs.get(f'codealong/grade{suf}')
-                    videos[str(n)] = {
-                        'grade': {'passed': g.get('passed'), 'total': g.get('total')} if isinstance(g, dict) else None,
-                        'hasCode': bool((c.get('code') or {}) or (c.get('local') or {})),
-                    }
-                self._send_json(200, {'videos': videos})
+                self._send_json(200, {'videos': mission_control.get_video_status_map(all_docs)})
                 return
 
             if path == '/api/colab/usage':

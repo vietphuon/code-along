@@ -381,7 +381,7 @@ A6B_CODE = '''class BatchedMHA(nn.Module):
         return y
 '''
 A6B_M = '        # your code: split qkv to (B, nh, T, hs), causal attention, recombine and c_proj'
-V.step(kind='mac', id='a6b', part='A', at='0:27:15', title='Parallel 4D batched MHA vs ModuleList loop on M1 MPS',
+V.step(kind='mac', id='a6b', part='A', at='0:27:15', optional=True, title='Parallel 4D batched MHA vs ModuleList loop on M1 MPS',
   say='In Video 7 we looped over heads in an <code>nn.ModuleList</code>. Implement fused 4D <code>BatchedMHA.forward</code> so all heads run in one batched matmul on MPS/CPU, then compare exact output and latency against <code>LoopMHA</code>.',
   given=HEAD + '''
 class LoopHead(nn.Module):
@@ -725,7 +725,7 @@ D4B_CODE = '''class ResidualStack(nn.Module):
         return stds
 '''
 D4B_M = '            # your code: unit-variance std = C**-0.5; scale tagged layers by (2*n_layer)**-0.5\n            pass'
-V.step(kind='mac', id='d4b', part='D', at='1:20:40', title='Residual projection init scaling 1 / sqrt(2 * n_layer) (NANOGPT_SCALE_INIT)',
+V.step(kind='mac', id='d4b', part='D', at='1:20:40', optional=True, title='Residual projection init scaling 1 / sqrt(2 * n_layer) (NANOGPT_SCALE_INIT)',
   say='Every Transformer block adds two branches into the residual stream. Initialize each Linear weight with unit-variance <code>std = C ** -0.5</code>, and when <code>scale_residual</code> is True and <code>NANOGPT_SCALE_INIT</code> is set, scale <code>std</code> by <code>(2 * n_layer) ** -0.5</code> so activation std stays near <code>sqrt(2)</code> across 24 layers.',
   given=HEAD + '''
 class ResidualBlock(nn.Module):
@@ -972,7 +972,7 @@ def clip_outlier(model, X_spike, Y_spike, max_norm=1.0):
 ''' + F5B_A2 + '''
     return float(pre_norm)
 '''
-V.step(kind='mac', id='f5b', part='F', at='2:44:40', title='Gradient accumulation / K bug & clip_grad_norm_(1.0)',
+V.step(kind='mac', id='f5b', part='F', at='2:44:40', optional=True, title='Gradient accumulation / K bug & clip_grad_norm_(1.0)',
   say='Prove two classic training bugs live. First, in <code>accum_grad</code>, divide each micro-batch loss by <code>grad_accum_steps</code> when <code>divide=True</code> so the accumulated gradient matches a single full batch instead of growing <code>K</code>x too large. Second, in <code>clip_outlier</code>, apply <code>clip_grad_norm_</code> so an outlier spike is rescaled to norm 1.0 without changing its direction.',
   given=HEAD + '''
 def make_tiny_mlp():
@@ -1035,9 +1035,9 @@ if all(_c[1] for _c in _out):
 G1_ANS = '''cfg = GPTConfig(block_size=32, vocab_size=50304, n_layer=2, n_head=2, n_embd=32)
 model = GPT(cfg)
 logits, loss = model(x, y)'''
-G1_M = '# your code: cfg with vocab_size=50304, model, then logits and loss'
+G1_M = '# your code: tiny cfg (block_size=32, n_layer=2, n_head=2, n_embd=32) with vocab_size=50304, model, then logits and loss'
 V.step(kind='mac', id='g1', part='G', at='2:08:50', title='Pad vocab_size from 50257 to 50304',
-  say='50257 is an ugly number for GPU kernels. Pad <code>vocab_size</code> up to 50304 (the next multiple of 128), build <code>model</code>, and run it on <code>(x, y)</code>. Extra logits never appear in targets and get driven down by cross-entropy.',
+  say='50257 is an ugly number for GPU kernels. Build a tiny <code>cfg</code> (<code>block_size=32, n_layer=2, n_head=2, n_embd=32</code>) with <code>vocab_size=50304</code> (the next multiple of 128), build <code>model</code>, and run it on <code>(x, y)</code> into <code>logits, loss</code>. Extra logits never appear in targets and get driven down by cross-entropy.',
   given=MODEL5 + BATCH + '\ntorch.manual_seed(0)',
   box=G1_M + '\n',
   blanks=[(G1_M, G1_ANS)],
@@ -1054,9 +1054,9 @@ _chk('loss is valid cross-entropy over all 50304 logits', lambda: _close(loss.it
 G2_ANS = '''torch.set_float32_matmul_precision("high")
 with torch.autocast(device_type="cpu", dtype=torch.bfloat16):
     logits, loss = model(x, y)'''
-G2_M = '# your code: enable TF32 matmul precision, then run model(x, y) under bfloat16 autocast'
+G2_M = '# your code: enable TF32 matmul precision, then get logits, loss from model(x, y) under cpu bfloat16 autocast'
 V.step(kind='mac', id='g2', part='G', at='1:45:10', title='TF32 matmul precision and bfloat16 autocast',
-  say='Set float32 matmul precision to <code>"high"</code> (TF32 on Ampere+ GPUs), then wrap the forward pass in <code>torch.autocast</code> with <code>dtype=torch.bfloat16</code>. Weights stay float32 while activations and logits run in bfloat16.',
+  say='Set float32 matmul precision to <code>"high"</code> (TF32 on Ampere+ GPUs), then wrap <code>logits, loss = model(x, y)</code> in <code>torch.autocast</code> with <code>device_type="cpu"</code> and <code>dtype=torch.bfloat16</code>. Weights stay float32 while activations and logits run in bfloat16.',
   given=MODEL5 + BATCH + '''
 torch.set_float32_matmul_precision("highest")
 torch.manual_seed(0)

@@ -514,16 +514,7 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
 
     if name == 'db_status':
         all_docs = STORE.list_all()
-        videos = {}
-        for n in range(1, 10):
-            dk = _doc_keys(n)
-            c = all_docs.get(dk['code']) or {}
-            g = all_docs.get(dk['grade'])
-            videos[str(n)] = {
-                'grade': {'passed': g.get('passed'), 'total': g.get('total')} if isinstance(g, dict) else None,
-                'hasCode': bool((c.get('code') or {}) or (c.get('local') or {})),
-            }
-        data = {'videos': videos}
+        data = {'videos': mission_control.get_video_status_map(all_docs)}
         return {'content': [{'type': 'text', 'text': json.dumps(data)}], 'structuredContent': data}
 
     if name == 'db_update':

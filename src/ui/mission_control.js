@@ -371,7 +371,13 @@
     const chs = snap.chapters || [];
     const selCh = chs.find(c => c.n === state.selChapter) || chs[6] || chs[0];
     const decisions = snap.decisions || {};
-    const v7 = chs.find(c => c.n === 7) || { passed: 0, total: 31 };
+    const v7 = chs.find(c => c.n === 7) || { passed: 0, total: 31, reqPassed: 0, reqTotal: 31 };
+    const totReqP = snap.totals.reqPassed != null ? snap.totals.reqPassed : snap.totals.passed;
+    const totReqT = snap.totals.reqTotal != null ? snap.totals.reqTotal : snap.totals.total;
+    const totOptP = snap.totals.optPassed || 0;
+    const totOptT = snap.totals.optTotal || 0;
+    const v7ReqP = v7.reqPassed != null ? v7.reqPassed : v7.passed;
+    const v7ReqT = v7.reqTotal != null ? v7.reqTotal : v7.total;
 
     const stageRail = `
       <div class="mc-card">
@@ -383,7 +389,7 @@
           <div class="mc-sub active">
             <div class="mc-row-sb"><b class="mono">STAGE 1</b><span class="mc-chip seen">ACTIVE</span></div>
             <div class="mc-title">Zero to Hero Foundations</div>
-            <div class="muted">${snap.totals.passed}/${snap.totals.total} steps · V7 at ${v7.passed}/${v7.total}.</div>
+            <div class="muted">${totReqP}/${totReqT} required${totOptT ? ` · +${totOptP}/${totOptT} opt` : ''} · V7 at ${v7ReqP}/${v7ReqT}.</div>
             <div class="mc-bar"><div style="width:${snap.totals.pct}%;background:var(--seen)"></div></div>
           </div>
           <div class="mc-sub">
@@ -408,26 +414,32 @@
       </div>`;
 
     const chList = chs.map(c => {
-      const pct = c.total ? Math.round((c.passed / c.total) * 100) : 0;
+      const reqP = c.reqPassed != null ? c.reqPassed : c.passed;
+      const reqT = c.reqTotal != null ? c.reqTotal : c.total;
+      const optP = c.optPassed || 0;
+      const optT = c.optTotal || 0;
+      const pct = reqT ? Math.round((reqP / reqT) * 100) : 0;
       const badge = c.status === 'done'
-        ? '<span class="mc-chip proven">100%</span>'
-        : c.status === 'supp'
-        ? `<span class="mc-chip proven">Graded +${c.total - c.passed} supp</span>`
+        ? (optT > 0 && optP < optT ? '<span class="mc-chip proven">✓ Done</span>' : '<span class="mc-chip proven">100%</span>')
         : c.status === 'active'
         ? '<span class="mc-chip seen">ACTIVE</span>'
         : '<span class="mc-chip muted">QUEUED</span>';
-      const barCol = c.status === 'active' ? 'var(--seen)' : (c.passed > 0 ? 'var(--proven)' : 'var(--muted)');
+      const barCol = c.status === 'active' ? 'var(--seen)' : (reqP > 0 ? 'var(--proven)' : 'var(--muted)');
+      const countTxt = optT > 0 ? `${reqP}/${reqT} <span class="muted">+${optP}/${optT} opt</span>` : `${reqP}/${reqT}`;
       const isSel = selCh && selCh.n === c.n;
       return `
         <button type="button" class="mc-ch-row ${isSel ? 'sel' : ''}" data-mc-ch="${c.n}">
           <div class="mc-row-sb">
             <span><b class="mono muted">V0${c.n}</b> ${h(c.title)}</span>
-            <span class="mc-row-gap">${badge} <b class="mono">${c.passed}/${c.total}</b></span>
+            <span class="mc-row-gap">${badge} <b class="mono">${countTxt}</b></span>
           </div>
           <div class="mc-bar"><div style="width:${pct}%;background:${barCol}"></div></div>
         </button>`;
     }).join('');
 
+    const selReqRem = selCh ? selCh.unpassed.filter(u => !u.optional) : [];
+    const selOptRem = selCh ? selCh.unpassed.filter(u => u.optional) : [];
+    const selReqTotal = selCh ? (selCh.reqTotal != null ? selCh.reqTotal : selCh.total) : 0;
     const chDetail = selCh ? `
       <div class="mc-drawer">
         <div class="mc-row-sb">
@@ -437,17 +449,27 @@
           </div>
           <button type="button" class="mc-btn primary" data-jump-v="${selCh.n}" data-jump-s="">Open V0${selCh.n} →</button>
         </div>
-        ${selCh.unpassed.length === 0
-          ? `<div class="mc-ok-txt">All ${selCh.total} steps passed${selCh.graded ? ' (graded ' + h(selCh.graded) + ')' : ''}.</div>`
+        ${selReqRem.length === 0
+          ? `<div class="mc-ok-txt">All ${selReqTotal} required steps passed${selCh.graded ? ' (graded ' + h(selCh.graded) + ')' : ''}.</div>`
           : `<div class="mc-step-jumps">
-              <div class="muted">Remaining / Unrun (${selCh.unpassed.length} steps — click any step to jump straight in):</div>
-              ${selCh.unpassed.slice(0, 8).map(u => `
+              <div class="muted">Remaining required (${selReqRem.length} steps — click any step to jump straight in):</div>
+              ${selReqRem.slice(0, 8).map(u => `
                 <div class="mc-jump-row">
                   <span><b class="mono">${h(u.id)}</b> ${h(u.title)} <span class="mc-chip muted">${h(u.kind)}</span></span>
                   <button type="button" class="mc-btn" data-jump-v="${selCh.n}" data-jump-s="${h(u.id)}">Do ${h(u.id)} →</button>
                 </div>`).join('')}
-              ${selCh.unpassed.length > 8 ? `<div class="muted">… +${selCh.unpassed.length - 8} more steps in V0${selCh.n}.</div>` : ''}
+              ${selReqRem.length > 8 ? `<div class="muted">… +${selReqRem.length - 8} more required steps in V0${selCh.n}.</div>` : ''}
             </div>`}
+        ${selOptRem.length > 0
+          ? `<div class="mc-step-jumps">
+              <div class="muted">Optional supplements (${selOptRem.length} — not required to pass):</div>
+              ${selOptRem.slice(0, 8).map(u => `
+                <div class="mc-jump-row">
+                  <span><b class="mono">${h(u.id)}</b> ${h(u.title)} <span class="mc-chip muted">optional</span></span>
+                  <button type="button" class="mc-btn" data-jump-v="${selCh.n}" data-jump-s="${h(u.id)}">Try ${h(u.id)} →</button>
+                </div>`).join('')}
+            </div>`
+          : ''}
       </div>` : '';
 
     const decCards = DECISIONS.map(d => {
@@ -1110,12 +1132,24 @@
       return;
     }
 
-    const v7 = (snap.chapters || []).find(c => c.n === 7) || { passed: 0, total: 31 };
+    const v7 = (snap.chapters || []).find(c => c.n === 7) || { passed: 0, total: 31, reqPassed: 0, reqTotal: 31, optPassed: 0, optTotal: 0 };
+    const totReqP = snap.totals.reqPassed != null ? snap.totals.reqPassed : snap.totals.passed;
+    const totReqT = snap.totals.reqTotal != null ? snap.totals.reqTotal : snap.totals.total;
+    const totOptP = snap.totals.optPassed || 0;
+    const totOptT = snap.totals.optTotal || 0;
+    const v7ReqP = v7.reqPassed != null ? v7.reqPassed : v7.passed;
+    const v7ReqT = v7.reqTotal != null ? v7.reqTotal : v7.total;
+    const v7OptP = v7.optPassed || 0;
+    const v7OptT = v7.optTotal || 0;
+    const v7Pct = Math.round((v7ReqP / Math.max(1, v7ReqT)) * 100);
+    const v7Sub = v7ReqP >= v7ReqT
+      ? ('✓ Required done' + (v7OptT ? ` · +${v7OptP}/${v7OptT} opt` : ''))
+      : (`${v7ReqT - v7ReqP} required left` + (v7OptT ? ` · +${v7OptP}/${v7OptT} opt` : ''));
     const bestRun = (snap.runsV7 || []).reduce((best, r) => (!best || r.val < best.val ? r : best), null);
     const kpis = `
       <div class="mc-grid-4">
-        <div class="mc-kpi"><div class="mc-row-sb muted"><span>Foundations</span><span class="mono okc">${snap.totals.pct}%</span></div><div class="mc-big mono">${snap.totals.passed} / ${snap.totals.total}</div><div class="mc-bar"><div style="width:${snap.totals.pct}%;background:var(--proven)"></div></div></div>
-        <div class="mc-kpi"><div class="mc-row-sb muted"><span>Active V7 GPT</span><span class="mono seen">${Math.round((v7.passed / Math.max(1, v7.total)) * 100)}%</span></div><div class="mc-big mono">${v7.passed} / ${v7.total}</div><div class="muted">${v7.total - v7.passed} unrun · click to jump</div></div>
+        <div class="mc-kpi"><div class="mc-row-sb muted"><span>Foundations</span><span class="mono okc">${snap.totals.pct}%</span></div><div class="mc-big mono">${totReqP} / ${totReqT}</div><div class="muted">${totOptT ? `required · +${totOptP}/${totOptT} optional` : 'required steps'}</div><div class="mc-bar"><div style="width:${snap.totals.pct}%;background:var(--proven)"></div></div></div>
+        <div class="mc-kpi"><div class="mc-row-sb muted"><span>V7 GPT</span><span class="mono ${v7ReqP >= v7ReqT ? 'okc' : 'seen'}">${v7Pct}%</span></div><div class="mc-big mono">${v7ReqP} / ${v7ReqT}</div><div class="muted">${v7Sub}</div></div>
         <div class="mc-kpi"><div class="mc-row-sb muted"><span>Colab CU Quota</span><span class="mono okc">${snap.compute && snap.compute.account && snap.compute.account.active ? snap.compute.account.active + ' active' : '0 active'}</span></div><div class="mc-big mono">${snap.compute && snap.compute.account && snap.compute.account.balance != null ? snap.compute.account.balance.toFixed(1) + ' CU' : '—'}</div><div class="muted">${snap.compute && snap.compute.summary ? snap.compute.summary.codeAlongColabCu.toFixed(3) + ' CU Code-Along · ' + snap.compute.summary.localM1Runs + ' M1 runs' : 'Click Compute & CU'}</div></div>
         <div class="mc-kpi"><div class="mc-row-sb muted"><span>Best V7 Val</span><span class="mono okc">${bestRun ? h(bestRun.id) : '—'}</span></div><div class="mc-big mono">${bestRun ? bestRun.val.toFixed(4) : '—'}</div><div class="muted">${snap.mlWiki.counts.total} wiki pages · ${snap.siblings.sessions.length} siblings</div></div>
       </div>`;

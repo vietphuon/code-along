@@ -306,6 +306,7 @@ class Video:
         assert re.fullmatch(r'\d:\d\d:\d\d', k['at']), (k['id'], k['at'])
         assert all(s['id'] != k['id'] for s in self.steps), ('duplicate id', k['id'])
         k['given'] = k.get('given', '').rstrip('\n')
+        k['optional'] = bool(k.get('optional', False))
         if k['kind'] == 'train':
             assert isinstance(k.get('train_meta'), dict), (k['id'], 'train step requires train_meta')
         code = k['box']
@@ -323,6 +324,8 @@ class Video:
         steps_out = []
         for s in self.steps:
             item = {k: s[k] for k in keep}
+            if s.get('optional'):
+                item['optional'] = True
             if s.get('train_meta'):
                 item['train_meta'] = dict(s['train_meta'])
             steps_out.append(item)

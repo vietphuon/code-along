@@ -843,7 +843,7 @@ dec_loss, dec_acc = run_mlm(causal=True)
 leak_loss, leak_last = run_lm(causal=False)
 honest_loss, honest_last = run_lm(causal=True)'''
 C4B_M2 = '# your code: run Part A (run_mlm) and Part B (run_lm) for Encoder (causal=False) vs Decoder (causal=True)'
-V.step(kind='mac', id='c4b', part='C', at='1:04:30', title='Encoder vs Decoder: deleting the tril mask on Tiny Shakespeare',
+V.step(kind='mac', id='c4b', part='C', at='1:04:30', optional=True, title='Encoder vs Decoder: deleting the tril mask on Tiny Shakespeare',
   say='The only structural difference between an Encoder and a Decoder is one line: whether <code>tril</code> masks the future. Implement the <code>self.causal</code> switch, then compare Encoder (<code>causal=False</code>) vs Decoder (<code>causal=True</code>) on real Tiny Shakespeare: first on BERT-style masked-character restoration, then on next-token language modeling.',
   given=C4B_GIVEN,
   box=cut(cut(C4B_CODE, C4B_A1, C4B_M1), C4B_A2, C4B_M2),
@@ -1064,7 +1064,7 @@ D3B_ANS = '''        q = self.query(x_dec)  # (B, T_tgt, hs)
         wei = q @ k.transpose(-2, -1) * k.shape[-1] ** -0.5  # (B, T_tgt, T_src)
         wei = F.softmax(wei, dim=-1)  # rectangular, no tril mask'''
 D3B_MARK = '        # your code: q from x_dec, k & v from x_enc, scaled rectangular wei (no tril), softmax'
-V.step(kind='mac', id='d3b', part='D', at='1:19:35', title='Cross-Attention: rectangular (B, T_tgt, T_src) Encoder-Decoder on Tiny Shakespeare',
+V.step(kind='mac', id='d3b', part='D', at='1:19:35', optional=True, title='Cross-Attention: rectangular (B, T_tgt, T_src) Encoder-Decoder on Tiny Shakespeare',
   say='In cross-attention, queries come from the decoder (<code>x_dec</code>, length <code>T_tgt=10</code>) while keys and values come from the encoder (<code>x_enc</code>, length <code>T_src=14</code>). Implement <code>CrossAttentionHead.forward</code> with scaled dot products and NO <code>tril</code> mask, then train the 1-block Encoder-Decoder on vowel-corrupted Tiny Shakespeare.',
   given=D3B_GIVEN,
   box=cut(D3B_CODE, D3B_ANS, D3B_MARK),

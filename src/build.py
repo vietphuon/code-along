@@ -234,10 +234,15 @@ def build_cdn_assets(videos: list[dict], cdn_origin: str) -> list[dict]:
         out_file = CDN_DIR / fname
         out_file.write_text(min_bundle, encoding='utf-8')
 
+        req_ids = [s['id'] for s in v['steps'] if not s.get('optional')]
+        opt_count = len(v['steps']) - len(req_ids)
         manifest_chapters.append({
             'n': n,
             'title': v['title'],
             'stepCount': len(v['steps']),
+            'requiredCount': len(req_ids),
+            'optionalCount': opt_count,
+            'requiredIds': req_ids,
             'bundle': fname,
             'bytes': out_file.stat().st_size,
             'panelFiles': len(panel_js_parts),
@@ -309,7 +314,15 @@ def build(refresh_sigs: bool = False, cdn_url: str | None = None) -> pathlib.Pat
     ]), 'js'))
 
     client_chapters = [
-        {'n': c['n'], 'title': c['title'], 'stepCount': c['stepCount'], 'bundle': c['bundle']}
+        {
+            'n': c['n'],
+            'title': c['title'],
+            'stepCount': c['stepCount'],
+            'requiredCount': c['requiredCount'],
+            'optionalCount': c['optionalCount'],
+            'requiredIds': c['requiredIds'],
+            'bundle': c['bundle'],
+        }
         for c in chapters
     ]
     asset_cfg = {'cdnOrigin': cdn_origin, 'localAssets': False}
@@ -351,7 +364,7 @@ def build(refresh_sigs: bool = False, cdn_url: str | None = None) -> pathlib.Pat
     <p class="muted">Enter keeps the indent of the line, and adds 4 spaces after a colon. On a phone, Tab and Untab keys show above the box while you type. Curly quotes from the iPhone keyboard change back to straight quotes.</p>
   </header>
   <nav id="videos" class="row" aria-label="Videos"></nav>
-  <p id="vlegend" class="muted" hidden>✓ done (all steps passed) · ◐ in progress · ○ not started</p>
+  <p id="vlegend" class="muted" hidden>✓ done (all required steps passed) · ◐ in progress · ○ not started</p>
   <section id="mc-root" hidden></section>
   <div id="vhead" style="display:grid;gap:6px"></div>
   <div id="steps" style="display:grid;gap:14px"></div>

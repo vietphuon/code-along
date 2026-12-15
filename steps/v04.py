@@ -605,7 +605,7 @@ H1_A1 = '  layer.out.retain_grad()'
 H1_M2 = '# your code: sat (fraction |t| > 0.97) and gstd (grad std) for each Tanh layer'
 H1_A2 = '''sat = [(layer.out.abs() > 0.97).float().mean().item() for layer in layers if isinstance(layer, Tanh)]
 gstd = [layer.out.grad.std().item() for layer in layers if isinstance(layer, Tanh)]'''
-V.step(kind='mac', id='h1', part='H', at='1:30:05', title='Diagnose deep Tanh layers with retain_grad()',
+V.step(kind='mac', id='h1', part='H', at='1:30:05', optional=True, title='Diagnose deep Tanh layers with retain_grad()',
   say='PyTorch discards gradients of intermediate tensors unless you call <code>retain_grad()</code>. Retain gradients on every <code>layer.out</code>, backpropagate, then compute <code>sat</code> (fraction with <code>|out| &gt; 0.97</code>) and <code>gstd</code> (gradient std) for each <code>Tanh</code> layer.',
   given=F_GIVEN + INIT6 + BATCH + '''parameters = [C] + [p for layer in layers for p in layer.parameters()]
 for p in parameters:
@@ -636,7 +636,7 @@ loss = F.cross_entropy(x, Yb)
 loss.backward()
 b_grad_max = lin.bias.grad.abs().max().item()
 w_grad_max = lin.weight.grad.abs().max().item()'''
-V.step(kind='mac', id='h2', part='H', at='0:49:10', title='Prove why bias=False before BatchNorm1d',
+V.step(kind='mac', id='h2', part='H', at='0:49:10', optional=True, title='Prove why bias=False before BatchNorm1d',
   say='When a <code>Linear</code> layer feeds straight into <code>BatchNorm1d</code>, subtracting the batch mean cancels the linear bias completely. Run forward and backward through <code>net</code> (where <code>lin</code> still has <code>bias=True</code>), then measure <code>b_grad_max</code> and <code>w_grad_max</code> to verify <code>lin.bias.grad</code> is zero.',
   given=F_GIVEN.replace(LAYERS6, '') + '''n_embd = 10
 n_hidden = 100

@@ -578,7 +578,7 @@ G1_ANS = '''bn_old(x)
 bug_shape = tuple(bn_old.running_mean.shape)
 y_torch = nn_bn(x.transpose(1, 2)).transpose(1, 2)'''
 G1_MARK = '# your code: run bn_old(x), record bug_shape, and run nn_bn with (N, C, L) transpose'
-V.step(kind='mac', id='g1', part='G', at='0:39:15', title='Observe the (1, 4, 68) bug and PyTorch (N, C, L) layout',
+V.step(kind='mac', id='g1', part='G', at='0:39:15', optional=True, title='Observe the (1, 4, 68) bug and PyTorch (N, C, L) layout',
   say='Before the Part E fix, feeding <code>(32, 4, 68)</code> into <code>bn_old</code> broadcasts <code>running_mean</code> to <code>(1, 4, 68)</code> instead of 68 channel means. Run <code>bn_old(x)</code> and record <code>bug_shape</code>. Then call PyTorch\'s <code>nn_bn</code> (which expects <code>(N, C, L)</code>, not <code>(N, L, C)</code>) and transpose back to <code>y_torch</code>.',
   given='import torch\nimport torch.nn as nn\n' + BN_HEAD + BN_OLD_STATS + BN_TAIL + '''
 torch.manual_seed(42)

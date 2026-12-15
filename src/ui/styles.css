@@ -95,6 +95,9 @@ button.link{background:none;border:0;padding:0;font-weight:400;text-align:left;c
 #vlegend{margin:-4px 0 0;font-size:13px}
 #videos button[aria-pressed="true"]{border-color:var(--seen);background:var(--pick);font-weight:700}
 .kind{font-size:13px;color:var(--started)}
+.kind.opt{color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:12px}
+.opt-pill{display:inline-block;margin-left:8px;padding:1px 6px;border:1px solid var(--line);border-radius:999px;font:500 11px var(--mono);color:var(--muted);vertical-align:middle}
+#gradeout td.optc{color:var(--muted)}
 
 .printed{font-family:var(--mono);font-size:12px;line-height:1.45;white-space:pre;overflow:auto;max-width:100%;max-height:18em;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;color:var(--fg)}
 .names{display:grid;gap:3px;margin:0;padding:0;list-style:none;font-size:13px;min-width:0}

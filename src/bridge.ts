@@ -220,7 +220,7 @@ function createBridge() {
         },
       };
     },
-    async status(): Promise<Record<string, { grade: { passed: number; total: number } | null; hasCode: boolean }>> {
+    async status(): Promise<Record<string, { grade: { passed: number; total: number; reqPassed?: number; reqTotal?: number; optPassed?: number; optTotal?: number; done?: boolean } | null; hasCode: boolean }>> {
       if (isMcp) {
         const r = await callToolQueued('db_status', {});
         return r.videos || {};

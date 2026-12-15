@@ -77,6 +77,7 @@ def _load_step_catalog() -> list[dict[str, Any]]:
                         'title': s.get('title') or s.get('head') or '',
                         'part': s.get('part') or s.get('sec') or '',
                         'kind': s.get('kind') or ('train' if s.get('train_meta') else 'here'),
+                        'optional': bool(s.get('optional')),
                     }
                     for s in vdata.get('steps', [])
                 ],
@@ -826,6 +827,46 @@ def _read_compute(store, all_docs: dict[str, Any], runner_mod=None, refresh_cola
     }
 
 
+def get_video_status_map(all_docs: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Compact per-video status metadata shared by MCP db_status and phone /api/status."""
+    catalog = _load_step_catalog()
+    videos: dict[str, dict[str, Any]] = {}
+    for ch in catalog:
+        n = ch['n']
+        dk = _doc_keys(n)
+        c = all_docs.get(dk['code']) or {}
+        g = all_docs.get(dk['grade'])
+        req_ids = [s['id'] for s in ch['steps'] if not s.get('optional')]
+        opt_ids = [s['id'] for s in ch['steps'] if s.get('optional')]
+        req_total = len(req_ids)
+        opt_total = len(opt_ids)
+        grade_out = None
+        if isinstance(g, dict):
+            g_steps = g.get('steps') if isinstance(g.get('steps'), dict) else {}
+            if g_steps:
+                req_passed = sum(1 for sid in req_ids if isinstance(g_steps.get(sid), dict) and g_steps[sid].get('ok'))
+                opt_passed = sum(1 for sid in opt_ids if isinstance(g_steps.get(sid), dict) and g_steps[sid].get('ok'))
+            else:
+                g_passed = int(g.get('passed') or 0)
+                g_total = int(g.get('total') or 0)
+                req_passed = req_total if (g_total > 0 and g_passed >= req_total and g_passed == g_total) else min(g_passed, req_total)
+                opt_passed = max(0, g_passed - req_total)
+            grade_out = {
+                'passed': g.get('passed'),
+                'total': g.get('total'),
+                'reqPassed': req_passed,
+                'reqTotal': req_total,
+                'optPassed': opt_passed,
+                'optTotal': opt_total,
+                'done': bool(req_total > 0 and req_passed == req_total),
+            }
+        videos[str(n)] = {
+            'grade': grade_out,
+            'hasCode': bool((c.get('code') or {}) or (c.get('local') or {})),
+        }
+    return videos
+
+
 def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refresh_colab: bool = False) -> dict[str, Any]:
     catalog = _load_step_catalog()
     all_docs = store.list_all()
@@ -845,6 +886,10 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
     v7_steps_detail: list[dict[str, Any]] = []
     total_steps = 0
     total_passed = 0
+    total_req_steps = 0
+    total_req_passed = 0
+    total_opt_steps = 0
+    total_opt_passed = 0
 
     for ch in catalog:
         n = ch['n']
@@ -855,9 +900,18 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
         grade_steps = grade.get('steps') if isinstance(grade, dict) and isinstance(grade.get('steps'), dict) else {}
 
         passed = 0
+        req_passed = 0
+        req_total = 0
+        opt_passed = 0
+        opt_total = 0
         unpassed: list[dict[str, Any]] = []
         for s in ch['steps']:
             sid = s['id']
+            is_opt = bool(s.get('optional'))
+            if is_opt:
+                opt_total += 1
+            else:
+                req_total += 1
             r = res_steps.get(sid) if isinstance(res_steps, dict) else None
             g = grade_steps.get(sid) if isinstance(grade_steps, dict) else None
             ok_r = bool(isinstance(r, dict) and r.get('total', 0) > 0 and r.get('pass') == r.get('total'))
@@ -865,8 +919,18 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
             ok = ok_r or ok_g
             if ok:
                 passed += 1
+                if is_opt:
+                    opt_passed += 1
+                else:
+                    req_passed += 1
             else:
-                unpassed.append({'id': sid, 'title': s['title'], 'kind': s['kind'], 'part': s['part']})
+                unpassed.append({
+                    'id': sid,
+                    'title': s['title'],
+                    'kind': s['kind'],
+                    'part': s['part'],
+                    'optional': is_opt,
+                })
             if n == 7:
                 checks_txt = (
                     f"{r.get('pass')}/{r.get('total')}"
@@ -878,6 +942,7 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
                         'id': sid,
                         'part': s['part'],
                         'kind': s['kind'],
+                        'optional': is_opt,
                         'ok': ok,
                         'checks': checks_txt,
                         'secs': round(float(r['secs']), 2) if isinstance(r, dict) and r.get('secs') is not None else None,
@@ -886,14 +951,17 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
                     }
                 )
 
+        unpassed.sort(key=lambda u: (1 if u['optional'] else 0))
         total = len(ch['steps'])
         total_steps += total
         total_passed += passed
+        total_req_steps += req_total
+        total_req_passed += req_passed
+        total_opt_steps += opt_total
+        total_opt_passed += opt_passed
         mmeta = manifest_by_n.get(n, {})
-        if passed == total and total > 0:
+        if req_total > 0 and req_passed == req_total:
             status = 'done'
-        elif grade is not None and passed > 0:
-            status = 'supp'
         elif passed > 0:
             status = 'active'
         else:
@@ -905,6 +973,10 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
                 'title': ch['title'],
                 'passed': passed,
                 'total': total,
+                'reqPassed': req_passed,
+                'reqTotal': req_total,
+                'optPassed': opt_passed,
+                'optTotal': opt_total,
                 'graded': f"{grade.get('passed')}/{grade.get('total')}" if grade else None,
                 'gradeAt': str(grade.get('at') or '')[:10] if grade else ('Active' if passed > 0 else 'Not started'),
                 'kb': round(float(mmeta.get('bytes') or 0) / 1024, 1),
@@ -959,7 +1031,11 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
         'totals': {
             'passed': total_passed,
             'total': total_steps,
-            'pct': round((total_passed / total_steps) * 100, 1) if total_steps else 0.0,
+            'reqPassed': total_req_passed,
+            'reqTotal': total_req_steps,
+            'optPassed': total_opt_passed,
+            'optTotal': total_opt_steps,
+            'pct': round((total_req_passed / total_req_steps) * 100, 1) if total_req_steps else 0.0,
         },
         'chapters': chapters,
         'v7Steps': v7_steps_detail,

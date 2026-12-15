@@ -570,9 +570,16 @@ function renderGrade(n, g) {
     const x = g.steps[s.id] || {pass: 0, total: 0, ok: false, hint: 0}, r = macResult(n, s);
     rows[s.id] = r && r.code === current(n, s) ? Object.assign({}, x, {pass: r.error ? 0 : r.pass, total: r.error ? 0 : r.total, ok: macOk(n, s), wait: false}) : x;
   });
-  const passed = Object.values(rows).filter(x => x.ok).length;
-  const box = el('div', 'fb ' + (passed === v.steps.length ? 'ok' : 'no'));
-  box.appendChild(el('b', null, 'Grade: ' + passed + ' of ' + v.steps.length + ' steps pass'));
+  const reqSteps = v.steps.filter(s => !s.optional);
+  const optSteps = v.steps.filter(s => s.optional);
+  const reqPassed = reqSteps.filter(s => rows[s.id].ok).length;
+  const optPassed = optSteps.filter(s => rows[s.id].ok).length;
+  const done = reqSteps.length > 0 && reqPassed === reqSteps.length;
+  const box = el('div', 'fb ' + (done ? 'ok' : 'no'));
+  const titleTxt = optSteps.length
+    ? 'Grade: ' + reqPassed + ' of ' + reqSteps.length + ' required steps pass (' + optPassed + ' of ' + optSteps.length + ' optional supplements)'
+    : 'Grade: ' + reqPassed + ' of ' + reqSteps.length + ' steps pass';
+  box.appendChild(el('b', null, titleTxt));
   box.appendChild(el('span', 'muted', 'Submitted ' + new Date(g.at).toLocaleString()));
   const tb = el('tbody');
   v.steps.forEach(s => {
@@ -580,10 +587,13 @@ function renderGrade(n, g) {
     const tr = el('tr');
     const td = el('td'); const jump = el('button', 'link', s.id.toUpperCase() + ' · ' + esc(s.title)); jump.type = 'button';
     jump.addEventListener('click', () => document.getElementById('card-' + s.id).scrollIntoView({block: 'start'}));
-    td.appendChild(jump); tr.appendChild(td);
+    td.appendChild(jump);
+    if (s.optional) td.appendChild(el('span', 'opt-pill', 'optional'));
+    tr.appendChild(td);
     let txt = x.total ? x.pass + ' of ' + x.total : 'did not run';
     if (s.kind === 'mac' || s.kind === 'train') txt = x.wait ? (x.syntax === 'error' ? 'syntax error' : (s.kind === 'train' ? 'run training on card' : 'waits for the Mac')) : txt + ' on the Mac';
-    tr.appendChild(el('td', (s.kind === 'mac' || s.kind === 'train' ? '' : 'num ') + (x.ok ? 'okc' : 'noc'), txt));
+    const cls = x.ok ? 'okc' : (s.optional ? 'optc' : 'noc');
+    tr.appendChild(el('td', (s.kind === 'mac' || s.kind === 'train' ? '' : 'num ') + cls, txt));
     tr.appendChild(el('td', null, HINTNAME[x.hint || 0]));
     tb.appendChild(tr);
   });
@@ -640,7 +650,20 @@ async function submitAll() {
     steps[s.id] = {kind: 'here', pass, total, ok: total > 0 && pass === total, hint, runs: o.runs || 0};
   }
   LIVE_UPD.forEach(f => { try { f(); } catch (e) {} });
-  const g = {at: new Date().toISOString(), passed: Object.values(steps).filter(y => y.ok).length, total: v.steps.length, steps};
+  const reqSteps = v.steps.filter(s => !s.optional);
+  const optSteps = v.steps.filter(s => s.optional);
+  const reqPassed = reqSteps.filter(s => steps[s.id] && steps[s.id].ok).length;
+  const optPassed = optSteps.filter(s => steps[s.id] && steps[s.id].ok).length;
+  const g = {
+    at: new Date().toISOString(),
+    passed: Object.values(steps).filter(y => y.ok).length,
+    total: v.steps.length,
+    reqPassed,
+    reqTotal: reqSteps.length,
+    optPassed,
+    optTotal: optSteps.length,
+    steps,
+  };
   GRADE[n] = g; renderGrade(n, g); summary(); nav();
   let ok = await save(n);
   if (ok && db) { try { await db.doc(docs(n).grade).set(g); } catch (e) { ok = false; } } else ok = false;
@@ -656,9 +679,15 @@ function summary() {
     if (s.kind !== 'mac' && s.kind !== 'train' && x.local[s.id] && x.local[s.id].total > 0) return x.local[s.id].pass === x.local[s.id].total;
     return !!(gs[s.id] && gs[s.id].ok);
   };
-  const passed = v.steps.filter(stepOk).length;
-  const mac = v.steps.filter(s => (s.kind === 'mac' || s.kind === 'train') && !stepOk(s)).length;
-  document.getElementById('sum').textContent = 'Video ' + n + ': passed ' + passed + ' of ' + v.steps.length + ' steps.' + (mac ? ' ' + mac + ' PyTorch/training step' + (mac > 1 ? 's' : '') + ' still need a pass on the Mac.' : '');
+  const reqSteps = v.steps.filter(s => !s.optional);
+  const optSteps = v.steps.filter(s => s.optional);
+  const reqPassed = reqSteps.filter(stepOk).length;
+  const optPassed = optSteps.filter(stepOk).length;
+  const mac = reqSteps.filter(s => (s.kind === 'mac' || s.kind === 'train') && !stepOk(s)).length;
+  const baseTxt = optSteps.length
+    ? 'Video ' + n + ': passed ' + reqPassed + ' of ' + reqSteps.length + ' required steps (' + optPassed + ' of ' + optSteps.length + ' optional supplements).'
+    : 'Video ' + n + ': passed ' + reqPassed + ' of ' + reqSteps.length + ' steps.';
+  document.getElementById('sum').textContent = baseTxt + (mac ? ' ' + mac + ' required PyTorch/training step' + (mac > 1 ? 's' : '') + ' still need a pass on the Mac.' : '');
 }
 function testsView(checks) {
   const lines = checks.split('\n'), tests = [], help = []; let n = 0;
@@ -696,7 +725,8 @@ function card(v, s) {
       ? '<span class="kind train">Colab GPU Train · ~' + fmtWall(tm.est_secs) + ' · auto-kill</span>'
       : '<span class="kind train">Live M1 Train · ~' + fmtWall(tm.est_secs) + ' · $0</span>')
     : (s.kind === 'mac' ? '<span class="kind">PyTorch · checked on the Mac</span>' : '');
-  c.appendChild(el('div', 'meta', '<span class="mono muted">' + s.id.toUpperCase() + '</span> · <a class="watch" href="https://www.youtube.com/watch?v=' + v.vid + '&t=' + s.t + 's">Watch ' + s.at + '</a>' + kindBadge));
+  const optBadge = s.optional ? '<span class="kind opt">Optional supplement</span>' : '';
+  c.appendChild(el('div', 'meta', '<span class="mono muted">' + s.id.toUpperCase() + '</span> · <a class="watch" href="https://www.youtube.com/watch?v=' + v.vid + '&t=' + s.t + 's">Watch ' + s.at + '</a>' + kindBadge + optBadge));
   c.appendChild(el('div', 'text', esc(s.title)));
   c.appendChild(el('div', 'task', s.say));
   if (s.given) {
@@ -1205,7 +1235,12 @@ function render() {
   const root = document.getElementById('steps'); root.innerHTML = ''; LIVE_UPD = []; TRAIN_REDRAW = [];
   const mac = v.steps.filter(s => s.kind === 'mac').length;
   const tr = v.steps.filter(s => s.kind === 'train').length;
-  document.getElementById('vhead').innerHTML = '<h2>Video ' + n + ': ' + esc(v.title) + '</h2><p class="muted" style="margin:0">' + v.steps.length + ' steps' + (tr ? ' (including ' + tr + ' live M1 training bridges)' : '') + '. ' + (mac ? mac + ' use PyTorch on your Mac. ' : '') + '<a href="https://www.youtube.com/watch?v=' + v.vid + '">Open the video</a></p>';
+  const opt = v.steps.filter(s => s.optional).length;
+  const req = v.steps.length - opt;
+  const stepSummary = opt
+    ? req + ' required steps + ' + opt + ' optional supplement' + (opt > 1 ? 's' : '')
+    : v.steps.length + ' steps';
+  document.getElementById('vhead').innerHTML = '<h2>Video ' + n + ': ' + esc(v.title) + '</h2><p class="muted" style="margin:0">' + stepSummary + (tr ? ' (including ' + tr + ' live M1 training bridges)' : '') + '. ' + (mac ? mac + ' use PyTorch on your Mac. ' : '') + '<a href="https://www.youtube.com/watch?v=' + v.vid + '">Open the video</a></p>';
   let part = null;
   v.steps.forEach(s => {
     if (s.part !== part) {
@@ -1242,10 +1277,18 @@ function render() {
 // per video: 'done', 'prog' or 'new' from one read of its grade and code docs at start. No entry: the read failed or has not finished.
 const STATUS = {}, DRAWN = {};
 const VMARK = {done: ['✓', 'done'], prog: ['◐', 'in progress'], new: ['○', 'not started']};
+function gradeDone(n, g) {
+  if (!g) return false;
+  if (typeof g.done === 'boolean') return g.done;
+  if (g.reqTotal != null && g.reqTotal > 0) return g.reqPassed === g.reqTotal;
+  const ch = CHBYN[n], v = BYN[n];
+  const reqIds = v ? v.steps.filter(s => !s.optional).map(s => s.id) : (ch && ch.requiredIds);
+  if (reqIds && reqIds.length > 0 && g.steps) return reqIds.every(id => !!(g.steps[id] && g.steps[id].ok));
+  const reqCount = v ? v.steps.filter(s => !s.optional).length : (ch ? (ch.requiredCount != null ? ch.requiredCount : ch.stepCount) : 0);
+  return reqCount > 0 && g.passed === g.total && g.total === reqCount;
+}
 function statusOf(n, g, c) {
-  const ch = CHBYN[n];
-  const total = ch ? ch.stepCount : (BYN[n] ? BYN[n].steps.length : 0);
-  if (g && total > 0 && g.passed === g.total && g.total === total) return 'done';
+  if (gradeDone(n, g)) return 'done';
   return g || (c && c.code && Object.keys(c.code).length) || (c && c.local && Object.keys(c.local).length) ? 'prog' : 'new';
 }
 // a loaded video uses what this tab holds, so a Submit or a first save shows at once
@@ -1258,7 +1301,7 @@ async function readStatus() {
         const e = m[String(v.n)];
         if (!e) return;
         const g = e.grade;
-        const k = (g && g.passed === g.total && g.total === v.stepCount) ? 'done' : (g || e.hasCode ? 'prog' : 'new');
+        const k = gradeDone(v.n, g) ? 'done' : (g || e.hasCode ? 'prog' : 'new');
         STATUS[v.n] = k;
         if (LOAD[v.n] === 'ok' && k === 'done' && !GRADE[v.n]) delete LOAD[v.n];
       });
