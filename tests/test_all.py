@@ -460,6 +460,68 @@ class TestMissionControl(unittest.TestCase):
             nav = mcp_server.dispatch_tool('open_mission_control', {'tab': 'ops'})
             self.assertEqual(nav['structuredContent'], {'view': 'mission_control', 'tab': 'ops'})
 
+    def test_optional_supplements_do_not_block_completion(self) -> None:
+        import mission_control
+
+        expected_opt = {
+            1: set(),
+            2: set(),
+            3: {'g1', 'g2'},
+            4: {'h1', 'h2'},
+            5: set(),
+            6: {'g1'},
+            7: {'c4b', 'd3b'},
+            8: {'g2b', 'i1', 'i2', 'i3'},
+            9: {'a6b', 'd4b', 'f5b'},
+        }
+        catalog = mission_control._load_step_catalog()
+        for ch in catalog:
+            actual_opt = {s['id'] for s in ch['steps'] if s.get('optional')}
+            self.assertEqual(actual_opt, expected_opt[ch['n']], f"V0{ch['n']} optional mismatch")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            st = ProgressStore(tmp)
+            # Mark all required steps passing on V03, V04, V06, V07 (leaving optional unrun)
+            for n in (3, 4, 6, 7):
+                ch = next(c for c in catalog if c['n'] == n)
+                req_ids = [s['id'] for s in ch['steps'] if not s.get('optional')]
+                st.set(
+                    f'codealong/grade-{n:02d}',
+                    {
+                        'passed': len(req_ids),
+                        'total': len(req_ids),
+                        'steps': {sid: {'ok': True, 'pass': 1, 'total': 1} for sid in req_ids},
+                    },
+                )
+            # On V08, pass 20/22 required (leaving h1, h2 + 4 optional unpassed) -> NOT done yet
+            ch8 = next(c for c in catalog if c['n'] == 8)
+            req8 = [s['id'] for s in ch8['steps'] if not s.get('optional')]
+            st.set(
+                'codealong/grade-08',
+                {
+                    'passed': len(req8) - 2,
+                    'total': len(ch8['steps']),
+                    'steps': {sid: {'ok': sid not in ('h1', 'h2'), 'pass': 1, 'total': 1} for sid in req8},
+                },
+            )
+
+            smap = mission_control.get_video_status_map(st.list_all())
+            for n in (3, 4, 6, 7):
+                self.assertTrue(smap[str(n)]['grade']['done'], f'V0{n} should be done with optional skipped')
+                self.assertEqual(smap[str(n)]['grade']['reqPassed'], smap[str(n)]['grade']['reqTotal'])
+            self.assertFalse(smap['8']['grade']['done'], 'V08 should remain in progress while h1/h2 fail')
+            self.assertEqual(smap['8']['grade']['reqPassed'], 20)
+            self.assertEqual(smap['8']['grade']['reqTotal'], 22)
+            self.assertEqual(smap['8']['grade']['optTotal'], 4)
+
+            snap = mission_control.get_snapshot(st, runner_mod=runner, include_cdn_probe=False)
+            by_n = {c['n']: c for c in snap['chapters']}
+            for n in (3, 4, 6, 7):
+                self.assertEqual(by_n[n]['status'], 'done')
+                self.assertTrue(all(u['optional'] for u in by_n[n]['unpassed']))
+            self.assertEqual(by_n[8]['status'], 'active')
+            self.assertEqual([u['id'] for u in by_n[8]['unpassed'] if not u['optional']], ['h1', 'h2'])
+
     def test_colab_orphan_guard_and_kill_tool(self) -> None:
         from unittest import mock
         import mission_control

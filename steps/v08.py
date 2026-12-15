@@ -1,8 +1,8 @@
-"""Video 8 on the page (build-along folder 09-gpt-tokenizer): 22 code-along steps from step01 to step08.
+"""Video 8 on the page (build-along folder 09-gpt-tokenizer): 25 code-along steps from step01 to step08 plus Step 5 SentencePiece.
 
 Times come from the build-along step files and the chapter transcripts. Reference code is Andrej Karpathy's (MIT).
 The step ids a1 ... h2 are keys in the owner's saved code: do not rename them.
-Parts A to D are plain Python ('here'). Parts E, F, G and H need regex or tiktoken ('mac').
+Parts A to D and I are plain Python ('here'). Parts E, F, G and H need regex or tiktoken ('mac').
 The training text is one short inline sentence pair, with 10 merges instead of the video's 20, so Brython stays fast.
 """
 from ca_lib import Video, cut
@@ -16,6 +16,7 @@ V.part('E', 'GPT-2 vs GPT-4 regex split and tiktoken', 'step05_regex_split.py', 
 V.part('F', 'Special tokens', 'step06_special_tokens.py', '1:18:26')
 V.part('G', 'minbpe: train and encode chunk by chunk', 'step07_minbpe.py', '1:25:29')
 V.part('H', 'GPT4Tokenizer: recover merges and byte shuffle', 'step08_gpt4_tokenizer.py', '1:25:51')
+V.part('I', 'Step 5 · SentencePiece: code-point BPE and byte fallback', 'README.md', '1:28:43')
 
 # ---------- Reference code, as in build-along 09-gpt-tokenizer ----------
 KOREAN = 's = "안녕하세요 👋 (hello in Korean!)"'
@@ -335,20 +336,20 @@ _chk('standalone newline before a word is kept by the trailing \\s+ branch', lam
 ''')
 
 E2_ANS = '''enc = tiktoken.get_encoding("gpt2")
-ids_gpt2 = enc.encode("    hello world!!!")
+ids_gpt2 = enc.encode(text)
 enc = tiktoken.get_encoding("cl100k_base")
-ids_gpt4 = enc.encode("    hello world!!!")'''
-E2_MARK = '# your code: ids_gpt2 and ids_gpt4, the same string in both tokenizers'
+ids_gpt4 = enc.encode(text)'''
+E2_MARK = '# your code: ids_gpt2 and ids_gpt4, encoding text with both tokenizers'
 V.step(kind='mac', id='e2', part='E', at='1:11:38', title='tiktoken: GPT-2 and GPT-4 on the same string',
-  say='Load the <code>gpt2</code> and <code>cl100k_base</code> encodings from tiktoken. Encode the same string with each one. The GPT-4 one merges the run of spaces.',
-  given='import tiktoken',
+  say='Load the <code>gpt2</code> and <code>cl100k_base</code> encodings from tiktoken. Encode <code>text</code> with each one into <code>ids_gpt2</code> and <code>ids_gpt4</code>. The GPT-4 one merges the run of spaces.',
+  given='import tiktoken\ntext = "    hello world!!!"  # 4 leading spaces',
   box=E2_MARK,
   blanks=[(E2_MARK, E2_ANS)],
   hint='tiktoken has a loader that takes the name of an encoding. The encoding it gives has a method that turns text into ids.',
   holes='''enc = tiktoken.____("gpt2")
-ids_gpt2 = enc.____("    hello world!!!")
+ids_gpt2 = enc.____(text)
 enc = tiktoken.get_encoding("____")
-ids_gpt4 = enc.encode("    hello world!!!")''',
+ids_gpt4 = enc.encode(text)''',
   checks='''
 _chk('GPT-2 gives 6 tokens: 3 of them are single spaces', lambda: ids_gpt2 == [220, 220, 220, 23748, 995, 10185])
 _chk('GPT-4 gives 4 tokens', lambda: ids_gpt4 == [262, 24748, 1917, 12340])
@@ -761,7 +762,7 @@ G2B_BOX = (
     .replace(G2B_ANS3, G2B_MARK3)
 )
 
-V.step(kind='mac', id='g2b', part='G', at='1:26:45', title='BPE regex pre-split pollution & real corpus compression',
+V.step(kind='mac', id='g2b', part='G', at='1:26:45', optional=True, title='BPE regex pre-split pollution & real corpus compression',
   say='Contrast naive byte-level BPE (<code>train_naive_bpe</code>) with regex pre-split BPE (<code>train_regex_bpe</code>) on real English prose, then measure compression ratios for <code>gpt2</code> vs <code>cl100k_base</code> across English prose, indented Python code, and Korean + emoji text.',
   given=G2B_GIVEN,
   box=G2B_BOX,
@@ -1024,4 +1025,245 @@ _chk('matches tiktoken cl100k_base on mixed English, Korean and emoji', lambda: 
 _chk('matches tiktoken cl100k_base on leading spaces', lambda: _g4.encode(_s2) == _enc.encode(_s2))
 _chk('matches tiktoken cl100k_base on special tokens', lambda: _g4.encode(_sp, allowed_special="all") == _enc.encode(_sp, allowed_special="all"))
 _chk('decode round-trips back to the exact original string', lambda: _g4.decode(_g4.encode(_s1)) == _s1 and _g4.decode(_g4.encode("")) == "")
+''')
+
+# ---------- Part I: Step 5 — SentencePiece: code-point BPE and byte fallback ----------
+I_TRAIN_TEXT = 'train_text = "the cat sat on the mat. the cat ate the rat, then the rat sat on the hat."'
+I_PRE_VOCAB = '''SPACE = "\\u2581"  # SentencePiece meta symbol '▁'
+
+def sp_preprocess(text, add_dummy_prefix=True):
+    if not text:
+        return ""
+    if add_dummy_prefix:
+        text = " " + text
+    return text.replace(" ", SPACE)
+
+def build_sp_vocab(text):
+    # Llama 2 layout: 0=<unk>, 1=<s>, 2=</s>, 3..258=<0x00>..<0xFF>, 259+=seen code points
+    id_to_piece = {0: "<unk>", 1: "<s>", 2: "</s>"}
+    for b in range(256):
+        id_to_piece[3 + b] = f"<0x{b:02X}>"
+    char_to_id = {}
+    for ch in sorted(set(sp_preprocess(text))):
+        idx = len(id_to_piece)
+        id_to_piece[idx] = ch
+        char_to_id[ch] = idx
+    return id_to_piece, char_to_id'''
+
+I1_ANS1 = '''    if not text:
+        return ""
+    if add_dummy_prefix:
+        text = " " + text
+    return text.replace(" ", SPACE)'''
+I1_MARK1 = '    # your code: prepend one space if add_dummy_prefix (for non-empty text), then replace " " with SPACE\n    pass'
+I1_ANS2 = '''    id_to_piece = {0: "<unk>", 1: "<s>", 2: "</s>"}
+    for b in range(256):
+        id_to_piece[3 + b] = f"<0x{b:02X}>"
+    char_to_id = {}
+    for ch in sorted(set(sp_preprocess(text))):
+        idx = len(id_to_piece)
+        id_to_piece[idx] = ch
+        char_to_id[ch] = idx'''
+I1_MARK2 = '    # your code: populate 0..2 special tokens, 3..258 byte tokens <0x00>..<0xFF>, and 259+ sorted unique chars\n    id_to_piece = {}\n    char_to_id = {}'
+I1_BOX = cut(I_PRE_VOCAB, I1_ANS1, I1_MARK1).replace(I1_ANS2, I1_MARK2)
+
+V.step(kind='here', id='i1', part='I', at='1:36:16', optional=True, title='SentencePiece preprocess and Llama 2 vocab layout',
+  say='SentencePiece replaces spaces with <code>▁</code> (<code>SPACE</code>) and adds a dummy prefix space so <code>"world"</code> at the start and <code>" world"</code> inside text share one token. Write <code>sp_preprocess</code> and <code>build_sp_vocab</code> using Llama 2\'s id order: <code>0=&lt;unk&gt;</code>, <code>1=&lt;s&gt;</code>, <code>2=&lt;/s&gt;</code>, <code>3..258=&lt;0x00&gt;..&lt;0xFF&gt;</code>, then sorted unique characters seen in <code>sp_preprocess(text)</code>.',
+  given=I_TRAIN_TEXT,
+  box=I1_BOX,
+  blanks=[(I1_MARK1, I1_ANS1), (I1_MARK2, I1_ANS2)],
+  hint='For non-empty text, prepend <code>" "</code> when <code>add_dummy_prefix</code> is True, then call <code>.replace(" ", SPACE)</code>. Byte <code>b</code> lives at id <code>3 + b</code> with piece string <code>f"&lt;0x{b:02X}&gt;"</code>.',
+  holes='''def sp_preprocess(text, add_dummy_prefix=True):
+    if not text:
+        return ""
+    if add_dummy_prefix:
+        text = ____ + text
+    return text.replace(" ", ____)
+
+def build_sp_vocab(text):
+    id_to_piece = {0: "<unk>", 1: "<s>", 2: "</s>"}
+    for b in range(256):
+        id_to_piece[____ + b] = f"<0x{b:02X}>"
+    char_to_id = {}
+    for ch in sorted(set(____(text))):
+        idx = len(id_to_piece)
+        id_to_piece[idx] = ____
+        char_to_id[ch] = ____
+    return id_to_piece, char_to_id''',
+  checks='''
+_chk('sp_preprocess adds dummy prefix and replaces spaces with ▁', lambda: sp_preprocess("hello world") == "\\u2581hello\\u2581world" and sp_preprocess("hello world", add_dummy_prefix=False) == "hello\\u2581world")
+_chk('sp_preprocess returns empty string for empty input', lambda: sp_preprocess("") == "" and sp_preprocess("a") == "\\u2581a")
+_id2p, _c2i = build_sp_vocab(train_text)
+_chk('special tokens sit at ids 0, 1, 2', lambda: _id2p.get(0) == "<unk>" and _id2p.get(1) == "<s>" and _id2p.get(2) == "</s>")
+_chk('256 byte-fallback tokens sit at ids 3..258 formatted as <0x00>..<0xFF>', lambda: _id2p.get(3) == "<0x00>" and _id2p.get(3 + 65) == "<0x41>" and _id2p.get(258) == "<0xFF>")
+_seen = sorted(set((" " + train_text).replace(" ", SPACE)))
+_chk('seen code points start at id 259 in sorted order and invert cleanly', lambda: len(_c2i) == len(_seen) and all(_c2i[c] == 259 + i and _id2p[259 + i] == c for i, c in enumerate(_seen)))
+''')
+
+I_CLASS = '''class CodePointTokenizer:
+    def __init__(self):
+        self.id_to_piece = {}
+        self.char_to_id = {}
+        self.merges = {}
+
+    def train(self, text, num_merges):
+        self.id_to_piece, self.char_to_id = build_sp_vocab(text)
+        self.merges = {}
+        ids = [self.char_to_id[ch] for ch in sp_preprocess(text)]
+        for _ in range(num_merges):
+            stats = get_stats(ids)
+            if not stats:
+                break
+            pair = max(stats, key=stats.get)
+            idx = len(self.id_to_piece)
+            ids = merge(ids, pair, idx)
+            self.merges[pair] = idx
+            self.id_to_piece[idx] = self.id_to_piece[pair[0]] + self.id_to_piece[pair[1]]
+
+    def encode(self, text, byte_fallback=True, add_dummy_prefix=True):
+        ids = []
+        for ch in sp_preprocess(text, add_dummy_prefix=add_dummy_prefix):
+            if ch in self.char_to_id:
+                ids.append(self.char_to_id[ch])
+            elif byte_fallback:
+                ids.extend(3 + b for b in ch.encode("utf-8"))
+            else:
+                ids.append(0)  # <unk>
+        while len(ids) >= 2:
+            stats = get_stats(ids)
+            pair = min(stats, key=lambda p: self.merges.get(p, float("inf")))
+            if pair not in self.merges:
+                break
+            ids = merge(ids, pair, self.merges[pair])
+        return ids'''
+
+I2_ANS1 = '''        ids = [self.char_to_id[ch] for ch in sp_preprocess(text)]
+        for _ in range(num_merges):
+            stats = get_stats(ids)
+            if not stats:
+                break
+            pair = max(stats, key=stats.get)
+            idx = len(self.id_to_piece)
+            ids = merge(ids, pair, idx)
+            self.merges[pair] = idx
+            self.id_to_piece[idx] = self.id_to_piece[pair[0]] + self.id_to_piece[pair[1]]'''
+I2_MARK1 = '        # your code: encode training chars to ids and run num_merges BPE steps on code points\n        pass'
+I2_ANS2 = '''        for ch in sp_preprocess(text, add_dummy_prefix=add_dummy_prefix):
+            if ch in self.char_to_id:
+                ids.append(self.char_to_id[ch])
+            elif byte_fallback:
+                ids.extend(3 + b for b in ch.encode("utf-8"))
+            else:
+                ids.append(0)  # <unk>
+        while len(ids) >= 2:
+            stats = get_stats(ids)
+            pair = min(stats, key=lambda p: self.merges.get(p, float("inf")))
+            if pair not in self.merges:
+                break
+            ids = merge(ids, pair, self.merges[pair])'''
+I2_MARK2 = '        # your code: map known chars to char_to_id, unknown chars to shifted UTF-8 bytes or <unk> (0), then apply merges\n        pass'
+I2_BOX = cut(I_CLASS, I2_ANS1, I2_MARK1).replace(I2_ANS2, I2_MARK2)
+
+V.step(kind='here', id='i2', part='I', at='1:38:11', optional=True, title='CodePointTokenizer: train and encode with byte fallback',
+  say='Unlike tiktoken (byte-level BPE first), SentencePiece runs BPE on Unicode code-point ids and falls back to UTF-8 bytes only for unseen characters. Complete <code>train</code> (BPE over code-point ids) and <code>encode</code>: emit <code>3 + b</code> for each UTF-8 byte of an unseen char when <code>byte_fallback=True</code>, or <code>0</code> (<code>&lt;unk&gt;</code>) when <code>False</code>, then merge earliest learned pairs first.',
+  given=I_TRAIN_TEXT + '\n\n' + GET_STATS + '\n\n' + MERGE + '\n\n' + I_PRE_VOCAB,
+  box=I2_BOX,
+  blanks=[(I2_MARK1, I2_ANS1), (I2_MARK2, I2_ANS2)],
+  hint='In <code>train</code>, start each new merge at <code>idx = len(self.id_to_piece)</code> and store the concatenated string piece in <code>self.id_to_piece[idx]</code>. In <code>encode</code>, use <code>ids.extend(3 + b for b in ch.encode("utf-8"))</code> for byte fallback, then apply the standard <code>min(stats, key=lambda p: self.merges.get(p, float("inf")))</code> loop.',
+  holes='''        # in train:
+        ids = [self.char_to_id[ch] for ch in sp_preprocess(text)]
+        for _ in range(num_merges):
+            stats = get_stats(ids)
+            if not stats:
+                break
+            pair = max(stats, key=stats.get)
+            idx = len(self.id_to_piece)
+            ids = merge(ids, pair, idx)
+            self.merges[____] = ____
+            self.id_to_piece[idx] = self.id_to_piece[pair[0]] + self.id_to_piece[pair[1]]
+        # in encode:
+        for ch in sp_preprocess(text, add_dummy_prefix=add_dummy_prefix):
+            if ch in self.char_to_id:
+                ids.append(self.char_to_id[ch])
+            elif byte_fallback:
+                ids.extend(____ + b for b in ch.encode("utf-8"))
+            else:
+                ids.append(____)''',
+  checks='''
+_tok = CodePointTokenizer()
+_base_n = len(build_sp_vocab(train_text)[0])
+_tok.train(train_text, 10)
+_chk('train learns 10 code-point merges appended after the base vocab', lambda: len(_tok.merges) == 10 and len(_tok.id_to_piece) == _base_n + 10)
+_chk('dummy prefix makes "cat" at start match " cat" without dummy prefix', lambda: len(_tok.encode("cat")) > 0 and _tok.encode("cat") == _tok.encode(" cat", add_dummy_prefix=False) and _tok.encode("on cat")[-len(_tok.encode("cat")):] == _tok.encode("cat"))
+_ko_bytes = [3 + b for b in "안".encode("utf-8")]
+_chk('unseen Korean char with byte_fallback=True emits ▁ plus UTF-8 bytes shifted by +3', lambda: _tok.encode("안", byte_fallback=True) == [_tok.char_to_id[SPACE]] + _ko_bytes)
+_chk('unseen Korean char with byte_fallback=False emits <unk> (id 0)', lambda: _tok.encode("안", byte_fallback=False) == [_tok.char_to_id[SPACE], 0])
+_chk('encoding the training text compresses below its code-point count', lambda: 0 < len(_tok.encode(train_text)) < len(sp_preprocess(train_text)))
+''')
+
+I_DECODE = '''    def decode(self, ids, strip_dummy_prefix=True):
+        out = []
+        buf = bytearray()
+        for idx in ids:
+            if 3 <= idx <= 258:
+                buf.append(idx - 3)
+            else:
+                if buf:
+                    out.append(buf.decode("utf-8", errors="replace"))
+                    buf.clear()
+                if idx not in (1, 2):  # skip <s>, </s>
+                    out.append(self.id_to_piece[idx])
+        if buf:
+            out.append(buf.decode("utf-8", errors="replace"))
+        text = "".join(out).replace(SPACE, " ")
+        if strip_dummy_prefix and text.startswith(" "):
+            text = text[1:]
+        return text'''
+
+I3_ANS = '''        for idx in ids:
+            if 3 <= idx <= 258:
+                buf.append(idx - 3)
+            else:
+                if buf:
+                    out.append(buf.decode("utf-8", errors="replace"))
+                    buf.clear()
+                if idx not in (1, 2):  # skip <s>, </s>
+                    out.append(self.id_to_piece[idx])
+        if buf:
+            out.append(buf.decode("utf-8", errors="replace"))
+        text = "".join(out).replace(SPACE, " ")
+        if strip_dummy_prefix and text.startswith(" "):
+            text = text[1:]'''
+I3_MARK = '        # your code: buffer consecutive byte ids (3..258) to decode as UTF-8, join pieces, replace SPACE, strip one dummy prefix space\n        text = ""'
+I3_BOX = cut(I_CLASS + '\n\n' + I_DECODE, I3_ANS, I3_MARK)
+
+V.step(kind='here', id='i3', part='I', at='1:40:18', optional=True, title='decode: stitch code-point pieces and UTF-8 byte runs',
+  say='Regular tokens (<code>&gt;= 259</code>) hold strings while byte-fallback tokens (<code>3..258</code>) hold single raw bytes. Buffer consecutive byte-fallback ids into <code>buf</code> and decode each run together as UTF-8 before appending regular pieces (skipping <code>&lt;s&gt;</code>/<code>&lt;/s&gt;</code>). Then replace <code>SPACE</code> with <code>" "</code> and strip at most one leading dummy space.',
+  given=I_TRAIN_TEXT + '\n\n' + GET_STATS + '\n\n' + MERGE + '\n\n' + I_PRE_VOCAB,
+  box=I3_BOX,
+  blanks=[(I3_MARK, I3_ANS)],
+  hint='For <code>3 &lt;= idx &lt;= 258</code>, call <code>buf.append(idx - 3)</code>. Flush <code>buf.decode("utf-8", errors="replace")</code> both before a non-byte token and once after the loop. Strip only one space with <code>text[1:]</code> (not <code>lstrip</code>) so real leading spaces survive.',
+  holes='''        for idx in ids:
+            if 3 <= idx <= 258:
+                buf.append(idx - ____)
+            else:
+                if buf:
+                    out.append(buf.decode("utf-8", errors="replace"))
+                    buf.clear()
+                if idx not in (1, 2):
+                    out.append(self.id_to_piece[idx])
+        if ____:
+            out.append(buf.decode("utf-8", errors="replace"))
+        text = "".join(out).replace(____, " ")
+        if strip_dummy_prefix and text.startswith(" "):
+            text = text[____:]''',
+  checks='''
+_tok = CodePointTokenizer()
+_tok.train(train_text, 10)
+_chk('round-trips the English training text', lambda: _tok.decode(_tok.encode(train_text)) == train_text)
+_mix = "the cat 안녕하세요 👋!"
+_chk('round-trips mixed English, unseen Korean and emoji via byte fallback', lambda: _tok.decode(_tok.encode(_mix)) == _mix)
+_chk('flushes a trailing byte-fallback run at the very end of ids', lambda: _tok.decode(_tok.encode("cat 안")) == "cat 안")
+_chk('maps <unk> (0) to "<unk>" and skips <s> (1) and </s> (2)', lambda: _tok.decode([1] + _tok.encode("cat 안", byte_fallback=False) + [2]) == "cat <unk>")
+_chk('strips only the single dummy prefix space so real leading spaces survive', lambda: _tok.decode(_tok.encode(" the cat")) == " the cat" and _tok.decode([]) == "")
 ''')
