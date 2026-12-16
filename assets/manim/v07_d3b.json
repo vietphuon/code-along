@@ -1,0 +1,139 @@
+{
+  "step": "7:d3b",
+  "title": "Cross-Attention: rectangular (B, T_tgt, T_src)",
+  "duration": 145.2667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_shapes",
+      "title": "Square vs Rectangular",
+      "caption": "Self-attention is square (T, T); Cross-attention is rectangular (T_tgt, T_src).",
+      "start": 0.0,
+      "end": 35.4833
+    },
+    {
+      "index": 2,
+      "id": "ch2_no_tril",
+      "title": "No tril Mask",
+      "caption": "Every decoder query attends across all 14 encoder keys; rows sum to 1.0.",
+      "start": 35.4833,
+      "end": 65.5
+    },
+    {
+      "index": 3,
+      "id": "ch3_wiring",
+      "title": "Decoder Block Wiring",
+      "caption": "Causal self-attention -> unmasked cross-attention -> feed-forward on Tiny Shakespeare.",
+      "start": 65.5,
+      "end": 97.95
+    },
+    {
+      "index": 4,
+      "id": "ch4_heatmap",
+      "title": "Diagonal Alignment",
+      "caption": "Trained 10x14 cross-attention locks onto j = i + 2 and drops val loss from 5.39 to 0.41.",
+      "start": 97.95,
+      "end": 145.2667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_self_square",
+      "start": 0.0,
+      "end": 11.1333,
+      "target": 11.14
+    },
+    {
+      "index": 2,
+      "id": "b1b_two_streams",
+      "start": 11.1333,
+      "end": 23.0167,
+      "target": 11.88
+    },
+    {
+      "index": 3,
+      "id": "b1c_rect_shape",
+      "start": 23.0167,
+      "end": 35.4833,
+      "target": 12.47
+    },
+    {
+      "index": 4,
+      "id": "b2a_no_tril",
+      "start": 35.4833,
+      "end": 45.9667,
+      "target": 10.48
+    },
+    {
+      "index": 5,
+      "id": "b2b_row_softmax",
+      "start": 45.9667,
+      "end": 55.9833,
+      "target": 10.02
+    },
+    {
+      "index": 6,
+      "id": "b2c_weighted_v",
+      "start": 55.9833,
+      "end": 65.5,
+      "target": 9.52
+    },
+    {
+      "index": 7,
+      "id": "b3a_block_flow",
+      "start": 65.5,
+      "end": 76.35,
+      "target": 10.84
+    },
+    {
+      "index": 8,
+      "id": "b3b_two_masks",
+      "start": 76.35,
+      "end": 88.1667,
+      "target": 11.83
+    },
+    {
+      "index": 9,
+      "id": "b3c_shakespeare_task",
+      "start": 88.1667,
+      "end": 97.95,
+      "target": 9.77
+    },
+    {
+      "index": 10,
+      "id": "b4a_heatmap",
+      "start": 97.95,
+      "end": 108.9833,
+      "target": 11.04
+    },
+    {
+      "index": 11,
+      "id": "b4b_trace_diag",
+      "start": 108.9833,
+      "end": 119.5667,
+      "target": 10.59
+    },
+    {
+      "index": 12,
+      "id": "b4c_ablation",
+      "start": 119.5667,
+      "end": 131.5167,
+      "target": 11.94
+    },
+    {
+      "index": 13,
+      "id": "b4d_summary",
+      "start": 131.5167,
+      "end": 145.2667,
+      "target": 13.31
+    }
+  ],
+  "video": "v07_d3b.mp4",
+  "bytes": 4610930,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

@@ -1,0 +1,139 @@
+{
+  "step": "7:c4b",
+  "title": "Encoder vs Decoder: deleting the tril mask",
+  "duration": 142.05,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_one_line",
+      "title": "One Line of Code",
+      "caption": "Deleting masked_fill(tril == 0, -inf) turns a causal Decoder into a bidirectional Encoder.",
+      "start": 0.0,
+      "end": 29.8833
+    },
+    {
+      "index": 2,
+      "id": "ch2_encoder_wins",
+      "title": "Why Encoders Delete tril",
+      "caption": "On masked-character restoration, reading right context beats causal attention on loss and accuracy.",
+      "start": 29.8833,
+      "end": 62.9833
+    },
+    {
+      "index": 3,
+      "id": "ch3_decoder_leak",
+      "title": "Why Decoders Keep tril",
+      "caption": "Without tril, next-token LM cheats by copying x[t+1], then collapses during generation.",
+      "start": 62.9833,
+      "end": 109.25
+    },
+    {
+      "index": 4,
+      "id": "ch4_rule",
+      "title": "The Architecture Rule",
+      "caption": "Same Q, K, V math; one tril switch separates Encoders from Decoders.",
+      "start": 109.25,
+      "end": 142.05
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_one_line",
+      "start": 0.0,
+      "end": 9.2,
+      "target": 9.2
+    },
+    {
+      "index": 2,
+      "id": "b1b_delete_tril",
+      "start": 9.2,
+      "end": 19.2667,
+      "target": 10.08
+    },
+    {
+      "index": 3,
+      "id": "b1c_two_graphs",
+      "start": 19.2667,
+      "end": 29.8833,
+      "target": 10.61
+    },
+    {
+      "index": 4,
+      "id": "b2a_masked_char",
+      "start": 29.8833,
+      "end": 38.3167,
+      "target": 8.44
+    },
+    {
+      "index": 5,
+      "id": "b2b_left_vs_both",
+      "start": 38.3167,
+      "end": 49.7,
+      "target": 11.37
+    },
+    {
+      "index": 6,
+      "id": "b2c_mlm_bars",
+      "start": 49.7,
+      "end": 62.9833,
+      "target": 13.29
+    },
+    {
+      "index": 7,
+      "id": "b3a_next_token",
+      "start": 62.9833,
+      "end": 72.6,
+      "target": 9.61
+    },
+    {
+      "index": 8,
+      "id": "b3b_peek_ahead",
+      "start": 72.6,
+      "end": 84.9167,
+      "target": 12.32
+    },
+    {
+      "index": 9,
+      "id": "b3c_cheated_loss",
+      "start": 84.9167,
+      "end": 95.2,
+      "target": 10.29
+    },
+    {
+      "index": 10,
+      "id": "b3d_gen_collapse",
+      "start": 95.2,
+      "end": 109.25,
+      "target": 14.05
+    },
+    {
+      "index": 11,
+      "id": "b4a_split_rule",
+      "start": 109.25,
+      "end": 121.9,
+      "target": 12.64
+    },
+    {
+      "index": 12,
+      "id": "b4b_same_math",
+      "start": 121.9,
+      "end": 130.7167,
+      "target": 8.82
+    },
+    {
+      "index": 13,
+      "id": "b4c_ready",
+      "start": 130.7167,
+      "end": 142.05,
+      "target": 10.89
+    }
+  ],
+  "video": "v07_c4b.mp4",
+  "bytes": 4418285,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

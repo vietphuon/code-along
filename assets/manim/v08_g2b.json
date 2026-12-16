@@ -1,0 +1,146 @@
+{
+  "step": "8:g2b",
+  "title": "BPE regex pre-split pollution & real corpus compression",
+  "duration": 157.4333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_naive_pollution",
+      "title": "Naive BPE Pollution",
+      "caption": "Without regex walls, BPE greedily merges letters with adjacent punctuation.",
+      "start": 0.0,
+      "end": 40.55
+    },
+    {
+      "index": 2,
+      "id": "ch2_regex_walls",
+      "title": "Regex Pre-Split Walls",
+      "caption": "GPT-4 splits text into letter, digit, punctuation, and space chunks before counting pairs.",
+      "start": 40.55,
+      "end": 70.7333
+    },
+    {
+      "index": 3,
+      "id": "ch3_compression",
+      "title": "Real Corpus Compression",
+      "caption": "Compare UTF-8 bytes per token across English prose, indented Python, and Korean + emoji.",
+      "start": 70.7333,
+      "end": 124.8167
+    },
+    {
+      "index": 4,
+      "id": "ch4_context_window",
+      "title": "Effective Context Window",
+      "caption": "Higher bytes per token multiplies how much real text fits inside T = 1024 tokens.",
+      "start": 124.8167,
+      "end": 157.4333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "g2b_c1a_stream",
+      "start": 0.0,
+      "end": 9.0,
+      "target": 9.01
+    },
+    {
+      "index": 2,
+      "id": "g2b_c1b_cross",
+      "start": 9.0,
+      "end": 17.5167,
+      "target": 8.52
+    },
+    {
+      "index": 3,
+      "id": "g2b_c1c_bloat",
+      "start": 17.5167,
+      "end": 28.5,
+      "target": 10.98
+    },
+    {
+      "index": 4,
+      "id": "g2b_c1d_waste",
+      "start": 28.5,
+      "end": 40.55,
+      "target": 12.05
+    },
+    {
+      "index": 5,
+      "id": "g2b_c2a_walls",
+      "start": 40.55,
+      "end": 49.1167,
+      "target": 8.56
+    },
+    {
+      "index": 6,
+      "id": "g2b_c2b_chunk_merge",
+      "start": 49.1167,
+      "end": 59.3,
+      "target": 10.19
+    },
+    {
+      "index": 7,
+      "id": "g2b_c2c_zero_pollution",
+      "start": 59.3,
+      "end": 70.7333,
+      "target": 11.43
+    },
+    {
+      "index": 8,
+      "id": "g2b_c3a_three_domains",
+      "start": 70.7333,
+      "end": 83.6,
+      "target": 12.87
+    },
+    {
+      "index": 9,
+      "id": "g2b_c3b_english",
+      "start": 83.6,
+      "end": 96.15,
+      "target": 12.54
+    },
+    {
+      "index": 10,
+      "id": "g2b_c3c_python",
+      "start": 96.15,
+      "end": 111.85,
+      "target": 15.7
+    },
+    {
+      "index": 11,
+      "id": "g2b_c3d_korean",
+      "start": 111.85,
+      "end": 124.8167,
+      "target": 12.97
+    },
+    {
+      "index": 12,
+      "id": "g2b_c4a_window",
+      "start": 124.8167,
+      "end": 135.4833,
+      "target": 10.67
+    },
+    {
+      "index": 13,
+      "id": "g2b_c4b_capacity",
+      "start": 135.4833,
+      "end": 145.7167,
+      "target": 10.23
+    },
+    {
+      "index": 14,
+      "id": "g2b_c4c_takeaway",
+      "start": 145.7167,
+      "end": 157.4333,
+      "target": 11.23
+    }
+  ],
+  "video": "v08_g2b.mp4",
+  "bytes": 5438731,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

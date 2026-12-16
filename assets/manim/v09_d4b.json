@@ -1,0 +1,132 @@
+{
+  "step": "9:d4b",
+  "title": "Residual projection init scaling 1 / sqrt(2 * n_layer)",
+  "duration": 116.7667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_highway",
+      "title": "The Residual Highway",
+      "caption": "Each Transformer block adds two branches (Attn and MLP) onto the residual stream.",
+      "start": 0.0,
+      "end": 23.7667
+    },
+    {
+      "index": 2,
+      "id": "ch2_explode",
+      "title": "Unscaled Variance Explosion",
+      "caption": "Without 1/sqrt(2L) scaling, activation std grows as sqrt(1 + 2L) to 7.04 at block 24.",
+      "start": 23.7667,
+      "end": 54.7167
+    },
+    {
+      "index": 3,
+      "id": "ch3_scale",
+      "title": "The 1 / sqrt(2L) Fix",
+      "caption": "Scaling NANOGPT_SCALE_INIT layers by 1/sqrt(2L) keeps total variance bounded at 2.",
+      "start": 54.7167,
+      "end": 81.9333
+    },
+    {
+      "index": 4,
+      "id": "ch4_compare",
+      "title": "Controlled Activations at Depth 24",
+      "caption": "Scaled residual init holds final activation std at 1.42 instead of 7.04.",
+      "start": 81.9333,
+      "end": 116.7667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d4b_1a_stream",
+      "start": 0.0,
+      "end": 8.25,
+      "target": 8.25
+    },
+    {
+      "index": 2,
+      "id": "d4b_1b_branches",
+      "start": 8.25,
+      "end": 16.0667,
+      "target": 7.83
+    },
+    {
+      "index": 3,
+      "id": "d4b_1c_var_add",
+      "start": 16.0667,
+      "end": 23.7667,
+      "target": 7.69
+    },
+    {
+      "index": 4,
+      "id": "d4b_2a_axes",
+      "start": 23.7667,
+      "end": 33.15,
+      "target": 9.39
+    },
+    {
+      "index": 5,
+      "id": "d4b_2b_curve",
+      "start": 33.15,
+      "end": 42.65,
+      "target": 9.49
+    },
+    {
+      "index": 6,
+      "id": "d4b_2c_sqrt",
+      "start": 42.65,
+      "end": 54.7167,
+      "target": 12.08
+    },
+    {
+      "index": 7,
+      "id": "d4b_3a_tag",
+      "start": 54.7167,
+      "end": 64.5167,
+      "target": 9.79
+    },
+    {
+      "index": 8,
+      "id": "d4b_3b_math",
+      "start": 64.5167,
+      "end": 72.9167,
+      "target": 8.4
+    },
+    {
+      "index": 9,
+      "id": "d4b_3c_bounded",
+      "start": 72.9167,
+      "end": 81.9333,
+      "target": 9.02
+    },
+    {
+      "index": 10,
+      "id": "d4b_4a_green_curve",
+      "start": 81.9333,
+      "end": 92.0667,
+      "target": 10.14
+    },
+    {
+      "index": 11,
+      "id": "d4b_4b_gap",
+      "start": 92.0667,
+      "end": 105.0167,
+      "target": 12.94
+    },
+    {
+      "index": 12,
+      "id": "d4b_4c_takeaway",
+      "start": 105.0167,
+      "end": 116.7667,
+      "target": 11.31
+    }
+  ],
+  "video": "v09_d4b.mp4",
+  "bytes": 3379657,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

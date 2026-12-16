@@ -1,0 +1,132 @@
+{
+  "step": "9:f5b",
+  "title": "Gradient accumulation / K bug and clip_grad_norm_(1.0)",
+  "duration": 119.5667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_micro",
+      "title": "Splitting Into K Micro-Batches",
+      "caption": "Full batch of 32 splits into K=8 micro-batches of 4; backward() sums their gradients.",
+      "start": 0.0,
+      "end": 25.85
+    },
+    {
+      "index": 2,
+      "id": "ch2_bug",
+      "title": "The Missing / K Bug",
+      "caption": "Omitting / K inflates the accumulated gradient 8x; dividing by K matches full-batch exactly.",
+      "start": 25.85,
+      "end": 58.3167
+    },
+    {
+      "index": 3,
+      "id": "ch3_spike",
+      "title": "Outlier Spike and the Unit Sphere",
+      "caption": "clip_grad_norm_(1.0) radially pulls outlier spikes onto the unit sphere ||g|| <= 1.0.",
+      "start": 58.3167,
+      "end": 87.15
+    },
+    {
+      "index": 4,
+      "id": "ch4_safe",
+      "title": "Direction Preserved, Training Safe",
+      "caption": "Cosine similarity stays 1.0000 while global norm stays bounded at 1.0.",
+      "start": 87.15,
+      "end": 119.5667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "f5b_1a_batch",
+      "start": 0.0,
+      "end": 6.7167,
+      "target": 6.72
+    },
+    {
+      "index": 2,
+      "id": "f5b_1b_split",
+      "start": 6.7167,
+      "end": 16.4167,
+      "target": 9.71
+    },
+    {
+      "index": 3,
+      "id": "f5b_1c_mean",
+      "start": 16.4167,
+      "end": 25.85,
+      "target": 9.42
+    },
+    {
+      "index": 4,
+      "id": "f5b_2a_sum",
+      "start": 25.85,
+      "end": 36.4167,
+      "target": 10.58
+    },
+    {
+      "index": 5,
+      "id": "f5b_2b_inflate",
+      "start": 36.4167,
+      "end": 48.7,
+      "target": 12.27
+    },
+    {
+      "index": 6,
+      "id": "f5b_2c_divide",
+      "start": 48.7,
+      "end": 58.3167,
+      "target": 9.62
+    },
+    {
+      "index": 7,
+      "id": "f5b_3a_plane",
+      "start": 58.3167,
+      "end": 67.4,
+      "target": 9.09
+    },
+    {
+      "index": 8,
+      "id": "f5b_3b_spike",
+      "start": 67.4,
+      "end": 77.1333,
+      "target": 9.73
+    },
+    {
+      "index": 9,
+      "id": "f5b_3c_rescale",
+      "start": 77.1333,
+      "end": 87.15,
+      "target": 10.02
+    },
+    {
+      "index": 10,
+      "id": "f5b_4a_cos",
+      "start": 87.15,
+      "end": 98.1167,
+      "target": 10.96
+    },
+    {
+      "index": 11,
+      "id": "f5b_4b_summary",
+      "start": 98.1167,
+      "end": 109.55,
+      "target": 11.44
+    },
+    {
+      "index": 12,
+      "id": "f5b_4c_takeaway",
+      "start": 109.55,
+      "end": 119.5667,
+      "target": 9.56
+    }
+  ],
+  "video": "v09_f5b.mp4",
+  "bytes": 3245725,
+  "audio": true,
+  "ttsEngine": "gemini"
+}
