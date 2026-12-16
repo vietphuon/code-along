@@ -1,0 +1,132 @@
+{
+  "step": "9:f1",
+  "title": "Clip the global gradient norm at 1.0",
+  "duration": 119.1333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_global_norm",
+      "title": "The Global Gradient Vector",
+      "caption": "All parameter gradients combine into one global L2 norm: ||g||_2 = sqrt(sum_p ||g_p||^2).",
+      "start": 0.0,
+      "end": 30.2
+    },
+    {
+      "index": 2,
+      "id": "ch2_spike",
+      "title": "An Unlucky Batch Spikes",
+      "caption": "Normal batches stay inside ||g|| <= 1.0, while outlier batches shoot far outside.",
+      "start": 30.2,
+      "end": 57.9833
+    },
+    {
+      "index": 3,
+      "id": "ch3_rescale",
+      "title": "Uniform Rescaling Preserves Direction",
+      "caption": "Global scaling by 1.0 / ||g|| shrinks length onto the unit circle without rotating direction.",
+      "start": 57.9833,
+      "end": 88.6333
+    },
+    {
+      "index": 4,
+      "id": "ch4_diagnostics",
+      "title": "One In-Place Call and Diagnostics",
+      "caption": "clip_grad_norm_(model.parameters(), 1.0) rescales in place and returns the pre-clip norm.",
+      "start": 88.6333,
+      "end": 119.1333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "f1_1a_grads",
+      "start": 0.0,
+      "end": 8.4333,
+      "target": 8.44
+    },
+    {
+      "index": 2,
+      "id": "f1_1b_concat",
+      "start": 8.4333,
+      "end": 18.05,
+      "target": 9.62
+    },
+    {
+      "index": 3,
+      "id": "f1_1c_l2norm",
+      "start": 18.05,
+      "end": 30.2,
+      "target": 12.14
+    },
+    {
+      "index": 4,
+      "id": "f1_2a_normal",
+      "start": 30.2,
+      "end": 39.75,
+      "target": 9.56
+    },
+    {
+      "index": 5,
+      "id": "f1_2b_spike",
+      "start": 39.75,
+      "end": 47.9667,
+      "target": 8.21
+    },
+    {
+      "index": 6,
+      "id": "f1_2c_shock",
+      "start": 47.9667,
+      "end": 57.9833,
+      "target": 10.02
+    },
+    {
+      "index": 7,
+      "id": "f1_3a_coord_trap",
+      "start": 57.9833,
+      "end": 68.1833,
+      "target": 10.2
+    },
+    {
+      "index": 8,
+      "id": "f1_3b_uniform",
+      "start": 68.1833,
+      "end": 79.0167,
+      "target": 10.84
+    },
+    {
+      "index": 9,
+      "id": "f1_3c_circle",
+      "start": 79.0167,
+      "end": 88.6333,
+      "target": 9.61
+    },
+    {
+      "index": 10,
+      "id": "f1_4a_call",
+      "start": 88.6333,
+      "end": 99.7167,
+      "target": 11.08
+    },
+    {
+      "index": 11,
+      "id": "f1_4b_return",
+      "start": 99.7167,
+      "end": 108.2167,
+      "target": 8.51
+    },
+    {
+      "index": 12,
+      "id": "f1_4c_summary",
+      "start": 108.2167,
+      "end": 119.1333,
+      "target": 10.51
+    }
+  ],
+  "video": "v09_f1.mp4",
+  "bytes": 3472991,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

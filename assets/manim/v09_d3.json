@@ -1,0 +1,132 @@
+{
+  "step": "9:d3",
+  "title": "Init: normal with std 0.02, zero biases",
+  "duration": 129.0667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_apply",
+      "title": "Walking the Module Tree",
+      "caption": "self.apply(self._init_weights) visits every Linear, Embedding, and LayerNorm.",
+      "start": 0.0,
+      "end": 33.3333
+    },
+    {
+      "index": 2,
+      "id": "ch2_bell",
+      "title": "Normal Distribution with std = 0.02",
+      "caption": "Weights draw from N(0, 0.02^2), matching 1 / sqrt(d_model) across GPT-2 widths.",
+      "start": 33.3333,
+      "end": 68.4167
+    },
+    {
+      "index": 3,
+      "id": "ch3_bias",
+      "title": "Zeroing Linear Biases",
+      "caption": "torch.nn.init.zeros_(module.bias) clears PyTorch uniform noise when bias is not None.",
+      "start": 68.4167,
+      "end": 97.3333
+    },
+    {
+      "index": 4,
+      "id": "ch4_ln",
+      "title": "Preserving LayerNorm Defaults",
+      "caption": "LayerNorm keeps PyTorch defaults (weight = 1, bias = 0) as a clean identity.",
+      "start": 97.3333,
+      "end": 129.0667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d3_1a_apply",
+      "start": 0.0,
+      "end": 11.2,
+      "target": 11.21
+    },
+    {
+      "index": 2,
+      "id": "d3_1b_tree",
+      "start": 11.2,
+      "end": 20.3167,
+      "target": 9.11
+    },
+    {
+      "index": 3,
+      "id": "d3_1c_dispatch",
+      "start": 20.3167,
+      "end": 33.3333,
+      "target": 13.02
+    },
+    {
+      "index": 4,
+      "id": "d3_2a_bell",
+      "start": 33.3333,
+      "end": 43.6167,
+      "target": 10.28
+    },
+    {
+      "index": 5,
+      "id": "d3_2b_xavier",
+      "start": 43.6167,
+      "end": 53.5167,
+      "target": 9.9
+    },
+    {
+      "index": 6,
+      "id": "d3_2c_range",
+      "start": 53.5167,
+      "end": 68.4167,
+      "target": 14.91
+    },
+    {
+      "index": 7,
+      "id": "d3_3a_default",
+      "start": 68.4167,
+      "end": 77.1833,
+      "target": 8.76
+    },
+    {
+      "index": 8,
+      "id": "d3_3b_zero",
+      "start": 77.1833,
+      "end": 86.8167,
+      "target": 9.64
+    },
+    {
+      "index": 9,
+      "id": "d3_3c_none",
+      "start": 86.8167,
+      "end": 97.3333,
+      "target": 10.51
+    },
+    {
+      "index": 10,
+      "id": "d3_4a_ln",
+      "start": 97.3333,
+      "end": 106.7833,
+      "target": 9.45
+    },
+    {
+      "index": 11,
+      "id": "d3_4b_identity",
+      "start": 106.7833,
+      "end": 116.3833,
+      "target": 9.6
+    },
+    {
+      "index": 12,
+      "id": "d3_4c_summary",
+      "start": 116.3833,
+      "end": 129.0667,
+      "target": 12.23
+    }
+  ],
+  "video": "v09_d3.mp4",
+  "bytes": 3721303,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

@@ -1,0 +1,132 @@
+{
+  "step": "9:f3",
+  "title": "get_lr: cosine decay from max_lr to min_lr",
+  "duration": 143.35,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_ratio",
+      "title": "Normalizing Progress to [0, 1]",
+      "caption": "decay_ratio = (it - warmup_steps) / (max_steps - warmup_steps) in [0, 1].",
+      "start": 0.0,
+      "end": 36.9667
+    },
+    {
+      "index": 2,
+      "id": "ch2_unit_circle",
+      "title": "Unit Circle Projection to Cosine",
+      "caption": "Sweeping angle pi * r along the upper unit circle projects cos(pi * r) into coeff in [1, 0].",
+      "start": 36.9667,
+      "end": 72.5
+    },
+    {
+      "index": 3,
+      "id": "ch3_blend",
+      "title": "Blending Between max_lr and min_lr",
+      "caption": "return min_lr + coeff * (max_lr - min_lr) maps [1, 0] smoothly to [6e-4, 6e-5].",
+      "start": 72.5,
+      "end": 111.85
+    },
+    {
+      "index": 4,
+      "id": "ch4_complete",
+      "title": "Complete GPT-3 Schedule",
+      "caption": "Warmup + cosine decay + 10% floor delivers smooth, stable convergence.",
+      "start": 111.85,
+      "end": 143.35
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "f3_1a_window",
+      "start": 0.0,
+      "end": 11.1167,
+      "target": 11.12
+    },
+    {
+      "index": 2,
+      "id": "f3_1b_ratio",
+      "start": 11.1167,
+      "end": 23.4167,
+      "target": 12.3
+    },
+    {
+      "index": 3,
+      "id": "f3_1c_bounds",
+      "start": 23.4167,
+      "end": 36.9667,
+      "target": 13.55
+    },
+    {
+      "index": 4,
+      "id": "f3_2a_circle",
+      "start": 36.9667,
+      "end": 47.7333,
+      "target": 10.77
+    },
+    {
+      "index": 5,
+      "id": "f3_2b_sweep",
+      "start": 47.7333,
+      "end": 59.5167,
+      "target": 11.78
+    },
+    {
+      "index": 6,
+      "id": "f3_2c_shift",
+      "start": 59.5167,
+      "end": 72.5,
+      "target": 12.98
+    },
+    {
+      "index": 7,
+      "id": "f3_3a_lerp",
+      "start": 72.5,
+      "end": 83.4333,
+      "target": 10.94
+    },
+    {
+      "index": 8,
+      "id": "f3_3b_mid",
+      "start": 83.4333,
+      "end": 100.1,
+      "target": 16.67
+    },
+    {
+      "index": 9,
+      "id": "f3_3c_shape",
+      "start": 100.1,
+      "end": 111.85,
+      "target": 11.75
+    },
+    {
+      "index": 10,
+      "id": "f3_4a_complete",
+      "start": 111.85,
+      "end": 121.45,
+      "target": 9.6
+    },
+    {
+      "index": 11,
+      "id": "f3_4b_compare",
+      "start": 121.45,
+      "end": 132.4333,
+      "target": 10.98
+    },
+    {
+      "index": 12,
+      "id": "f3_4c_summary",
+      "start": 132.4333,
+      "end": 143.35,
+      "target": 10.52
+    }
+  ],
+  "video": "v09_f3.mp4",
+  "bytes": 3879229,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

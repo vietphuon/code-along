@@ -1,0 +1,132 @@
+{
+  "step": "9:a4",
+  "title": "Attention: split q, k, v into heads",
+  "duration": 140.6833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_cattn",
+      "title": "One Fused QKV Projection",
+      "caption": "c_attn maps (B, T, C) -> (B, T, 3C), then .split(n_embd, dim=2) yields q, k, v.",
+      "start": 0.0,
+      "end": 36.55
+    },
+    {
+      "index": 2,
+      "id": "ch2_view",
+      "title": "Slicing Channels Into Heads",
+      "caption": ".view(B, T, nh, hs) splits C=768 into 12 heads of 64 with zero memory copy.",
+      "start": 36.55,
+      "end": 67.2
+    },
+    {
+      "index": 3,
+      "id": "ch3_transpose",
+      "title": "Promoting Heads to a Batch Axis",
+      "caption": ".transpose(1, 2) swaps T and nh into (B, nh, T, hs) for q, k, and v.",
+      "start": 67.2,
+      "end": 102.6667
+    },
+    {
+      "index": 4,
+      "id": "ch4_batched",
+      "title": "Why PyTorch Loves (B, nh, T, hs)",
+      "caption": "Leading (B, nh) axes act as parallel batch dimensions for one batched q @ k^T.",
+      "start": 102.6667,
+      "end": 140.6833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a4_1a_input",
+      "start": 0.0,
+      "end": 10.8333,
+      "target": 10.84
+    },
+    {
+      "index": 2,
+      "id": "a4_1b_fused",
+      "start": 10.8333,
+      "end": 22.3167,
+      "target": 11.49
+    },
+    {
+      "index": 3,
+      "id": "a4_1c_split",
+      "start": 22.3167,
+      "end": 36.55,
+      "target": 14.22
+    },
+    {
+      "index": 4,
+      "id": "a4_2a_heads",
+      "start": 36.55,
+      "end": 44.05,
+      "target": 7.51
+    },
+    {
+      "index": 5,
+      "id": "a4_2b_view",
+      "start": 44.05,
+      "end": 56.2167,
+      "target": 12.16
+    },
+    {
+      "index": 6,
+      "id": "a4_2c_nocopy",
+      "start": 56.2167,
+      "end": 67.2,
+      "target": 10.99
+    },
+    {
+      "index": 7,
+      "id": "a4_3a_problem",
+      "start": 67.2,
+      "end": 79.7833,
+      "target": 12.58
+    },
+    {
+      "index": 8,
+      "id": "a4_3b_swap",
+      "start": 79.7833,
+      "end": 90.1667,
+      "target": 10.38
+    },
+    {
+      "index": 9,
+      "id": "a4_3c_allthree",
+      "start": 90.1667,
+      "end": 102.6667,
+      "target": 12.51
+    },
+    {
+      "index": 10,
+      "id": "a4_4a_batch",
+      "start": 102.6667,
+      "end": 113.0,
+      "target": 10.32
+    },
+    {
+      "index": 11,
+      "id": "a4_4b_matmul",
+      "start": 113.0,
+      "end": 127.0,
+      "target": 14.01
+    },
+    {
+      "index": 12,
+      "id": "a4_4c_summary",
+      "start": 127.0,
+      "end": 140.6833,
+      "target": 13.18
+    }
+  ],
+  "video": "v09_a4.mp4",
+  "bytes": 4171799,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

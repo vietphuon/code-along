@@ -1,0 +1,132 @@
+{
+  "step": "9:c1",
+  "title": "Make a (B, T) batch and its targets",
+  "duration": 111.5667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_buf",
+      "title": "One Extra Token in the Stream",
+      "caption": "Slice B * T + 1 tokens into buf so the last input still has a next-token target.",
+      "start": 0.0,
+      "end": 28.1833
+    },
+    {
+      "index": 2,
+      "id": "ch2_shift",
+      "title": "Slicing with a One-Token Shift",
+      "caption": "x = buf[:-1] and y = buf[1:] align every input token with its immediate successor.",
+      "start": 28.1833,
+      "end": 53.2
+    },
+    {
+      "index": 3,
+      "id": "ch3_view",
+      "title": "Reshaping Both into (B, T) Matrices",
+      "caption": "view(B, T) packs both strips into parallel 2D batch matrices.",
+      "start": 53.2,
+      "end": 82.7667
+    },
+    {
+      "index": 4,
+      "id": "ch4_isolated",
+      "title": "No Cross-Row Leakage",
+      "caption": "Row boundaries stay cleanly isolated while packing B * T parallel examples.",
+      "start": 82.7667,
+      "end": 111.5667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c1_1a_stream",
+      "start": 0.0,
+      "end": 8.9667,
+      "target": 8.98
+    },
+    {
+      "index": 2,
+      "id": "c1_1b_plus_one",
+      "start": 8.9667,
+      "end": 18.7667,
+      "target": 9.8
+    },
+    {
+      "index": 3,
+      "id": "c1_1c_why_extra",
+      "start": 18.7667,
+      "end": 28.1833,
+      "target": 9.41
+    },
+    {
+      "index": 4,
+      "id": "c1_2a_x_slice",
+      "start": 28.1833,
+      "end": 35.6167,
+      "target": 7.44
+    },
+    {
+      "index": 5,
+      "id": "c1_2b_y_slice",
+      "start": 35.6167,
+      "end": 43.95,
+      "target": 8.32
+    },
+    {
+      "index": 6,
+      "id": "c1_2c_offset",
+      "start": 43.95,
+      "end": 53.2,
+      "target": 9.26
+    },
+    {
+      "index": 7,
+      "id": "c1_3a_fold_x",
+      "start": 53.2,
+      "end": 62.3,
+      "target": 9.09
+    },
+    {
+      "index": 8,
+      "id": "c1_3b_fold_y",
+      "start": 62.3,
+      "end": 70.1667,
+      "target": 7.87
+    },
+    {
+      "index": 9,
+      "id": "c1_3c_pairs",
+      "start": 70.1667,
+      "end": 82.7667,
+      "target": 12.61
+    },
+    {
+      "index": 10,
+      "id": "c1_4a_row_end",
+      "start": 82.7667,
+      "end": 91.7333,
+      "target": 8.96
+    },
+    {
+      "index": 11,
+      "id": "c1_4b_independent",
+      "start": 91.7333,
+      "end": 101.2,
+      "target": 9.47
+    },
+    {
+      "index": 12,
+      "id": "c1_4c_summary",
+      "start": 101.2,
+      "end": 111.5667,
+      "target": 9.87
+    }
+  ],
+  "video": "v09_c1.mp4",
+  "bytes": 3448712,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

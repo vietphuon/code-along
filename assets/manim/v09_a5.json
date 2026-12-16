@@ -1,0 +1,132 @@
+{
+  "step": "9:a5",
+  "title": "Attention: scores, causal mask, softmax",
+  "duration": 131.3667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_scores",
+      "title": "Scaled Dot-Product Scores",
+      "caption": "Batched 4D matmul q @ k.transpose(-2, -1) / sqrt(hs) builds (B, nh, T, T) scores.",
+      "start": 0.0,
+      "end": 34.8333
+    },
+    {
+      "index": 2,
+      "id": "ch2_mask",
+      "title": "Causal Mask Across All Heads",
+      "caption": "self.bias[:, :, :T, :T] == 0 masks every future token with -inf across all heads.",
+      "start": 34.8333,
+      "end": 63.7833
+    },
+    {
+      "index": 3,
+      "id": "ch3_softmax",
+      "title": "Row-Wise Softmax Probabilities",
+      "caption": "F.softmax(att, dim=-1) zeroes out -inf and turns each row into a distribution.",
+      "start": 63.7833,
+      "end": 93.9833
+    },
+    {
+      "index": 4,
+      "id": "ch4_values",
+      "title": "Weighted Sum of Values",
+      "caption": "y = att @ v blends past value rows into (B, nh, T, hs) outputs.",
+      "start": 93.9833,
+      "end": 131.3667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a5_1a_qk",
+      "start": 0.0,
+      "end": 12.6667,
+      "target": 12.68
+    },
+    {
+      "index": 2,
+      "id": "a5_1b_matmul",
+      "start": 12.6667,
+      "end": 24.6167,
+      "target": 11.95
+    },
+    {
+      "index": 3,
+      "id": "a5_1c_scale",
+      "start": 24.6167,
+      "end": 34.8333,
+      "target": 10.21
+    },
+    {
+      "index": 4,
+      "id": "a5_2a_bias",
+      "start": 34.8333,
+      "end": 45.1167,
+      "target": 10.28
+    },
+    {
+      "index": 5,
+      "id": "a5_2b_mask",
+      "start": 45.1167,
+      "end": 55.2833,
+      "target": 10.17
+    },
+    {
+      "index": 6,
+      "id": "a5_2c_neginf",
+      "start": 55.2833,
+      "end": 63.7833,
+      "target": 8.5
+    },
+    {
+      "index": 7,
+      "id": "a5_3a_exp",
+      "start": 63.7833,
+      "end": 75.0167,
+      "target": 11.24
+    },
+    {
+      "index": 8,
+      "id": "a5_3b_rows",
+      "start": 75.0167,
+      "end": 84.7333,
+      "target": 9.71
+    },
+    {
+      "index": 9,
+      "id": "a5_3c_dist",
+      "start": 84.7333,
+      "end": 93.9833,
+      "target": 9.25
+    },
+    {
+      "index": 10,
+      "id": "a5_4a_vmat",
+      "start": 93.9833,
+      "end": 106.8667,
+      "target": 12.89
+    },
+    {
+      "index": 11,
+      "id": "a5_4b_combine",
+      "start": 106.8667,
+      "end": 117.4,
+      "target": 10.52
+    },
+    {
+      "index": 12,
+      "id": "a5_4c_out",
+      "start": 117.4,
+      "end": 131.3667,
+      "target": 13.53
+    }
+  ],
+  "video": "v09_a5.mp4",
+  "bytes": 4172140,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

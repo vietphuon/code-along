@@ -1,0 +1,132 @@
+{
+  "step": "9:a7",
+  "title": "Forward: token plus position embeddings",
+  "duration": 126.15,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_idx",
+      "title": "Input Batch and Context Guard",
+      "caption": "idx (B, T) checks T <= block_size and builds pos = torch.arange(0, T).",
+      "start": 0.0,
+      "end": 32.55
+    },
+    {
+      "index": 2,
+      "id": "ch2_wte",
+      "title": "Token Embedding Lookup",
+      "caption": "tok_emb = self.transformer.wte(idx) maps (B, T) IDs to (B, T, C).",
+      "start": 32.55,
+      "end": 63.8
+    },
+    {
+      "index": 3,
+      "id": "ch3_wpe",
+      "title": "Position Embedding Lookup",
+      "caption": "pos_emb = self.transformer.wpe(pos) fetches (T, C) learned position vectors.",
+      "start": 63.8,
+      "end": 94.4667
+    },
+    {
+      "index": 4,
+      "id": "ch4_broadcast",
+      "title": "Broadcasting Addition",
+      "caption": "x = tok_emb + pos_emb broadcasts (T, C) across batch B into (B, T, C).",
+      "start": 94.4667,
+      "end": 126.15
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a7_1a_idx",
+      "start": 0.0,
+      "end": 12.05,
+      "target": 12.05
+    },
+    {
+      "index": 2,
+      "id": "a7_1b_assert",
+      "start": 12.05,
+      "end": 22.2167,
+      "target": 10.17
+    },
+    {
+      "index": 3,
+      "id": "a7_1c_arange",
+      "start": 22.2167,
+      "end": 32.55,
+      "target": 10.33
+    },
+    {
+      "index": 4,
+      "id": "a7_2a_wte",
+      "start": 32.55,
+      "end": 43.95,
+      "target": 11.41
+    },
+    {
+      "index": 5,
+      "id": "a7_2b_lookup",
+      "start": 43.95,
+      "end": 54.6,
+      "target": 10.64
+    },
+    {
+      "index": 6,
+      "id": "a7_2c_tokshape",
+      "start": 54.6,
+      "end": 63.8,
+      "target": 9.21
+    },
+    {
+      "index": 7,
+      "id": "a7_3a_wpe",
+      "start": 63.8,
+      "end": 74.3667,
+      "target": 10.56
+    },
+    {
+      "index": 8,
+      "id": "a7_3b_poslookup",
+      "start": 74.3667,
+      "end": 83.95,
+      "target": 9.58
+    },
+    {
+      "index": 9,
+      "id": "a7_3c_posshape",
+      "start": 83.95,
+      "end": 94.4667,
+      "target": 10.52
+    },
+    {
+      "index": 10,
+      "id": "a7_4a_broadcast",
+      "start": 94.4667,
+      "end": 105.1,
+      "target": 10.63
+    },
+    {
+      "index": 11,
+      "id": "a7_4b_sum",
+      "start": 105.1,
+      "end": 115.9,
+      "target": 10.81
+    },
+    {
+      "index": 12,
+      "id": "a7_4c_same_tok",
+      "start": 115.9,
+      "end": 126.15,
+      "target": 9.8
+    }
+  ],
+  "video": "v09_a7.mp4",
+  "bytes": 3855792,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

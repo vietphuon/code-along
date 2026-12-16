@@ -1,0 +1,132 @@
+{
+  "step": "9:a2",
+  "title": "Block: two residual branches, pre-norm",
+  "duration": 126.2,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_branches",
+      "title": "Two Residual Branches",
+      "caption": "x = x + attn(ln_1(x)), then x = x + mlp(ln_2(x)).",
+      "start": 0.0,
+      "end": 32.55
+    },
+    {
+      "index": 2,
+      "id": "ch2_roles",
+      "title": "Communication vs Computation",
+      "caption": "Attention communicates across tokens (reduce); MLP computes per token (map).",
+      "start": 32.55,
+      "end": 60.7167
+    },
+    {
+      "index": 3,
+      "id": "ch3_prenorm",
+      "title": "Pre-Norm vs Post-Norm",
+      "caption": "Post-Norm puts LayerNorm on the main highway; GPT-2 Pre-Norm keeps it clean.",
+      "start": 60.7167,
+      "end": 93.5
+    },
+    {
+      "index": 4,
+      "id": "ch4_grad",
+      "title": "The Gradient Superhighway",
+      "caption": "Backprop gradients flow straight from loss to embeddings on the Pre-Norm trunk.",
+      "start": 93.5,
+      "end": 126.2
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a2_1a_stream",
+      "start": 0.0,
+      "end": 11.3333,
+      "target": 11.34
+    },
+    {
+      "index": 2,
+      "id": "a2_1b_attn",
+      "start": 11.3333,
+      "end": 22.6167,
+      "target": 11.29
+    },
+    {
+      "index": 3,
+      "id": "a2_1c_mlp",
+      "start": 22.6167,
+      "end": 32.55,
+      "target": 9.92
+    },
+    {
+      "index": 4,
+      "id": "a2_2a_comm",
+      "start": 32.55,
+      "end": 39.9167,
+      "target": 7.37
+    },
+    {
+      "index": 5,
+      "id": "a2_2b_reduce",
+      "start": 39.9167,
+      "end": 50.3167,
+      "target": 10.41
+    },
+    {
+      "index": 6,
+      "id": "a2_2c_map",
+      "start": 50.3167,
+      "end": 60.7167,
+      "target": 10.39
+    },
+    {
+      "index": 7,
+      "id": "a2_3a_compare",
+      "start": 60.7167,
+      "end": 69.9667,
+      "target": 9.26
+    },
+    {
+      "index": 8,
+      "id": "a2_3b_post",
+      "start": 69.9667,
+      "end": 82.65,
+      "target": 12.68
+    },
+    {
+      "index": 9,
+      "id": "a2_3c_pre",
+      "start": 82.65,
+      "end": 93.5,
+      "target": 10.85
+    },
+    {
+      "index": 10,
+      "id": "a2_4a_backprop",
+      "start": 93.5,
+      "end": 103.6833,
+      "target": 10.18
+    },
+    {
+      "index": 11,
+      "id": "a2_4b_highway",
+      "start": 103.6833,
+      "end": 114.5,
+      "target": 10.81
+    },
+    {
+      "index": 12,
+      "id": "a2_4c_stable",
+      "start": 114.5,
+      "end": 126.2,
+      "target": 11.2
+    }
+  ],
+  "video": "v09_a2.mp4",
+  "bytes": 4001135,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

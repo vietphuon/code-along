@@ -1,0 +1,132 @@
+{
+  "step": "9:d1",
+  "title": "DataLoaderLite.next_batch",
+  "duration": 111.6833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_tape",
+      "title": "The Token Tape",
+      "caption": "self.tokens is a flat 1D tape; next_batch slices B*T+1 tokens from current_position.",
+      "start": 0.0,
+      "end": 26.0333
+    },
+    {
+      "index": 2,
+      "id": "ch2_xy",
+      "title": "Inputs x and Shifted Targets y",
+      "caption": "x = buf[:-1].view(B, T) and y = buf[1:].view(B, T) shift targets by 1 token.",
+      "start": 26.0333,
+      "end": 55.3167
+    },
+    {
+      "index": 3,
+      "id": "ch3_advance",
+      "title": "Advancing the Cursor",
+      "caption": "self.current_position += B * T steps cleanly to the next non-overlapping window.",
+      "start": 55.3167,
+      "end": 85.55
+    },
+    {
+      "index": 4,
+      "id": "ch4_wrap",
+      "title": "Wrapping Around at Epoch End",
+      "caption": "When pos + (B*T + 1) > len(tokens), reset current_position = 0 for the next epoch.",
+      "start": 85.55,
+      "end": 111.6833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d1_1a_tape",
+      "start": 0.0,
+      "end": 8.7667,
+      "target": 8.77
+    },
+    {
+      "index": 2,
+      "id": "d1_1b_cursor",
+      "start": 8.7667,
+      "end": 16.4833,
+      "target": 7.72
+    },
+    {
+      "index": 3,
+      "id": "d1_1c_slice",
+      "start": 16.4833,
+      "end": 26.0333,
+      "target": 9.55
+    },
+    {
+      "index": 4,
+      "id": "d1_2a_buf",
+      "start": 26.0333,
+      "end": 35.9667,
+      "target": 9.93
+    },
+    {
+      "index": 5,
+      "id": "d1_2b_xy",
+      "start": 35.9667,
+      "end": 45.2833,
+      "target": 9.32
+    },
+    {
+      "index": 6,
+      "id": "d1_2c_view",
+      "start": 45.2833,
+      "end": 55.3167,
+      "target": 10.04
+    },
+    {
+      "index": 7,
+      "id": "d1_3a_advance",
+      "start": 55.3167,
+      "end": 66.0667,
+      "target": 10.74
+    },
+    {
+      "index": 8,
+      "id": "d1_3b_batch2",
+      "start": 66.0667,
+      "end": 75.15,
+      "target": 9.08
+    },
+    {
+      "index": 9,
+      "id": "d1_3c_no_overlap",
+      "start": 75.15,
+      "end": 85.55,
+      "target": 10.4
+    },
+    {
+      "index": 10,
+      "id": "d1_4a_end",
+      "start": 85.55,
+      "end": 92.45,
+      "target": 6.91
+    },
+    {
+      "index": 11,
+      "id": "d1_4b_check",
+      "start": 92.45,
+      "end": 101.8,
+      "target": 9.34
+    },
+    {
+      "index": 12,
+      "id": "d1_4c_wrap",
+      "start": 101.8,
+      "end": 111.6833,
+      "target": 9.44
+    }
+  ],
+  "video": "v09_d1.mp4",
+  "bytes": 3328770,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

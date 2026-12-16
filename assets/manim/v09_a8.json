@@ -1,0 +1,132 @@
+{
+  "step": "9:a8",
+  "title": "Forward: blocks, ln_f, lm_head",
+  "duration": 130.5667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_blocks",
+      "title": "Entering the Transformer Stack",
+      "caption": "for block in self.transformer.h: x = block(x) preserves (B, T, C) across 12 layers.",
+      "start": 0.0,
+      "end": 31.2
+    },
+    {
+      "index": 2,
+      "id": "ch2_lnf",
+      "title": "Final LayerNorm ln_f",
+      "caption": "self.transformer.ln_f(x) re-centers the accumulated residual stream.",
+      "start": 31.2,
+      "end": 63.6
+    },
+    {
+      "index": 3,
+      "id": "ch3_lmhead",
+      "title": "Projecting to Vocabulary",
+      "caption": "logits = self.lm_head(x) expands (B, T, 768) into (B, T, 50257).",
+      "start": 63.6,
+      "end": 97.3
+    },
+    {
+      "index": 4,
+      "id": "ch4_logits",
+      "title": "Next-Token Logits",
+      "caption": "Every position t outputs 50,257 raw scores predicting token t + 1.",
+      "start": 97.3,
+      "end": 130.5667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a8_1a_stream",
+      "start": 0.0,
+      "end": 9.1667,
+      "target": 9.17
+    },
+    {
+      "index": 2,
+      "id": "a8_1b_loop",
+      "start": 9.1667,
+      "end": 20.1333,
+      "target": 10.97
+    },
+    {
+      "index": 3,
+      "id": "a8_1c_shape_inv",
+      "start": 20.1333,
+      "end": 31.2,
+      "target": 11.07
+    },
+    {
+      "index": 4,
+      "id": "a8_2a_drift",
+      "start": 31.2,
+      "end": 42.8,
+      "target": 11.59
+    },
+    {
+      "index": 5,
+      "id": "a8_2b_lnf",
+      "start": 42.8,
+      "end": 53.8833,
+      "target": 11.09
+    },
+    {
+      "index": 6,
+      "id": "a8_2c_normed",
+      "start": 53.8833,
+      "end": 63.6,
+      "target": 9.72
+    },
+    {
+      "index": 7,
+      "id": "a8_3a_lmhead",
+      "start": 63.6,
+      "end": 75.7,
+      "target": 12.09
+    },
+    {
+      "index": 8,
+      "id": "a8_3b_expand",
+      "start": 75.7,
+      "end": 87.1667,
+      "target": 11.47
+    },
+    {
+      "index": 9,
+      "id": "a8_3c_nobias",
+      "start": 87.1667,
+      "end": 97.3,
+      "target": 10.13
+    },
+    {
+      "index": 10,
+      "id": "a8_4a_spectrum",
+      "start": 97.3,
+      "end": 108.35,
+      "target": 11.06
+    },
+    {
+      "index": 11,
+      "id": "a8_4b_positions",
+      "start": 108.35,
+      "end": 116.7167,
+      "target": 8.37
+    },
+    {
+      "index": 12,
+      "id": "a8_4c_summary",
+      "start": 116.7167,
+      "end": 130.5667,
+      "target": 13.4
+    }
+  ],
+  "video": "v09_a8.mp4",
+  "bytes": 3842879,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

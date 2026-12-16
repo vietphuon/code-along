@@ -1,0 +1,132 @@
+{
+  "step": "9:a3",
+  "title": "MLP: grow 4 times, tanh GELU, shrink back",
+  "duration": 124.05,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_expand",
+      "title": "The 4x Expansion Bottleneck",
+      "caption": "c_fc expands (B, T, 768) -> (B, T, 3072), GELU activates, c_proj shrinks back to 768.",
+      "start": 0.0,
+      "end": 31.4
+    },
+    {
+      "index": 2,
+      "id": "ch2_gelu",
+      "title": "ReLU vs Smooth GELU",
+      "caption": "ReLU has a sharp corner and flat zero tail; GELU curves smoothly through zero.",
+      "start": 31.4,
+      "end": 58.05
+    },
+    {
+      "index": 3,
+      "id": "ch3_tanh",
+      "title": "Tanh Approximation and Alive Gradients",
+      "caption": "GELU's non-zero negative slope prevents dead ReLU neurons; GPT-2 uses tanh approx.",
+      "start": 58.05,
+      "end": 89.0667
+    },
+    {
+      "index": 4,
+      "id": "ch4_params",
+      "title": "MLP Parameter Footprint",
+      "caption": "MLP holds 4.72M of each block's 7.09M parameters (66.6%).",
+      "start": 89.0667,
+      "end": 124.05
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a3_1a_input",
+      "start": 0.0,
+      "end": 10.15,
+      "target": 10.16
+    },
+    {
+      "index": 2,
+      "id": "a3_1b_cfc",
+      "start": 10.15,
+      "end": 21.8333,
+      "target": 11.69
+    },
+    {
+      "index": 3,
+      "id": "a3_1c_proj",
+      "start": 21.8333,
+      "end": 31.4,
+      "target": 9.56
+    },
+    {
+      "index": 4,
+      "id": "a3_2a_axes",
+      "start": 31.4,
+      "end": 38.5,
+      "target": 7.1
+    },
+    {
+      "index": 5,
+      "id": "a3_2b_relu",
+      "start": 38.5,
+      "end": 48.2167,
+      "target": 9.71
+    },
+    {
+      "index": 6,
+      "id": "a3_2c_gelu",
+      "start": 48.2167,
+      "end": 58.05,
+      "target": 9.83
+    },
+    {
+      "index": 7,
+      "id": "a3_3a_dead",
+      "start": 58.05,
+      "end": 68.5333,
+      "target": 10.49
+    },
+    {
+      "index": 8,
+      "id": "a3_3b_alive",
+      "start": 68.5333,
+      "end": 79.0667,
+      "target": 10.54
+    },
+    {
+      "index": 9,
+      "id": "a3_3c_tanh",
+      "start": 79.0667,
+      "end": 89.0667,
+      "target": 9.99
+    },
+    {
+      "index": 10,
+      "id": "a3_4a_matrices",
+      "start": 89.0667,
+      "end": 97.1833,
+      "target": 8.12
+    },
+    {
+      "index": 11,
+      "id": "a3_4b_share",
+      "start": 97.1833,
+      "end": 110.65,
+      "target": 13.46
+    },
+    {
+      "index": 12,
+      "id": "a3_4c_summary",
+      "start": 110.65,
+      "end": 124.05,
+      "target": 12.91
+    }
+  ],
+  "video": "v09_a3.mp4",
+  "bytes": 3582927,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

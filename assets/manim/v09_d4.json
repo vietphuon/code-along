@@ -1,0 +1,132 @@
+{
+  "step": "9:d4",
+  "title": "Scale down the residual projections",
+  "duration": 131.1667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_stream",
+      "title": "The Residual Stream Accumulates",
+      "caption": "Each block adds attn.c_proj and mlp.c_proj onto x: 2 * n_layer additions total.",
+      "start": 0.0,
+      "end": 29.3833
+    },
+    {
+      "index": 2,
+      "id": "ch2_var",
+      "title": "Why Variance Grows as 1 + 2L",
+      "caption": "Adding 2L unit-variance branches grows Var(x) linearly to 1 + 2L (std ~ sqrt(2L)).",
+      "start": 29.3833,
+      "end": 58.4
+    },
+    {
+      "index": 3,
+      "id": "ch3_tag",
+      "title": "Tagging c_proj with NANOGPT_SCALE_INIT",
+      "caption": "Multiply std by (2 * n_layer)**-0.5 on tagged residual output projections.",
+      "start": 58.4,
+      "end": 94.3
+    },
+    {
+      "index": 4,
+      "id": "ch4_o1",
+      "title": "Depth-Invariant Variance O(1)",
+      "caption": "Scaling by 1/sqrt(2L) cancels depth growth so activation variance stays O(1).",
+      "start": 94.3,
+      "end": 131.1667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d4_1a_highway",
+      "start": 0.0,
+      "end": 8.95,
+      "target": 8.96
+    },
+    {
+      "index": 2,
+      "id": "d4_1b_two_adds",
+      "start": 8.95,
+      "end": 19.5833,
+      "target": 10.63
+    },
+    {
+      "index": 3,
+      "id": "d4_1c_count",
+      "start": 19.5833,
+      "end": 29.3833,
+      "target": 9.8
+    },
+    {
+      "index": 4,
+      "id": "d4_2a_var",
+      "start": 29.3833,
+      "end": 37.2667,
+      "target": 7.88
+    },
+    {
+      "index": 5,
+      "id": "d4_2b_bars",
+      "start": 37.2667,
+      "end": 47.6667,
+      "target": 10.41
+    },
+    {
+      "index": 6,
+      "id": "d4_2c_std",
+      "start": 47.6667,
+      "end": 58.4,
+      "target": 10.73
+    },
+    {
+      "index": 7,
+      "id": "d4_3a_tag",
+      "start": 58.4,
+      "end": 69.95,
+      "target": 11.55
+    },
+    {
+      "index": 8,
+      "id": "d4_3b_formula",
+      "start": 69.95,
+      "end": 82.7333,
+      "target": 12.78
+    },
+    {
+      "index": 9,
+      "id": "d4_3c_value",
+      "start": 82.7333,
+      "end": 94.3,
+      "target": 11.57
+    },
+    {
+      "index": 10,
+      "id": "d4_4a_cancel",
+      "start": 94.3,
+      "end": 107.1667,
+      "target": 12.86
+    },
+    {
+      "index": 11,
+      "id": "d4_4b_curves",
+      "start": 107.1667,
+      "end": 119.8167,
+      "target": 12.65
+    },
+    {
+      "index": 12,
+      "id": "d4_4c_summary",
+      "start": 119.8167,
+      "end": 131.1667,
+      "target": 10.91
+    }
+  ],
+  "video": "v09_d4.mp4",
+  "bytes": 3860578,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

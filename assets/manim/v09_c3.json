@@ -1,0 +1,132 @@
+{
+  "step": "9:c3",
+  "title": "Overfit one batch with AdamW",
+  "duration": 115.2,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_fixed",
+      "title": "Why Overfit One Batch First",
+      "caption": "Memorizing one fixed (4, 32) batch is the fastest sanity check for a neural net.",
+      "start": 0.0,
+      "end": 29.05
+    },
+    {
+      "index": 2,
+      "id": "ch2_heartbeat",
+      "title": "The Four-Line Training Heartbeat",
+      "caption": "zero_grad -> forward -> backward -> step forms the canonical PyTorch loop.",
+      "start": 29.05,
+      "end": 68.7333
+    },
+    {
+      "index": 3,
+      "id": "ch3_collapse",
+      "title": "Watching the Loss Collapse",
+      "caption": "50 AdamW steps drive single-batch loss from 10.82 straight down near 0.00.",
+      "start": 68.7333,
+      "end": 96.15
+    },
+    {
+      "index": 4,
+      "id": "ch4_verified",
+      "title": "Green Light to Scale Up",
+      "caption": "Overfitting one batch proves forward, backward, and AdamW work before scaling up.",
+      "start": 96.15,
+      "end": 115.2
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c3_1a_fixed",
+      "start": 0.0,
+      "end": 8.8667,
+      "target": 8.87
+    },
+    {
+      "index": 2,
+      "id": "c3_1b_adamw",
+      "start": 8.8667,
+      "end": 19.1667,
+      "target": 10.3
+    },
+    {
+      "index": 3,
+      "id": "c3_1c_goal",
+      "start": 19.1667,
+      "end": 29.05,
+      "target": 9.89
+    },
+    {
+      "index": 4,
+      "id": "c3_2a_zero",
+      "start": 29.05,
+      "end": 39.2167,
+      "target": 10.17
+    },
+    {
+      "index": 5,
+      "id": "c3_2b_fwd",
+      "start": 39.2167,
+      "end": 48.3,
+      "target": 9.07
+    },
+    {
+      "index": 6,
+      "id": "c3_2c_bwd",
+      "start": 48.3,
+      "end": 59.2,
+      "target": 10.9
+    },
+    {
+      "index": 7,
+      "id": "c3_2d_step",
+      "start": 59.2,
+      "end": 68.7333,
+      "target": 9.54
+    },
+    {
+      "index": 8,
+      "id": "c3_3a_axes",
+      "start": 68.7333,
+      "end": 77.05,
+      "target": 8.31
+    },
+    {
+      "index": 9,
+      "id": "c3_3b_descent",
+      "start": 77.05,
+      "end": 86.3167,
+      "target": 9.28
+    },
+    {
+      "index": 10,
+      "id": "c3_3c_memorized",
+      "start": 86.3167,
+      "end": 96.15,
+      "target": 9.83
+    },
+    {
+      "index": 11,
+      "id": "c3_4a_verified",
+      "start": 96.15,
+      "end": 105.3,
+      "target": 9.15
+    },
+    {
+      "index": 12,
+      "id": "c3_4b_next",
+      "start": 105.3,
+      "end": 115.2,
+      "target": 9.39
+    }
+  ],
+  "video": "v09_c3.mp4",
+  "bytes": 3412492,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

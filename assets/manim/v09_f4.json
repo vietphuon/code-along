@@ -1,0 +1,132 @@
+{
+  "step": "9:f4",
+  "title": "Weight decay only on the 2D parameters",
+  "duration": 140.0333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_scan",
+      "title": "Scanning Every Named Parameter",
+      "caption": "Partition named_parameters() by p.dim() >= 2 (matrices) vs p.dim() < 2 (1D vectors).",
+      "start": 0.0,
+      "end": 30.6167
+    },
+    {
+      "index": 2,
+      "id": "ch2_buckets",
+      "title": "Splitting Into Two Optimizer Groups",
+      "caption": "2D tensors get weight_decay=0.1; 1D biases and LayerNorm tensors get weight_decay=0.0.",
+      "start": 30.6167,
+      "end": 69.25
+    },
+    {
+      "index": 3,
+      "id": "ch3_why",
+      "title": "Why Decay 2D But Not 1D?",
+      "caption": "L2 decay regularizes 2D weight matrices without crushing 1D LayerNorm scales or biases.",
+      "start": 69.25,
+      "end": 104.1333
+    },
+    {
+      "index": 4,
+      "id": "ch4_fused",
+      "title": "AdamW Hyperparameters & Fused Kernel",
+      "caption": "betas=(0.9, 0.95), eps=1e-8, and fused=True merge all updates into one fast GPU kernel.",
+      "start": 104.1333,
+      "end": 140.0333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "f4_1a_list",
+      "start": 0.0,
+      "end": 8.1667,
+      "target": 8.17
+    },
+    {
+      "index": 2,
+      "id": "f4_1b_shapes",
+      "start": 8.1667,
+      "end": 19.2833,
+      "target": 11.12
+    },
+    {
+      "index": 3,
+      "id": "f4_1c_filter",
+      "start": 19.2833,
+      "end": 30.6167,
+      "target": 11.34
+    },
+    {
+      "index": 4,
+      "id": "f4_2a_buckets",
+      "start": 30.6167,
+      "end": 43.0333,
+      "target": 12.41
+    },
+    {
+      "index": 5,
+      "id": "f4_2b_sort",
+      "start": 43.0333,
+      "end": 55.9,
+      "target": 12.86
+    },
+    {
+      "index": 6,
+      "id": "f4_2c_counts",
+      "start": 55.9,
+      "end": 69.25,
+      "target": 13.35
+    },
+    {
+      "index": 7,
+      "id": "f4_3a_l2_2d",
+      "start": 69.25,
+      "end": 80.4833,
+      "target": 11.24
+    },
+    {
+      "index": 8,
+      "id": "f4_3b_ln_danger",
+      "start": 80.4833,
+      "end": 92.2167,
+      "target": 11.74
+    },
+    {
+      "index": 9,
+      "id": "f4_3c_contrast",
+      "start": 92.2167,
+      "end": 104.1333,
+      "target": 11.91
+    },
+    {
+      "index": 10,
+      "id": "f4_4a_adamw",
+      "start": 104.1333,
+      "end": 117.05,
+      "target": 12.92
+    },
+    {
+      "index": 11,
+      "id": "f4_4b_fused",
+      "start": 117.05,
+      "end": 128.0667,
+      "target": 11.02
+    },
+    {
+      "index": 12,
+      "id": "f4_4c_summary",
+      "start": 128.0667,
+      "end": 140.0333,
+      "target": 11.57
+    }
+  ],
+  "video": "v09_f4.mp4",
+  "bytes": 4607207,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

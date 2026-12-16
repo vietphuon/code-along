@@ -1,0 +1,132 @@
+{
+  "step": "9:d2",
+  "title": "Weight tying: wte and lm_head share one tensor",
+  "duration": 129.7333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_two_mats",
+      "title": "Two Giant Matrices",
+      "caption": "wte and lm_head both have shape (50257, 768) = 38.6M parameters each.",
+      "start": 0.0,
+      "end": 36.0333
+    },
+    {
+      "index": 2,
+      "id": "ch2_tie",
+      "title": "One Physical Tensor in Memory",
+      "caption": "self.transformer.wte.weight = self.lm_head.weight saves 38.6M parameters (~31%).",
+      "start": 36.0333,
+      "end": 69.4667
+    },
+    {
+      "index": 3,
+      "id": "ch3_geom",
+      "title": "Shared Token Geometry",
+      "caption": "Similar tokens share nearby rows in W for both input embeddings and output logits.",
+      "start": 69.4667,
+      "end": 96.6
+    },
+    {
+      "index": 4,
+      "id": "ch4_grads",
+      "title": "Dual Gradient Flow",
+      "caption": "Autograd sums gradients from both wte and lm_head into the single shared weight tensor.",
+      "start": 96.6,
+      "end": 129.7333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d2_1a_ends",
+      "start": 0.0,
+      "end": 14.2667,
+      "target": 14.27
+    },
+    {
+      "index": 2,
+      "id": "d2_1b_shapes",
+      "start": 14.2667,
+      "end": 25.3667,
+      "target": 11.11
+    },
+    {
+      "index": 3,
+      "id": "d2_1c_cost",
+      "start": 25.3667,
+      "end": 36.0333,
+      "target": 10.66
+    },
+    {
+      "index": 4,
+      "id": "d2_2a_tie",
+      "start": 36.0333,
+      "end": 47.4667,
+      "target": 11.43
+    },
+    {
+      "index": 5,
+      "id": "d2_2b_ptr",
+      "start": 47.4667,
+      "end": 59.5667,
+      "target": 12.1
+    },
+    {
+      "index": 6,
+      "id": "d2_2c_savings",
+      "start": 59.5667,
+      "end": 69.4667,
+      "target": 9.9
+    },
+    {
+      "index": 7,
+      "id": "d2_3a_space",
+      "start": 69.4667,
+      "end": 78.65,
+      "target": 9.18
+    },
+    {
+      "index": 8,
+      "id": "d2_3b_input",
+      "start": 78.65,
+      "end": 86.5167,
+      "target": 7.87
+    },
+    {
+      "index": 9,
+      "id": "d2_3c_output",
+      "start": 86.5167,
+      "end": 96.6,
+      "target": 10.08
+    },
+    {
+      "index": 10,
+      "id": "d2_4a_loss",
+      "start": 96.6,
+      "end": 107.8,
+      "target": 11.21
+    },
+    {
+      "index": 11,
+      "id": "d2_4b_sum",
+      "start": 107.8,
+      "end": 117.2167,
+      "target": 9.41
+    },
+    {
+      "index": 12,
+      "id": "d2_4c_summary",
+      "start": 117.2167,
+      "end": 129.7333,
+      "target": 12.07
+    }
+  ],
+  "video": "v09_d2.mp4",
+  "bytes": 3954870,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

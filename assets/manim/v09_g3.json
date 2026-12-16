@@ -1,0 +1,132 @@
+{
+  "step": "9:g3",
+  "title": "Tag residual c_proj layers with NANOGPT_SCALE_INIT",
+  "duration": 152.7333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_stream",
+      "title": "Variance Growth in the Residual Stream",
+      "caption": "Each block adds two branches (attn + MLP) onto the residual highway.",
+      "start": 0.0,
+      "end": 32.5333
+    },
+    {
+      "index": 2,
+      "id": "ch2_tag",
+      "title": "Tagging c_proj in Attention & MLP",
+      "caption": "Attach NANOGPT_SCALE_INIT = 1 directly on CausalSelfAttention.c_proj and MLP.c_proj.",
+      "start": 32.5333,
+      "end": 74.7667
+    },
+    {
+      "index": 3,
+      "id": "ch3_init",
+      "title": "_init_weights Inspection Pass",
+      "caption": "self.apply(_init_weights) checks hasattr(module, 'NANOGPT_SCALE_INIT') on each layer.",
+      "start": 74.7667,
+      "end": 111.1167
+    },
+    {
+      "index": 4,
+      "id": "ch4_numbers",
+      "title": "Exact Numbers & Clean Decoupling",
+      "caption": "Tiny L=2 scales c_proj to 0.01; full GPT-2 L=12 scales to 0.0041.",
+      "start": 111.1167,
+      "end": 152.7333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "g3_1a_highway",
+      "start": 0.0,
+      "end": 10.05,
+      "target": 10.06
+    },
+    {
+      "index": 2,
+      "id": "g3_1b_drift",
+      "start": 10.05,
+      "end": 22.5167,
+      "target": 12.47
+    },
+    {
+      "index": 3,
+      "id": "g3_1c_surgical",
+      "start": 22.5167,
+      "end": 32.5333,
+      "target": 10.01
+    },
+    {
+      "index": 4,
+      "id": "g3_2a_attn_tag",
+      "start": 32.5333,
+      "end": 47.6333,
+      "target": 15.1
+    },
+    {
+      "index": 5,
+      "id": "g3_2b_mlp_tag",
+      "start": 47.6333,
+      "end": 61.9333,
+      "target": 14.3
+    },
+    {
+      "index": 6,
+      "id": "g3_2c_tree",
+      "start": 61.9333,
+      "end": 74.7667,
+      "target": 12.83
+    },
+    {
+      "index": 7,
+      "id": "g3_3a_apply",
+      "start": 74.7667,
+      "end": 85.0833,
+      "target": 10.32
+    },
+    {
+      "index": 8,
+      "id": "g3_3b_untagged",
+      "start": 85.0833,
+      "end": 100.6,
+      "target": 15.52
+    },
+    {
+      "index": 9,
+      "id": "g3_3c_tagged",
+      "start": 100.6,
+      "end": 111.1167,
+      "target": 10.52
+    },
+    {
+      "index": 10,
+      "id": "g3_4a_tiny",
+      "start": 111.1167,
+      "end": 125.3667,
+      "target": 14.24
+    },
+    {
+      "index": 11,
+      "id": "g3_4b_gpt2",
+      "start": 125.3667,
+      "end": 138.85,
+      "target": 13.49
+    },
+    {
+      "index": 12,
+      "id": "g3_4c_clean",
+      "start": 138.85,
+      "end": 152.7333,
+      "target": 13.39
+    }
+  ],
+  "video": "v09_g3.mp4",
+  "bytes": 4620674,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

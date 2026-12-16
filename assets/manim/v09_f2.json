@@ -1,0 +1,132 @@
+{
+  "step": "9:f2",
+  "title": "get_lr: linear warmup, and a floor at the end",
+  "duration": 133.2167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_axes",
+      "title": "Why Not Constant Learning Rate?",
+      "caption": "Three piecewise regions protect early Adam steps and maintain a 10% floor.",
+      "start": 0.0,
+      "end": 33.6667
+    },
+    {
+      "index": 2,
+      "id": "ch2_warmup",
+      "title": "The Linear Warmup Ramp",
+      "caption": "if it < warmup_steps: return max_lr * (it + 1) / warmup_steps",
+      "start": 33.6667,
+      "end": 74.75
+    },
+    {
+      "index": 3,
+      "id": "ch3_floor",
+      "title": "The Flat Floor After max_steps",
+      "caption": "if it > max_steps: return min_lr (10% of max_lr).",
+      "start": 74.75,
+      "end": 102.6167
+    },
+    {
+      "index": 4,
+      "id": "ch4_gap",
+      "title": "The Middle Gap Ready for Cosine",
+      "caption": "Endpoints (10, max_lr) and (50, min_lr) frame the cosine decay window.",
+      "start": 102.6167,
+      "end": 133.2167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "f2_1a_axes",
+      "start": 0.0,
+      "end": 11.2167,
+      "target": 11.22
+    },
+    {
+      "index": 2,
+      "id": "f2_1b_step0",
+      "start": 11.2167,
+      "end": 21.5667,
+      "target": 10.35
+    },
+    {
+      "index": 3,
+      "id": "f2_1c_goal",
+      "start": 21.5667,
+      "end": 33.6667,
+      "target": 12.1
+    },
+    {
+      "index": 4,
+      "id": "f2_2a_formula",
+      "start": 33.6667,
+      "end": 48.7167,
+      "target": 15.05
+    },
+    {
+      "index": 5,
+      "id": "f2_2b_plus1",
+      "start": 48.7167,
+      "end": 59.9667,
+      "target": 11.25
+    },
+    {
+      "index": 6,
+      "id": "f2_2c_ramp",
+      "start": 59.9667,
+      "end": 74.75,
+      "target": 14.78
+    },
+    {
+      "index": 7,
+      "id": "f2_3a_floor_branch",
+      "start": 74.75,
+      "end": 83.4,
+      "target": 8.65
+    },
+    {
+      "index": 8,
+      "id": "f2_3b_ten_pct",
+      "start": 83.4,
+      "end": 92.55,
+      "target": 9.15
+    },
+    {
+      "index": 9,
+      "id": "f2_3c_flat",
+      "start": 92.55,
+      "end": 102.6167,
+      "target": 10.08
+    },
+    {
+      "index": 10,
+      "id": "f2_4a_gap",
+      "start": 102.6167,
+      "end": 112.6167,
+      "target": 9.99
+    },
+    {
+      "index": 11,
+      "id": "f2_4b_endpoints",
+      "start": 112.6167,
+      "end": 124.85,
+      "target": 12.23
+    },
+    {
+      "index": 12,
+      "id": "f2_4c_ready",
+      "start": 124.85,
+      "end": 133.2167,
+      "target": 7.98
+    }
+  ],
+  "video": "v09_f2.mp4",
+  "bytes": 3805680,
+  "audio": true,
+  "ttsEngine": "gemini"
+}
