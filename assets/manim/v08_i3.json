@@ -1,0 +1,132 @@
+{
+  "step": "8:i3",
+  "title": "decode: stitch code-point pieces and UTF-8 byte runs",
+  "duration": 125.0667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_two_kinds",
+      "title": "Two Kinds of Token IDs",
+      "caption": "SentencePiece streams mix special ids, string pieces, and single-byte tokens.",
+      "start": 0.0,
+      "end": 31.9167
+    },
+    {
+      "index": 2,
+      "id": "ch2_walk_buffer",
+      "title": "Walking the Stream & Flushing Runs",
+      "caption": "Emit string pieces directly; buffer adjacent byte tokens and flush as UTF-8.",
+      "start": 31.9167,
+      "end": 63.3167
+    },
+    {
+      "index": 3,
+      "id": "ch3_edge_cases",
+      "title": "Trailing Runs & Edge Cases",
+      "caption": "Flush trailing bytes after the loop, replace broken bytes, and handle 0, 1, 2.",
+      "start": 63.3167,
+      "end": 92.45
+    },
+    {
+      "index": 4,
+      "id": "ch4_restore_spaces",
+      "title": "Restoring Spaces & Exact Round-Trip",
+      "caption": "Replace meta spaces back to spaces and strip at most one dummy prefix space.",
+      "start": 92.45,
+      "end": 125.0667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "i3_c1a_mixed_stream",
+      "start": 0.0,
+      "end": 10.8667,
+      "target": 10.88
+    },
+    {
+      "index": 2,
+      "id": "i3_c1b_why_buffer",
+      "start": 10.8667,
+      "end": 21.9333,
+      "target": 11.07
+    },
+    {
+      "index": 3,
+      "id": "i3_c1c_two_buckets",
+      "start": 21.9333,
+      "end": 31.9167,
+      "target": 9.98
+    },
+    {
+      "index": 4,
+      "id": "i3_c2a_special_piece",
+      "start": 31.9167,
+      "end": 42.2,
+      "target": 10.27
+    },
+    {
+      "index": 5,
+      "id": "i3_c2b_accumulate",
+      "start": 42.2,
+      "end": 52.1,
+      "target": 9.91
+    },
+    {
+      "index": 6,
+      "id": "i3_c2c_flush",
+      "start": 52.1,
+      "end": 63.3167,
+      "target": 11.22
+    },
+    {
+      "index": 7,
+      "id": "i3_c3a_trailing",
+      "start": 63.3167,
+      "end": 72.3,
+      "target": 8.97
+    },
+    {
+      "index": 8,
+      "id": "i3_c3b_invalid",
+      "start": 72.3,
+      "end": 82.6167,
+      "target": 10.325
+    },
+    {
+      "index": 9,
+      "id": "i3_c3c_unk_skip",
+      "start": 82.6167,
+      "end": 92.45,
+      "target": 9.83
+    },
+    {
+      "index": 10,
+      "id": "i3_c4a_join_replace",
+      "start": 92.45,
+      "end": 101.45,
+      "target": 9.0
+    },
+    {
+      "index": 11,
+      "id": "i3_c4b_strip_one",
+      "start": 101.45,
+      "end": 114.1,
+      "target": 12.65
+    },
+    {
+      "index": 12,
+      "id": "i3_c4c_roundtrip",
+      "start": 114.1,
+      "end": 125.0667,
+      "target": 10.47
+    }
+  ],
+  "video": "v08_i3.mp4",
+  "bytes": 4594224,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

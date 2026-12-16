@@ -1,0 +1,132 @@
+{
+  "step": "8:g1",
+  "title": "Train BPE chunk by chunk",
+  "duration": 106.1333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_presplit",
+      "title": "Pre-Split into Chunks",
+      "caption": "Regex pre-splitting turns text into isolated byte lists before BPE starts.",
+      "start": 0.0,
+      "end": 26.6333
+    },
+    {
+      "index": 2,
+      "id": "ch2_shared_stats",
+      "title": "Shared Pair Statistics",
+      "caption": "One shared stats dict accumulates pair counts across all chunks in place.",
+      "start": 26.6333,
+      "end": 53.15
+    },
+    {
+      "index": 3,
+      "id": "ch3_merge_chunks",
+      "title": "Merge Inside Every Chunk",
+      "caption": "Apply merge(chunk_ids, pair, idx) independently inside each chunk list.",
+      "start": 53.15,
+      "end": 79.25
+    },
+    {
+      "index": 4,
+      "id": "ch4_clean_vocab",
+      "title": "Clean Learned Vocabulary",
+      "caption": "Per-chunk BPE saves clean merges and vocab with zero cross-boundary pollution.",
+      "start": 79.25,
+      "end": 106.1333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "g1_c1a_regex",
+      "start": 0.0,
+      "end": 9.35,
+      "target": 9.36
+    },
+    {
+      "index": 2,
+      "id": "g1_c1b_bytes",
+      "start": 9.35,
+      "end": 18.0,
+      "target": 8.65
+    },
+    {
+      "index": 3,
+      "id": "g1_c1c_walls",
+      "start": 18.0,
+      "end": 26.6333,
+      "target": 8.636
+    },
+    {
+      "index": 4,
+      "id": "g1_c2a_stats_init",
+      "start": 26.6333,
+      "end": 35.9167,
+      "target": 9.28
+    },
+    {
+      "index": 5,
+      "id": "g1_c2b_accumulate",
+      "start": 35.9167,
+      "end": 45.1167,
+      "target": 9.2
+    },
+    {
+      "index": 6,
+      "id": "g1_c2c_top_pair",
+      "start": 45.1167,
+      "end": 53.15,
+      "target": 8.03
+    },
+    {
+      "index": 7,
+      "id": "g1_c3a_per_chunk",
+      "start": 53.15,
+      "end": 61.9167,
+      "target": 8.77
+    },
+    {
+      "index": 8,
+      "id": "g1_c3b_record",
+      "start": 61.9167,
+      "end": 69.9333,
+      "target": 8.01
+    },
+    {
+      "index": 9,
+      "id": "g1_c3c_repeat",
+      "start": 69.9333,
+      "end": 79.25,
+      "target": 9.32
+    },
+    {
+      "index": 10,
+      "id": "g1_c4a_no_cross",
+      "start": 79.25,
+      "end": 89.0833,
+      "target": 9.83
+    },
+    {
+      "index": 11,
+      "id": "g1_c4b_saved",
+      "start": 89.0833,
+      "end": 96.25,
+      "target": 7.17
+    },
+    {
+      "index": 12,
+      "id": "g1_c4c_takeaway",
+      "start": 96.25,
+      "end": 106.1333,
+      "target": 9.39
+    }
+  ],
+  "video": "v08_g1.mp4",
+  "bytes": 4149932,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

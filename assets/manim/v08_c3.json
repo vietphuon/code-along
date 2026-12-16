@@ -1,0 +1,132 @@
+{
+  "step": "8:c3",
+  "title": "The compression ratio",
+  "duration": 123.3167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_measure",
+      "title": "Measuring Before & After",
+      "caption": "ratio = len(tokens) / len(ids) = 94 / 46 \u2248 2.04x compression.",
+      "start": 0.0,
+      "end": 30.55
+    },
+    {
+      "index": 2,
+      "id": "ch2_growth",
+      "title": "Ratio vs Merge Count",
+      "caption": "Early frequent merges drive steep compression gains; later rare merges give diminishing returns.",
+      "start": 30.55,
+      "end": 62.35
+    },
+    {
+      "index": 3,
+      "id": "ch3_tradeoff",
+      "title": "Vocab vs Sequence Trade-Off",
+      "caption": "Shorter T speeds up attention, but huge V bloats embeddings and under-trains rare tokens.",
+      "start": 62.35,
+      "end": 94.65
+    },
+    {
+      "index": 4,
+      "id": "ch4_pipeline",
+      "title": "Separate Pipeline Stage",
+      "caption": "The tokenizer is trained once and frozen before LLM training ever starts.",
+      "start": 94.65,
+      "end": 123.3167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c3_c1a_formula",
+      "start": 0.0,
+      "end": 8.4833,
+      "target": 8.49
+    },
+    {
+      "index": 2,
+      "id": "c3_c1b_bars",
+      "start": 8.4833,
+      "end": 19.5167,
+      "target": 11.03
+    },
+    {
+      "index": 3,
+      "id": "c3_c1c_ratio",
+      "start": 19.5167,
+      "end": 30.55,
+      "target": 11.03
+    },
+    {
+      "index": 4,
+      "id": "c3_c2a_curve",
+      "start": 30.55,
+      "end": 39.7167,
+      "target": 9.17
+    },
+    {
+      "index": 5,
+      "id": "c3_c2b_early_gain",
+      "start": 39.7167,
+      "end": 52.3333,
+      "target": 12.62
+    },
+    {
+      "index": 6,
+      "id": "c3_c2c_diminish",
+      "start": 52.3333,
+      "end": 62.35,
+      "target": 10.02
+    },
+    {
+      "index": 7,
+      "id": "c3_c3a_short_seq",
+      "start": 62.35,
+      "end": 73.3667,
+      "target": 11.01
+    },
+    {
+      "index": 8,
+      "id": "c3_c3b_big_vocab",
+      "start": 73.3667,
+      "end": 84.2667,
+      "target": 10.91
+    },
+    {
+      "index": 9,
+      "id": "c3_c3c_balance",
+      "start": 84.2667,
+      "end": 94.65,
+      "target": 10.38
+    },
+    {
+      "index": 10,
+      "id": "c3_c4a_pipeline",
+      "start": 94.65,
+      "end": 102.5167,
+      "target": 7.87
+    },
+    {
+      "index": 11,
+      "id": "c3_c4b_freeze",
+      "start": 102.5167,
+      "end": 112.2,
+      "target": 9.68
+    },
+    {
+      "index": 12,
+      "id": "c3_c4c_summary",
+      "start": 112.2,
+      "end": 123.3167,
+      "target": 10.62
+    }
+  ],
+  "video": "v08_c3.mp4",
+  "bytes": 4278658,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

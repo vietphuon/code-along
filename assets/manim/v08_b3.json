@@ -1,0 +1,132 @@
+{
+  "step": "8:b3",
+  "title": "Find the most common pair",
+  "duration": 119.7,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_freq_table",
+      "title": "Pair Frequency Table",
+      "caption": "stats maps every consecutive byte pair to its count; plain max compares keys, not counts.",
+      "start": 0.0,
+      "end": 25.6167
+    },
+    {
+      "index": 2,
+      "id": "ch2_argmax",
+      "title": "Key Function Argmax",
+      "caption": "max(stats, key=stats.get) evaluates each pair by its dictionary count.",
+      "start": 25.6167,
+      "end": 53.5667
+    },
+    {
+      "index": 3,
+      "id": "ch3_decode",
+      "title": "Decoding the Winner",
+      "caption": "Byte 97 is 'a' and byte 116 is 't'; the pair 'at' appears 9 times in our text.",
+      "start": 53.5667,
+      "end": 88.6833
+    },
+    {
+      "index": 4,
+      "id": "ch4_payoff",
+      "title": "Greedy Compression Payoff",
+      "caption": "Replacing 9 occurrences of a 2-byte pair removes 9 tokens in a single pass.",
+      "start": 88.6833,
+      "end": 119.7
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b3_c1a_dict",
+      "start": 0.0,
+      "end": 9.15,
+      "target": 9.15
+    },
+    {
+      "index": 2,
+      "id": "b3_c1b_bars",
+      "start": 9.15,
+      "end": 17.0167,
+      "target": 7.87
+    },
+    {
+      "index": 3,
+      "id": "b3_c1c_naive_max",
+      "start": 17.0167,
+      "end": 25.6167,
+      "target": 8.61
+    },
+    {
+      "index": 4,
+      "id": "b3_c2a_key_fn",
+      "start": 25.6167,
+      "end": 33.6167,
+      "target": 7.99
+    },
+    {
+      "index": 5,
+      "id": "b3_c2b_lookup",
+      "start": 33.6167,
+      "end": 41.5167,
+      "target": 7.9
+    },
+    {
+      "index": 6,
+      "id": "b3_c2c_winner",
+      "start": 41.5167,
+      "end": 53.5667,
+      "target": 12.06
+    },
+    {
+      "index": 7,
+      "id": "b3_c3a_bytes",
+      "start": 53.5667,
+      "end": 62.1333,
+      "target": 8.56
+    },
+    {
+      "index": 8,
+      "id": "b3_c3b_ascii",
+      "start": 62.1333,
+      "end": 74.65,
+      "target": 12.52
+    },
+    {
+      "index": 9,
+      "id": "b3_c3c_occurrences",
+      "start": 74.65,
+      "end": 88.6833,
+      "target": 14.03
+    },
+    {
+      "index": 10,
+      "id": "b3_c4a_savings",
+      "start": 88.6833,
+      "end": 97.7167,
+      "target": 9.03
+    },
+    {
+      "index": 11,
+      "id": "b3_c4b_mint_ready",
+      "start": 97.7167,
+      "end": 110.6167,
+      "target": 12.91
+    },
+    {
+      "index": 12,
+      "id": "b3_c4c_summary",
+      "start": 110.6167,
+      "end": 119.7,
+      "target": 8.57
+    }
+  ],
+  "video": "v08_b3.mp4",
+  "bytes": 3987112,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

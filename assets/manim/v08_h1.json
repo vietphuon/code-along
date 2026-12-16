@@ -1,0 +1,132 @@
+{
+  "step": "8:h1",
+  "title": "recover_merges: rebuild GPT-4 merges from tiktoken",
+  "duration": 114.0167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_mergeable_ranks",
+      "title": "What tiktoken Gives Us",
+      "caption": "tiktoken exposes flat bytes -> rank entries instead of (p0, p1) -> idx merge pairs.",
+      "start": 0.0,
+      "end": 27.8667
+    },
+    {
+      "index": 2,
+      "id": "ch2_bpe_max_rank",
+      "title": "Replaying bpe with max_rank",
+      "caption": "Split token into raw bytes and merge lowest ranks strictly below max_rank.",
+      "start": 27.8667,
+      "end": 54.6667
+    },
+    {
+      "index": 3,
+      "id": "ch3_merge_tree",
+      "title": "Recording (ix0, ix1) -> rank",
+      "caption": "Look up parent ranks and reconstruct the full binary merge tree.",
+      "start": 54.6667,
+      "end": 84.7
+    },
+    {
+      "index": 4,
+      "id": "ch4_full_recovery",
+      "title": "Full GPT-4 Merge Table Recovered",
+      "caption": "100,000 merges recovered cleanly with strict parent-rank ordering.",
+      "start": 84.7,
+      "end": 114.0167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "h1_c1a_missing",
+      "start": 0.0,
+      "end": 11.2667,
+      "target": 11.28
+    },
+    {
+      "index": 2,
+      "id": "h1_c1b_skip_bytes",
+      "start": 11.2667,
+      "end": 19.4667,
+      "target": 8.2
+    },
+    {
+      "index": 3,
+      "id": "h1_c1c_question",
+      "start": 19.4667,
+      "end": 27.8667,
+      "target": 8.39
+    },
+    {
+      "index": 4,
+      "id": "h1_c2a_init_bytes",
+      "start": 27.8667,
+      "end": 36.1667,
+      "target": 8.31
+    },
+    {
+      "index": 5,
+      "id": "h1_c2b_lowest_rank",
+      "start": 36.1667,
+      "end": 44.9833,
+      "target": 8.81
+    },
+    {
+      "index": 6,
+      "id": "h1_c2c_stop_ceiling",
+      "start": 44.9833,
+      "end": 54.6667,
+      "target": 9.69
+    },
+    {
+      "index": 7,
+      "id": "h1_c3a_lookup",
+      "start": 54.6667,
+      "end": 62.9667,
+      "target": 8.3
+    },
+    {
+      "index": 8,
+      "id": "h1_c3b_tree",
+      "start": 62.9667,
+      "end": 71.4,
+      "target": 8.42
+    },
+    {
+      "index": 9,
+      "id": "h1_c3c_gpt4_example",
+      "start": 71.4,
+      "end": 84.7,
+      "target": 13.3
+    },
+    {
+      "index": 10,
+      "id": "h1_c4a_scale",
+      "start": 84.7,
+      "end": 94.85,
+      "target": 10.15
+    },
+    {
+      "index": 11,
+      "id": "h1_c4b_invariant",
+      "start": 94.85,
+      "end": 103.4833,
+      "target": 8.64
+    },
+    {
+      "index": 12,
+      "id": "h1_c4c_takeaway",
+      "start": 103.4833,
+      "end": 114.0167,
+      "target": 10.03
+    }
+  ],
+  "video": "v08_h1.mp4",
+  "bytes": 3884373,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

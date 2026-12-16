@@ -1,0 +1,139 @@
+{
+  "step": "8:b4",
+  "title": "merge: swap each match of the pair for a new id",
+  "duration": 141.8167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_setup",
+      "title": "Linear Scan Setup",
+      "caption": "merge(ids, pair, idx) scans ids left to right with a manual index i.",
+      "start": 0.0,
+      "end": 32.6333
+    },
+    {
+      "index": 2,
+      "id": "ch2_stepping",
+      "title": "Stepping One or Two",
+      "caption": "Misses copy one token (i += 1); matches emit idx and jump two slots (i += 2).",
+      "start": 32.6333,
+      "end": 76.4
+    },
+    {
+      "index": 3,
+      "id": "ch3_triple",
+      "title": "Overlapping Triple Edge Case",
+      "caption": "Left-to-right scanning with i += 2 turns [1, 1, 1] into [9, 1], never double-counting.",
+      "start": 76.4,
+      "end": 108.5167
+    },
+    {
+      "index": 4,
+      "id": "ch4_real_pass",
+      "title": "Real Text Pass",
+      "caption": "Merging (97, 116) into 256 turns 94 bytes of our training text into 85 tokens.",
+      "start": 108.5167,
+      "end": 141.8167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b4_c1a_goal",
+      "start": 0.0,
+      "end": 8.3667,
+      "target": 8.38
+    },
+    {
+      "index": 2,
+      "id": "b4_c1b_arrays",
+      "start": 8.3667,
+      "end": 22.0833,
+      "target": 13.72
+    },
+    {
+      "index": 3,
+      "id": "b4_c1c_pointer",
+      "start": 22.0833,
+      "end": 32.6333,
+      "target": 10.54
+    },
+    {
+      "index": 4,
+      "id": "b4_c2a_miss",
+      "start": 32.6333,
+      "end": 41.8,
+      "target": 9.17
+    },
+    {
+      "index": 5,
+      "id": "b4_c2b_match",
+      "start": 41.8,
+      "end": 50.4667,
+      "target": 8.66
+    },
+    {
+      "index": 6,
+      "id": "b4_c2c_skip2",
+      "start": 50.4667,
+      "end": 63.2667,
+      "target": 12.8
+    },
+    {
+      "index": 7,
+      "id": "b4_c2d_tail",
+      "start": 63.2667,
+      "end": 76.4,
+      "target": 13.14
+    },
+    {
+      "index": 8,
+      "id": "b4_c3a_triple",
+      "start": 76.4,
+      "end": 87.75,
+      "target": 11.34
+    },
+    {
+      "index": 9,
+      "id": "b4_c3b_left_match",
+      "start": 87.75,
+      "end": 97.55,
+      "target": 9.81
+    },
+    {
+      "index": 10,
+      "id": "b4_c3c_lone_third",
+      "start": 97.55,
+      "end": 108.5167,
+      "target": 10.97
+    },
+    {
+      "index": 11,
+      "id": "b4_c4a_mint256",
+      "start": 108.5167,
+      "end": 119.6167,
+      "target": 11.09
+    },
+    {
+      "index": 12,
+      "id": "b4_c4b_shrink",
+      "start": 119.6167,
+      "end": 130.9,
+      "target": 11.28
+    },
+    {
+      "index": 13,
+      "id": "b4_c4c_summary",
+      "start": 130.9,
+      "end": 141.8167,
+      "target": 10.43
+    }
+  ],
+  "video": "v08_b4.mp4",
+  "bytes": 4212164,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

@@ -1,0 +1,132 @@
+{
+  "step": "8:d1",
+  "title": "Build the vocab from the merges",
+  "duration": 136.2833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_seed_bytes",
+      "title": "Seed the Base 256 Bytes",
+      "caption": "Initialize vocab[idx] = bytes([idx]) for every single byte 0..255.",
+      "start": 0.0,
+      "end": 32.6667
+    },
+    {
+      "index": 2,
+      "id": "ch2_replay_merges",
+      "title": "Replay Merges in Order",
+      "caption": "Each merged token concatenates the bytes of its two child IDs: vocab[idx] = vocab[p0] + vocab[p1].",
+      "start": 32.6667,
+      "end": 67.3167
+    },
+    {
+      "index": 3,
+      "id": "ch3_merge_tree",
+      "title": "Merge Dependency Tree",
+      "caption": "Every merged token unfolds into a binary tree whose leaves are single UTF-8 bytes.",
+      "start": 67.3167,
+      "end": 104.9167
+    },
+    {
+      "index": 4,
+      "id": "ch4_complete_table",
+      "title": "Complete 266-Token Table",
+      "caption": "All 256 raw bytes and 10 merged tokens live in one flat O(1) lookup dictionary.",
+      "start": 104.9167,
+      "end": 136.2833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d1_c1a_need",
+      "start": 0.0,
+      "end": 10.1667,
+      "target": 10.18
+    },
+    {
+      "index": 2,
+      "id": "d1_c1b_seed",
+      "start": 10.1667,
+      "end": 20.3833,
+      "target": 10.21
+    },
+    {
+      "index": 3,
+      "id": "d1_c1c_range",
+      "start": 20.3833,
+      "end": 32.6667,
+      "target": 12.28
+    },
+    {
+      "index": 4,
+      "id": "d1_c2a_rule",
+      "start": 32.6667,
+      "end": 42.8,
+      "target": 10.13
+    },
+    {
+      "index": 5,
+      "id": "d1_c2b_first",
+      "start": 42.8,
+      "end": 53.4,
+      "target": 10.61
+    },
+    {
+      "index": 6,
+      "id": "d1_c2c_chain",
+      "start": 53.4,
+      "end": 67.3167,
+      "target": 13.91
+    },
+    {
+      "index": 7,
+      "id": "d1_c3a_tree",
+      "start": 67.3167,
+      "end": 77.55,
+      "target": 10.24
+    },
+    {
+      "index": 8,
+      "id": "d1_c3b_sat_o",
+      "start": 77.55,
+      "end": 94.6167,
+      "target": 17.06
+    },
+    {
+      "index": 9,
+      "id": "d1_c3c_order",
+      "start": 94.6167,
+      "end": 104.9167,
+      "target": 10.3
+    },
+    {
+      "index": 10,
+      "id": "d1_c4a_size",
+      "start": 104.9167,
+      "end": 116.0333,
+      "target": 11.12
+    },
+    {
+      "index": 11,
+      "id": "d1_c4b_lookup",
+      "start": 116.0333,
+      "end": 125.5,
+      "target": 9.47
+    },
+    {
+      "index": 12,
+      "id": "d1_c4c_ready",
+      "start": 125.5,
+      "end": 136.2833,
+      "target": 10.28
+    }
+  ],
+  "video": "v08_d1.mp4",
+  "bytes": 4862931,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

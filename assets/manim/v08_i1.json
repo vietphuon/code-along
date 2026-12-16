@@ -1,0 +1,132 @@
+{
+  "step": "8:i1",
+  "title": "SentencePiece preprocess and Llama 2 vocab layout",
+  "duration": 118.8833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_space_problem",
+      "title": "The Space Boundary Problem",
+      "caption": "Prepend one dummy space and replace every space with the SentencePiece meta symbol.",
+      "start": 0.0,
+      "end": 25.9333
+    },
+    {
+      "index": 2,
+      "id": "ch2_reversible",
+      "title": "Reversible Preprocessing",
+      "caption": "Dummy prefix unifies word-initial tokens while keeping spaces lossless.",
+      "start": 25.9333,
+      "end": 56.5833
+    },
+    {
+      "index": 3,
+      "id": "ch3_vocab_layout",
+      "title": "Llama 2 Vocabulary Layout",
+      "caption": "Contiguous id layout: 0..2 special tokens, 3..258 raw bytes, 259+ pieces.",
+      "start": 56.5833,
+      "end": 86.0833
+    },
+    {
+      "index": 4,
+      "id": "ch4_codepoints",
+      "title": "Code-Point Pieces at 259+",
+      "caption": "Sorted unique seen characters fill ids 259+ in synchronized lookup dicts.",
+      "start": 86.0833,
+      "end": 118.8833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "i1_c1a_mismatch",
+      "start": 0.0,
+      "end": 7.55,
+      "target": 7.56
+    },
+    {
+      "index": 2,
+      "id": "i1_c1b_dummy",
+      "start": 7.55,
+      "end": 15.3667,
+      "target": 7.82
+    },
+    {
+      "index": 3,
+      "id": "i1_c1c_meta",
+      "start": 15.3667,
+      "end": 25.9333,
+      "target": 10.57
+    },
+    {
+      "index": 4,
+      "id": "i1_c2a_same_tok",
+      "start": 25.9333,
+      "end": 35.4167,
+      "target": 9.47
+    },
+    {
+      "index": 5,
+      "id": "i1_c2b_no_prefix",
+      "start": 35.4167,
+      "end": 46.5167,
+      "target": 11.1
+    },
+    {
+      "index": 6,
+      "id": "i1_c2c_reversible",
+      "start": 46.5167,
+      "end": 56.5833,
+      "target": 10.07
+    },
+    {
+      "index": 7,
+      "id": "i1_c3a_bar",
+      "start": 56.5833,
+      "end": 65.3167,
+      "target": 8.73
+    },
+    {
+      "index": 8,
+      "id": "i1_c3b_special",
+      "start": 65.3167,
+      "end": 76.1167,
+      "target": 10.807
+    },
+    {
+      "index": 9,
+      "id": "i1_c3c_bytes",
+      "start": 76.1167,
+      "end": 86.0833,
+      "target": 9.97
+    },
+    {
+      "index": 10,
+      "id": "i1_c4a_sorted",
+      "start": 86.0833,
+      "end": 97.4,
+      "target": 11.31
+    },
+    {
+      "index": 11,
+      "id": "i1_c4b_dual",
+      "start": 97.4,
+      "end": 107.45,
+      "target": 10.05
+    },
+    {
+      "index": 12,
+      "id": "i1_c4c_summary",
+      "start": 107.45,
+      "end": 118.8833,
+      "target": 10.94
+    }
+  ],
+  "video": "v08_i1.mp4",
+  "bytes": 4267187,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

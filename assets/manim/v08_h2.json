@@ -1,0 +1,139 @@
+{
+  "step": "8:h2",
+  "title": "GPT4Tokenizer: byte shuffle to match tiktoken",
+  "duration": 136.8,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_byte_permutation",
+      "title": "Why Raw Bytes Don't Match tiktoken",
+      "caption": "GPT-4 permutes the 256 raw byte IDs before BPE merges.",
+      "start": 0.0,
+      "end": 29.6167
+    },
+    {
+      "index": 2,
+      "id": "ch2_encode_shuffle",
+      "title": "Permuting Bytes in _encode_chunk",
+      "caption": "Permute incoming UTF-8 bytes with byte_shuffle before running super()._encode_chunk.",
+      "start": 29.6167,
+      "end": 62.45
+    },
+    {
+      "index": 3,
+      "id": "ch3_decode_inverse",
+      "title": "Un-Permuting Bytes in decode",
+      "caption": "Join vocab bytes, invert the byte permutation, then decode UTF-8.",
+      "start": 62.45,
+      "end": 92.8
+    },
+    {
+      "index": 4,
+      "id": "ch4_parity",
+      "title": "Bit-Exact cl100k_base Parity",
+      "caption": "Symmetric byte shuffle + special tokens give 100% parity with tiktoken.",
+      "start": 92.8,
+      "end": 136.8
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "h2_c1a_mismatch",
+      "start": 0.0,
+      "end": 9.3167,
+      "target": 9.33
+    },
+    {
+      "index": 2,
+      "id": "h2_c1b_history",
+      "start": 9.3167,
+      "end": 20.0333,
+      "target": 10.71
+    },
+    {
+      "index": 3,
+      "id": "h2_c1c_shuffle_dict",
+      "start": 20.0333,
+      "end": 29.6167,
+      "target": 9.59
+    },
+    {
+      "index": 4,
+      "id": "h2_c2a_encode_step",
+      "start": 29.6167,
+      "end": 41.1667,
+      "target": 11.54
+    },
+    {
+      "index": 5,
+      "id": "h2_c2b_super_bpe",
+      "start": 41.1667,
+      "end": 50.9667,
+      "target": 9.8
+    },
+    {
+      "index": 6,
+      "id": "h2_c2c_spaces",
+      "start": 50.9667,
+      "end": 62.45,
+      "target": 11.49
+    },
+    {
+      "index": 7,
+      "id": "h2_c3a_inverse",
+      "start": 62.45,
+      "end": 72.5,
+      "target": 10.05
+    },
+    {
+      "index": 8,
+      "id": "h2_c3b_unpermute",
+      "start": 72.5,
+      "end": 83.0667,
+      "target": 10.57
+    },
+    {
+      "index": 9,
+      "id": "h2_c3c_utf8",
+      "start": 83.0667,
+      "end": 92.8,
+      "target": 9.73
+    },
+    {
+      "index": 10,
+      "id": "h2_c4a_pipeline",
+      "start": 92.8,
+      "end": 103.6,
+      "target": 10.79
+    },
+    {
+      "index": 11,
+      "id": "h2_c4b_specials",
+      "start": 103.6,
+      "end": 113.5,
+      "target": 9.91
+    },
+    {
+      "index": 12,
+      "id": "h2_c4c_verify",
+      "start": 113.5,
+      "end": 126.2,
+      "target": 12.69
+    },
+    {
+      "index": 13,
+      "id": "h2_c4d_takeaway",
+      "start": 126.2,
+      "end": 136.8,
+      "target": 10.1
+    }
+  ],
+  "video": "v08_h2.mp4",
+  "bytes": 4829429,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

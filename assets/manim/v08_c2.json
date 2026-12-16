@@ -1,0 +1,139 @@
+{
+  "step": "8:c2",
+  "title": "The training loop: merge the top pair again and again",
+  "duration": 143.7,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_loop",
+      "title": "The Five-Line Loop",
+      "caption": "Repeat get_stats -> max -> merge -> merges[pair] = idx for i in range(num_merges).",
+      "start": 0.0,
+      "end": 32.4
+    },
+    {
+      "index": 2,
+      "id": "ch2_atoms",
+      "title": "First Merges Build Atoms",
+      "caption": "Rounds 0 and 1 mint 256 ('at') and 257 ('th'), immediately shrinking ids.",
+      "start": 32.4,
+      "end": 64.3
+    },
+    {
+      "index": 3,
+      "id": "ch3_tree",
+      "title": "Hierarchical Merge Tree",
+      "caption": "Compound merges stack into a binary forest: 'th'+'e' -> 'the' -> 'the ' -> ' the '.",
+      "start": 64.3,
+      "end": 115.0
+    },
+    {
+      "index": 4,
+      "id": "ch4_curve",
+      "title": "Training Curve & Merge Table",
+      "caption": "Sequence length drops from 94 bytes to 46 tokens across 10 ordered merges.",
+      "start": 115.0,
+      "end": 143.7
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c2_c1a_cycle",
+      "start": 0.0,
+      "end": 9.7667,
+      "target": 9.77
+    },
+    {
+      "index": 2,
+      "id": "c2_c1b_steps",
+      "start": 9.7667,
+      "end": 22.1333,
+      "target": 12.37
+    },
+    {
+      "index": 3,
+      "id": "c2_c1c_merges_dict",
+      "start": 22.1333,
+      "end": 32.4,
+      "target": 10.26
+    },
+    {
+      "index": 4,
+      "id": "c2_c2a_iter0",
+      "start": 32.4,
+      "end": 44.0167,
+      "target": 11.63
+    },
+    {
+      "index": 5,
+      "id": "c2_c2b_iter1",
+      "start": 44.0167,
+      "end": 54.3167,
+      "target": 10.3
+    },
+    {
+      "index": 6,
+      "id": "c2_c2c_recount",
+      "start": 54.3167,
+      "end": 64.3,
+      "target": 9.97
+    },
+    {
+      "index": 7,
+      "id": "c2_c3a_compound",
+      "start": 64.3,
+      "end": 77.05,
+      "target": 12.76
+    },
+    {
+      "index": 8,
+      "id": "c2_c3b_the_space",
+      "start": 77.05,
+      "end": 89.3167,
+      "target": 12.27
+    },
+    {
+      "index": 9,
+      "id": "c2_c3c_cat_sat",
+      "start": 89.3167,
+      "end": 103.8667,
+      "target": 14.54
+    },
+    {
+      "index": 10,
+      "id": "c2_c3d_tree",
+      "start": 103.8667,
+      "end": 115.0,
+      "target": 11.14
+    },
+    {
+      "index": 11,
+      "id": "c2_c4a_curve",
+      "start": 115.0,
+      "end": 125.9333,
+      "target": 10.93
+    },
+    {
+      "index": 12,
+      "id": "c2_c4b_ordered_dict",
+      "start": 125.9333,
+      "end": 136.0333,
+      "target": 10.1
+    },
+    {
+      "index": 13,
+      "id": "c2_c4c_summary",
+      "start": 136.0333,
+      "end": 143.7,
+      "target": 7.17
+    }
+  ],
+  "video": "v08_c2.mp4",
+  "bytes": 4897182,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

@@ -1,0 +1,132 @@
+{
+  "step": "8:e2",
+  "title": "tiktoken: GPT-2 and GPT-4 on the same string",
+  "duration": 143.7333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_two_tokenizers",
+      "title": "One String, Two Tokenizers",
+      "caption": "Compare tiktoken's gpt2 and cl100k_base encodings on the same leading-space string.",
+      "start": 0.0,
+      "end": 34.8333
+    },
+    {
+      "index": 2,
+      "id": "ch2_space_split",
+      "title": "The Leading-Space Split",
+      "caption": "GPT-2 emits three separate 220 tokens for spaces; cl100k_base merges them into token 262.",
+      "start": 34.8333,
+      "end": 70.2167
+    },
+    {
+      "index": 3,
+      "id": "ch3_python_numbers",
+      "title": "Python Indentation & Numbers",
+      "caption": "Merged spaces transform Python code density, and 1-to-3 digit chunks regularize numbers.",
+      "start": 70.2167,
+      "end": 110.55
+    },
+    {
+      "index": 4,
+      "id": "ch4_vocab_density",
+      "title": "Vocab Size vs Sequence Length",
+      "caption": "A 2x larger vocabulary with merged whitespace compresses Python sequences by half.",
+      "start": 110.55,
+      "end": 143.7333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "e2_c1a_input",
+      "start": 0.0,
+      "end": 11.6167,
+      "target": 11.62
+    },
+    {
+      "index": 2,
+      "id": "e2_c1b_tiktoken",
+      "start": 11.6167,
+      "end": 24.1667,
+      "target": 12.56
+    },
+    {
+      "index": 3,
+      "id": "e2_c1c_counts",
+      "start": 24.1667,
+      "end": 34.8333,
+      "target": 10.66
+    },
+    {
+      "index": 4,
+      "id": "e2_c2a_gpt2_ids",
+      "start": 34.8333,
+      "end": 47.25,
+      "target": 12.42
+    },
+    {
+      "index": 5,
+      "id": "e2_c2b_gpt4_ids",
+      "start": 47.25,
+      "end": 57.0667,
+      "target": 9.82
+    },
+    {
+      "index": 6,
+      "id": "e2_c2c_collapse",
+      "start": 57.0667,
+      "end": 70.2167,
+      "target": 13.14
+    },
+    {
+      "index": 7,
+      "id": "e2_c3a_python",
+      "start": 70.2167,
+      "end": 85.6,
+      "target": 15.39
+    },
+    {
+      "index": 8,
+      "id": "e2_c3b_numbers",
+      "start": 85.6,
+      "end": 99.4667,
+      "target": 13.86
+    },
+    {
+      "index": 9,
+      "id": "e2_c3c_arithmetic",
+      "start": 99.4667,
+      "end": 110.55,
+      "target": 11.09
+    },
+    {
+      "index": 10,
+      "id": "e2_c4a_vocab",
+      "start": 110.55,
+      "end": 121.4333,
+      "target": 10.88
+    },
+    {
+      "index": 11,
+      "id": "e2_c4b_density",
+      "start": 121.4333,
+      "end": 131.55,
+      "target": 10.11
+    },
+    {
+      "index": 12,
+      "id": "e2_c4c_takeaway",
+      "start": 131.55,
+      "end": 143.7333,
+      "target": 11.7
+    }
+  ],
+  "video": "v08_e2.mp4",
+  "bytes": 4967675,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

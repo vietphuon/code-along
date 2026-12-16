@@ -1,0 +1,132 @@
+{
+  "step": "8:d2",
+  "title": "decode: from ids to text",
+  "duration": 122.5667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_lookup_join",
+      "title": "Lookup and Concatenate Bytes",
+      "caption": "Map each token ID through vocab[idx] and concatenate with b\"\".join(...).",
+      "start": 0.0,
+      "end": 30.4333
+    },
+    {
+      "index": 2,
+      "id": "ch2_utf8_decode",
+      "title": "Decode UTF-8 to Text",
+      "caption": "Join bytes before calling .decode('utf-8') so multi-byte characters stay intact.",
+      "start": 30.4333,
+      "end": 58.6833
+    },
+    {
+      "index": 3,
+      "id": "ch3_invalid_utf8",
+      "title": "The Invalid UTF-8 Hazard",
+      "caption": "An LLM can emit lone continuation bytes like 128 (0x80) that crash strict UTF-8.",
+      "start": 58.6833,
+      "end": 89.8333
+    },
+    {
+      "index": 4,
+      "id": "ch4_errors_replace",
+      "title": "Safe Fallback with errors=\"replace\"",
+      "caption": "Passing errors=\"replace\" turns invalid UTF-8 bytes into U+FFFD without crashing.",
+      "start": 89.8333,
+      "end": 122.5667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d2_c1a_ids",
+      "start": 0.0,
+      "end": 9.85,
+      "target": 9.86
+    },
+    {
+      "index": 2,
+      "id": "d2_c1b_lookup",
+      "start": 9.85,
+      "end": 17.4833,
+      "target": 7.63
+    },
+    {
+      "index": 3,
+      "id": "d2_c1c_join",
+      "start": 17.4833,
+      "end": 30.4333,
+      "target": 12.95
+    },
+    {
+      "index": 4,
+      "id": "d2_c2a_utf8",
+      "start": 30.4333,
+      "end": 38.4333,
+      "target": 8.0
+    },
+    {
+      "index": 5,
+      "id": "d2_c2b_multi",
+      "start": 38.4333,
+      "end": 50.1667,
+      "target": 11.74
+    },
+    {
+      "index": 6,
+      "id": "d2_c2c_string",
+      "start": 50.1667,
+      "end": 58.6833,
+      "target": 8.51
+    },
+    {
+      "index": 7,
+      "id": "d2_c3a_llm",
+      "start": 58.6833,
+      "end": 68.8667,
+      "target": 10.18
+    },
+    {
+      "index": 8,
+      "id": "d2_c3b_lone128",
+      "start": 68.8667,
+      "end": 79.0833,
+      "target": 10.22
+    },
+    {
+      "index": 9,
+      "id": "d2_c3c_crash",
+      "start": 79.0833,
+      "end": 89.8333,
+      "target": 10.75
+    },
+    {
+      "index": 10,
+      "id": "d2_c4a_replace",
+      "start": 89.8333,
+      "end": 101.35,
+      "target": 11.51
+    },
+    {
+      "index": 11,
+      "id": "d2_c4b_fffd",
+      "start": 101.35,
+      "end": 111.15,
+      "target": 9.8
+    },
+    {
+      "index": 12,
+      "id": "d2_c4c_summary",
+      "start": 111.15,
+      "end": 122.5667,
+      "target": 10.93
+    }
+  ],
+  "video": "v08_d2.mp4",
+  "bytes": 4285097,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

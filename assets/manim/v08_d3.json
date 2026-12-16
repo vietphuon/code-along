@@ -1,0 +1,139 @@
+{
+  "step": "8:d3",
+  "title": "encode: merge the earliest learned pair first",
+  "duration": 139.9167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_raw_bytes",
+      "title": "Start from Raw UTF-8 Bytes",
+      "caption": "Convert text to list(text.encode(\"utf-8\")) and loop while len(tokens) >= 2.",
+      "start": 0.0,
+      "end": 27.65
+    },
+    {
+      "index": 2,
+      "id": "ch2_rank_pairs",
+      "title": "Rank Pairs by Merge Order",
+      "caption": "Pick min(stats, key=lambda p: merges.get(p, float(\"inf\"))) and break if not in merges.",
+      "start": 27.65,
+      "end": 56.8167
+    },
+    {
+      "index": 3,
+      "id": "ch3_step_replay",
+      "title": "Step-by-Step Merge Replay",
+      "caption": "Replay merges in rank order on \"at the \": 256 -> 257 -> 258 -> 259 -> 260.",
+      "start": 56.8167,
+      "end": 108.6667
+    },
+    {
+      "index": 4,
+      "id": "ch4_why_rank",
+      "title": "Why Lowest Rank Beats Frequency",
+      "caption": "Replaying lowest merge ID preserves training order and guarantees lossless round trips.",
+      "start": 108.6667,
+      "end": 139.9167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d3_c1a_goal",
+      "start": 0.0,
+      "end": 8.9667,
+      "target": 8.97
+    },
+    {
+      "index": 2,
+      "id": "d3_c1b_bytes",
+      "start": 8.9667,
+      "end": 17.2,
+      "target": 8.239
+    },
+    {
+      "index": 3,
+      "id": "d3_c1c_guard",
+      "start": 17.2,
+      "end": 27.65,
+      "target": 10.45
+    },
+    {
+      "index": 4,
+      "id": "d3_c2a_stats",
+      "start": 27.65,
+      "end": 36.0333,
+      "target": 8.38
+    },
+    {
+      "index": 5,
+      "id": "d3_c2b_min",
+      "start": 36.0333,
+      "end": 44.2667,
+      "target": 8.23
+    },
+    {
+      "index": 6,
+      "id": "d3_c2c_inf",
+      "start": 44.2667,
+      "end": 56.8167,
+      "target": 12.55
+    },
+    {
+      "index": 7,
+      "id": "d3_c3a_m256",
+      "start": 56.8167,
+      "end": 70.5333,
+      "target": 13.72
+    },
+    {
+      "index": 8,
+      "id": "d3_c3b_m257_258",
+      "start": 70.5333,
+      "end": 81.3167,
+      "target": 10.78
+    },
+    {
+      "index": 9,
+      "id": "d3_c3c_m259",
+      "start": 81.3167,
+      "end": 93.0833,
+      "target": 11.78
+    },
+    {
+      "index": 10,
+      "id": "d3_c3d_overlap",
+      "start": 93.0833,
+      "end": 108.6667,
+      "target": 15.58
+    },
+    {
+      "index": 11,
+      "id": "d3_c4a_why",
+      "start": 108.6667,
+      "end": 116.0667,
+      "target": 7.4
+    },
+    {
+      "index": 12,
+      "id": "d3_c4b_wrong",
+      "start": 116.0667,
+      "end": 128.6167,
+      "target": 12.54
+    },
+    {
+      "index": 13,
+      "id": "d3_c4c_roundtrip",
+      "start": 128.6167,
+      "end": 139.9167,
+      "target": 10.8
+    }
+  ],
+  "video": "v08_d3.mp4",
+  "bytes": 5220633,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

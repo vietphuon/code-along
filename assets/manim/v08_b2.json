@@ -1,0 +1,132 @@
+{
+  "step": "8:b2",
+  "title": "get_stats: count each consecutive pair",
+  "duration": 132.3,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_zip_window",
+      "title": "Sliding Pair Window",
+      "caption": "zip(ids, ids[1:]) pairs every token with its immediate right neighbor.",
+      "start": 0.0,
+      "end": 32.4167
+    },
+    {
+      "index": 2,
+      "id": "ch2_dict_tally",
+      "title": "Tallying Frequencies",
+      "caption": "counts[pair] = counts.get(pair, 0) + 1 accumulates every pair cleanly.",
+      "start": 32.4167,
+      "end": 62.5167
+    },
+    {
+      "index": 3,
+      "id": "ch3_corpus_stats",
+      "title": "Scanning the Training Corpus",
+      "caption": "On 94 tokens (93 pairs), ('a', 't') wins with 9 occurrences.",
+      "start": 62.5167,
+      "end": 101.4333
+    },
+    {
+      "index": 4,
+      "id": "ch4_greedy_gain",
+      "title": "Why Frequency Guides BPE",
+      "caption": "Merging a pair of frequency k cuts k tokens in one greedy step.",
+      "start": 101.4333,
+      "end": 132.3
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b2_c1a_goal",
+      "start": 0.0,
+      "end": 9.2167,
+      "target": 9.23
+    },
+    {
+      "index": 2,
+      "id": "b2_c1b_zip",
+      "start": 9.2167,
+      "end": 18.3,
+      "target": 9.08
+    },
+    {
+      "index": 3,
+      "id": "b2_c1c_n_minus_1",
+      "start": 18.3,
+      "end": 32.4167,
+      "target": 14.12
+    },
+    {
+      "index": 4,
+      "id": "b2_c2a_dict",
+      "start": 32.4167,
+      "end": 41.0667,
+      "target": 8.65
+    },
+    {
+      "index": 5,
+      "id": "b2_c2b_get_zero",
+      "start": 41.0667,
+      "end": 50.7333,
+      "target": 9.66
+    },
+    {
+      "index": 6,
+      "id": "b2_c2c_toy_result",
+      "start": 50.7333,
+      "end": 62.5167,
+      "target": 11.79
+    },
+    {
+      "index": 7,
+      "id": "b2_c3a_corpus_pairs",
+      "start": 62.5167,
+      "end": 73.7667,
+      "target": 11.25
+    },
+    {
+      "index": 8,
+      "id": "b2_c3b_top_bars",
+      "start": 73.7667,
+      "end": 84.8333,
+      "target": 11.06
+    },
+    {
+      "index": 9,
+      "id": "b2_c3c_winner",
+      "start": 84.8333,
+      "end": 101.4333,
+      "target": 16.6
+    },
+    {
+      "index": 10,
+      "id": "b2_c4a_savings",
+      "start": 101.4333,
+      "end": 111.9167,
+      "target": 10.49
+    },
+    {
+      "index": 11,
+      "id": "b2_c4b_greedy",
+      "start": 111.9167,
+      "end": 121.5,
+      "target": 9.57
+    },
+    {
+      "index": 12,
+      "id": "b2_c4c_next",
+      "start": 121.5,
+      "end": 132.3,
+      "target": 10.3
+    }
+  ],
+  "video": "v08_b2.mp4",
+  "bytes": 4124834,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

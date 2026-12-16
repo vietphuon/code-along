@@ -1,0 +1,132 @@
+{
+  "step": "8:f1",
+  "title": "Encode text that holds the end-of-text token",
+  "duration": 125.1667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_special_slot",
+      "title": "Beyond Byte Pair Encoding",
+      "caption": "GPT-2 reserves its final vocabulary slot 50256 for the <|endoftext|> delimiter.",
+      "start": 0.0,
+      "end": 36.85
+    },
+    {
+      "index": 2,
+      "id": "ch2_safety_guard",
+      "title": "The Default Safety Guard",
+      "caption": "Calling enc.encode() without allowing special tokens raises ValueError by default.",
+      "start": 36.85,
+      "end": 62.8667
+    },
+    {
+      "index": 3,
+      "id": "ch3_allow_special",
+      "title": "Allow the Special Token",
+      "caption": "allowed_special={'<|endoftext|>'} bypasses BPE and emits single ID 50256.",
+      "start": 62.8667,
+      "end": 91.0167
+    },
+    {
+      "index": 4,
+      "id": "ch4_ordinary",
+      "title": "Ordinary Text Fallback",
+      "caption": "disallowed_special=() splits <|endoftext|> into 7 ordinary BPE tokens.",
+      "start": 91.0167,
+      "end": 125.1667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "f1_c1a_vocab_map",
+      "start": 0.0,
+      "end": 16.8,
+      "target": 16.81
+    },
+    {
+      "index": 2,
+      "id": "f1_c1b_doc_boundary",
+      "start": 16.8,
+      "end": 27.0667,
+      "target": 10.26
+    },
+    {
+      "index": 3,
+      "id": "f1_c1c_input",
+      "start": 27.0667,
+      "end": 36.85,
+      "target": 9.79
+    },
+    {
+      "index": 4,
+      "id": "f1_c2a_default_call",
+      "start": 36.85,
+      "end": 45.4833,
+      "target": 8.63
+    },
+    {
+      "index": 5,
+      "id": "f1_c2b_value_error",
+      "start": 45.4833,
+      "end": 54.25,
+      "target": 8.77
+    },
+    {
+      "index": 6,
+      "id": "f1_c2c_why_guard",
+      "start": 54.25,
+      "end": 62.8667,
+      "target": 8.61
+    },
+    {
+      "index": 7,
+      "id": "f1_c3a_allow_call",
+      "start": 62.8667,
+      "end": 71.8,
+      "target": 8.94
+    },
+    {
+      "index": 8,
+      "id": "f1_c3b_three_tokens",
+      "start": 71.8,
+      "end": 82.3,
+      "target": 10.5
+    },
+    {
+      "index": 9,
+      "id": "f1_c3c_bypass",
+      "start": 82.3,
+      "end": 91.0167,
+      "target": 8.71
+    },
+    {
+      "index": 10,
+      "id": "f1_c4a_ordinary_call",
+      "start": 91.0167,
+      "end": 101.5,
+      "target": 10.49
+    },
+    {
+      "index": 11,
+      "id": "f1_c4b_seven_pieces",
+      "start": 101.5,
+      "end": 111.2,
+      "target": 9.7
+    },
+    {
+      "index": 12,
+      "id": "f1_c4c_summary",
+      "start": 111.2,
+      "end": 125.1667,
+      "target": 13.46
+    }
+  ],
+  "video": "v08_f1.mp4",
+  "bytes": 4574598,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

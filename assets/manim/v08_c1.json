@@ -1,0 +1,132 @@
+{
+  "step": "8:c1",
+  "title": "Pick the vocab size and copy the tokens",
+  "duration": 126.25,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_base",
+      "title": "Fixed 256-Byte Base",
+      "caption": "IDs 0..255 are permanently reserved for raw UTF-8 bytes so no character is ever unknown.",
+      "start": 0.0,
+      "end": 29.0667
+    },
+    {
+      "index": 2,
+      "id": "ch2_budget",
+      "title": "Budgeting New Merges",
+      "caption": "num_merges = vocab_size - 256 determines how many new tokens training will mint.",
+      "start": 29.0667,
+      "end": 64.1833
+    },
+    {
+      "index": 3,
+      "id": "ch3_copy",
+      "title": "Why Copy the Token List",
+      "caption": "ids = list(tokens) creates an independent list so training never destroys tokens.",
+      "start": 64.1833,
+      "end": 95.6833
+    },
+    {
+      "index": 4,
+      "id": "ch4_ready",
+      "title": "Ready for Training",
+      "caption": "Three setup variables lock in the merge budget and preserve the original byte baseline.",
+      "start": 95.6833,
+      "end": 126.25
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c1_c1a_base",
+      "start": 0.0,
+      "end": 9.95,
+      "target": 9.96
+    },
+    {
+      "index": 2,
+      "id": "c1_c1b_range",
+      "start": 9.95,
+      "end": 17.9833,
+      "target": 8.03
+    },
+    {
+      "index": 3,
+      "id": "c1_c1c_reserve",
+      "start": 17.9833,
+      "end": 29.0667,
+      "target": 11.09
+    },
+    {
+      "index": 4,
+      "id": "c1_c2a_hyperparam",
+      "start": 29.0667,
+      "end": 38.9333,
+      "target": 9.86
+    },
+    {
+      "index": 5,
+      "id": "c1_c2b_subtract",
+      "start": 38.9333,
+      "end": 51.7333,
+      "target": 12.8
+    },
+    {
+      "index": 6,
+      "id": "c1_c2c_scale",
+      "start": 51.7333,
+      "end": 64.1833,
+      "target": 12.45
+    },
+    {
+      "index": 7,
+      "id": "c1_c3a_alias_bug",
+      "start": 64.1833,
+      "end": 75.65,
+      "target": 11.46
+    },
+    {
+      "index": 8,
+      "id": "c1_c3b_list_copy",
+      "start": 75.65,
+      "end": 83.85,
+      "target": 8.21
+    },
+    {
+      "index": 9,
+      "id": "c1_c3c_memory",
+      "start": 83.85,
+      "end": 95.6833,
+      "target": 11.83
+    },
+    {
+      "index": 10,
+      "id": "c1_c4a_baseline",
+      "start": 95.6833,
+      "end": 105.2833,
+      "target": 9.6
+    },
+    {
+      "index": 11,
+      "id": "c1_c4b_state",
+      "start": 105.2833,
+      "end": 117.7833,
+      "target": 12.5
+    },
+    {
+      "index": 12,
+      "id": "c1_c4c_summary",
+      "start": 117.7833,
+      "end": 126.25,
+      "target": 7.96
+    }
+  ],
+  "video": "v08_c1.mp4",
+  "bytes": 4245897,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

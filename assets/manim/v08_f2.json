@@ -1,0 +1,132 @@
+{
+  "step": "8:f2",
+  "title": "Fork cl100k_base and add two special tokens",
+  "duration": 137.5333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_fork_anatomy",
+      "title": "Inside cl100k_base",
+      "caption": "Fork cl100k_base by reusing pat_str and mergeable_ranks while extending special_tokens.",
+      "start": 0.0,
+      "end": 34.7333
+    },
+    {
+      "index": 2,
+      "id": "ch2_extend_dict",
+      "title": "Extending special_tokens",
+      "caption": "Unpack cl100k_base._special_tokens and add <|im_start|> and <|im_end|>.",
+      "start": 34.7333,
+      "end": 71.4667
+    },
+    {
+      "index": 3,
+      "id": "ch3_resize_matrices",
+      "title": "Model Surgery: Resizing Weights",
+      "caption": "Appending IDs 100277 and 100278 requires adding 2 rows to both wte and lm_head.",
+      "start": 71.4667,
+      "end": 104.65
+    },
+    {
+      "index": 4,
+      "id": "ch4_finetune",
+      "title": "Fine-Tuning the New Rows",
+      "caption": "Initialize the 2 new rows and fine-tune so the model learns to emit <|im_end|>.",
+      "start": 104.65,
+      "end": 137.5333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "f2_c1a_anatomy",
+      "start": 0.0,
+      "end": 12.6167,
+      "target": 12.62
+    },
+    {
+      "index": 2,
+      "id": "f2_c1b_why_fork",
+      "start": 12.6167,
+      "end": 24.5167,
+      "target": 11.91
+    },
+    {
+      "index": 3,
+      "id": "f2_c1c_reuse",
+      "start": 24.5167,
+      "end": 34.7333,
+      "target": 10.21
+    },
+    {
+      "index": 4,
+      "id": "f2_c2a_unpack",
+      "start": 34.7333,
+      "end": 45.35,
+      "target": 10.62
+    },
+    {
+      "index": 5,
+      "id": "f2_c2b_add_two",
+      "start": 45.35,
+      "end": 60.45,
+      "target": 15.1
+    },
+    {
+      "index": 6,
+      "id": "f2_c2c_encode_chat",
+      "start": 60.45,
+      "end": 71.4667,
+      "target": 11.01
+    },
+    {
+      "index": 7,
+      "id": "f2_c3a_mismatch",
+      "start": 71.4667,
+      "end": 81.1,
+      "target": 9.64
+    },
+    {
+      "index": 8,
+      "id": "f2_c3b_wte_grow",
+      "start": 81.1,
+      "end": 92.6167,
+      "target": 11.51
+    },
+    {
+      "index": 9,
+      "id": "f2_c3c_lmhead_grow",
+      "start": 92.6167,
+      "end": 104.65,
+      "target": 12.04
+    },
+    {
+      "index": 10,
+      "id": "f2_c4a_init",
+      "start": 104.65,
+      "end": 113.7333,
+      "target": 9.08
+    },
+    {
+      "index": 11,
+      "id": "f2_c4b_chat_flow",
+      "start": 113.7333,
+      "end": 124.85,
+      "target": 11.11
+    },
+    {
+      "index": 12,
+      "id": "f2_c4c_takeaway",
+      "start": 124.85,
+      "end": 137.5333,
+      "target": 12.19
+    }
+  ],
+  "video": "v08_f2.mp4",
+  "bytes": 4965278,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

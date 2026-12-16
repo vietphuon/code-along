@@ -1,0 +1,132 @@
+{
+  "step": "8:g3",
+  "title": "encode: split out special tokens before BPE",
+  "duration": 110.9167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_special_policy",
+      "title": "Why Special Tokens Need a Policy",
+      "caption": "Control markers must stay atomic and be gated by allowed_special.",
+      "start": 0.0,
+      "end": 27.15
+    },
+    {
+      "index": 2,
+      "id": "ch2_capturing_regex",
+      "title": "Building the Capturing Regex",
+      "caption": "Escape special tokens and wrap in (...) so re.split preserves matched delimiters.",
+      "start": 27.15,
+      "end": 54.15
+    },
+    {
+      "index": 3,
+      "id": "ch3_routing",
+      "title": "Routing Ordinary vs Special Parts",
+      "caption": "Append special IDs directly and extend ordinary BPE chunks into one flat list.",
+      "start": 54.15,
+      "end": 81.8667
+    },
+    {
+      "index": 4,
+      "id": "ch4_subset_decode",
+      "title": "Custom Subsets & Round-Trip",
+      "caption": "Selective sets allow named markers while decode reads vocab and inverse_special_tokens.",
+      "start": 81.8667,
+      "end": 110.9167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "g3_c1a_problem",
+      "start": 0.0,
+      "end": 10.7,
+      "target": 10.7
+    },
+    {
+      "index": 2,
+      "id": "g3_c1b_policy",
+      "start": 10.7,
+      "end": 19.1333,
+      "target": 8.45
+    },
+    {
+      "index": 3,
+      "id": "g3_c1c_fastpath",
+      "start": 19.1333,
+      "end": 27.15,
+      "target": 8.0
+    },
+    {
+      "index": 4,
+      "id": "g3_c2a_escape",
+      "start": 27.15,
+      "end": 38.2667,
+      "target": 11.12
+    },
+    {
+      "index": 5,
+      "id": "g3_c2b_capture",
+      "start": 38.2667,
+      "end": 45.4667,
+      "target": 7.2
+    },
+    {
+      "index": 6,
+      "id": "g3_c2c_resplit",
+      "start": 45.4667,
+      "end": 54.15,
+      "target": 8.69
+    },
+    {
+      "index": 7,
+      "id": "g3_c3a_branch",
+      "start": 54.15,
+      "end": 61.6,
+      "target": 7.44
+    },
+    {
+      "index": 8,
+      "id": "g3_c3b_special_append",
+      "start": 61.6,
+      "end": 70.2167,
+      "target": 8.62
+    },
+    {
+      "index": 9,
+      "id": "g3_c3c_ordinary_extend",
+      "start": 70.2167,
+      "end": 81.8667,
+      "target": 11.66
+    },
+    {
+      "index": 10,
+      "id": "g3_c4a_subset",
+      "start": 81.8667,
+      "end": 91.6333,
+      "target": 9.76
+    },
+    {
+      "index": 11,
+      "id": "g3_c4b_decode",
+      "start": 91.6333,
+      "end": 100.25,
+      "target": 8.62
+    },
+    {
+      "index": 12,
+      "id": "g3_c4c_takeaway",
+      "start": 100.25,
+      "end": 110.9167,
+      "target": 10.17
+    }
+  ],
+  "video": "v08_g3.mp4",
+  "bytes": 4282491,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

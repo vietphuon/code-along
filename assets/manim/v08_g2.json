@@ -1,0 +1,132 @@
+{
+  "step": "8:g2",
+  "title": "Encode chunk by chunk, then join the ids",
+  "duration": 114.6833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_encode_split",
+      "title": "Regex Split at Encode Time",
+      "caption": "Split incoming text with the compiled pattern before touching BPE merges.",
+      "start": 0.0,
+      "end": 27.0
+    },
+    {
+      "index": 2,
+      "id": "ch2_encode_chunk",
+      "title": "Inside _encode_chunk",
+      "caption": "Repeatedly merge the pair with the lowest merge index until no pair is in self.merges.",
+      "start": 27.0,
+      "end": 53.3667
+    },
+    {
+      "index": 3,
+      "id": "ch3_extend_ids",
+      "title": "Concatenate with ids.extend",
+      "caption": "Join every chunk's encoded IDs into one flat integer list.",
+      "start": 53.3667,
+      "end": 81.65
+    },
+    {
+      "index": 4,
+      "id": "ch4_roundtrip",
+      "title": "Lossless Round-Trip",
+      "caption": "decode joins vocab bytes for every ID and restores the exact original string.",
+      "start": 81.65,
+      "end": 114.6833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "g2_c1a_why_split",
+      "start": 0.0,
+      "end": 10.0667,
+      "target": 10.07
+    },
+    {
+      "index": 2,
+      "id": "g2_c1b_encode_bytes",
+      "start": 10.0667,
+      "end": 18.0833,
+      "target": 8.02
+    },
+    {
+      "index": 3,
+      "id": "g2_c1c_isolate",
+      "start": 18.0833,
+      "end": 27.0,
+      "target": 8.91
+    },
+    {
+      "index": 4,
+      "id": "g2_c2a_rank_scan",
+      "start": 27.0,
+      "end": 36.5167,
+      "target": 9.52
+    },
+    {
+      "index": 5,
+      "id": "g2_c2b_min_merge",
+      "start": 36.5167,
+      "end": 44.85,
+      "target": 8.33
+    },
+    {
+      "index": 6,
+      "id": "g2_c2c_stop",
+      "start": 44.85,
+      "end": 53.3667,
+      "target": 8.53
+    },
+    {
+      "index": 7,
+      "id": "g2_c3a_loop",
+      "start": 53.3667,
+      "end": 63.7333,
+      "target": 10.36
+    },
+    {
+      "index": 8,
+      "id": "g2_c3b_extend_vs_append",
+      "start": 63.7333,
+      "end": 73.4333,
+      "target": 9.7
+    },
+    {
+      "index": 9,
+      "id": "g2_c3c_compress",
+      "start": 73.4333,
+      "end": 81.65,
+      "target": 8.22
+    },
+    {
+      "index": 10,
+      "id": "g2_c4a_decode_back",
+      "start": 81.65,
+      "end": 91.2333,
+      "target": 9.58
+    },
+    {
+      "index": 11,
+      "id": "g2_c4b_exact",
+      "start": 91.2333,
+      "end": 100.1167,
+      "target": 8.88
+    },
+    {
+      "index": 12,
+      "id": "g2_c4c_takeaway",
+      "start": 100.1167,
+      "end": 114.6833,
+      "target": 14.07
+    }
+  ],
+  "video": "v08_g2.mp4",
+  "bytes": 3905873,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

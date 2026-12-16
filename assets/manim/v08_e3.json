@@ -1,0 +1,132 @@
+{
+  "step": "8:e3",
+  "title": "Upgrade GPT-2 regex to GPT-4 (cl100k_base)",
+  "duration": 136.2167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_case_prefix",
+      "title": "Contractions & Prefixes",
+      "caption": "Case-insensitive contractions and general non-alphanumeric word prefixes.",
+      "start": 0.0,
+      "end": 35.35
+    },
+    {
+      "index": 2,
+      "id": "ch2_digit_cap",
+      "title": "Three-Digit Number Cap",
+      "caption": "GPT-4 drops the leading space on numbers and caps chunks at 1 to 3 digits.",
+      "start": 35.35,
+      "end": 66.15
+    },
+    {
+      "index": 3,
+      "id": "ch3_newlines",
+      "title": "Newlines & Indentation",
+      "caption": "Punctuation eats trailing newlines, and pre-newline spaces split cleanly from next-line indents.",
+      "start": 66.15,
+      "end": 100.6667
+    },
+    {
+      "index": 4,
+      "id": "ch4_parity",
+      "title": "Possessive Speed & Parity",
+      "caption": "Possessive quantifiers prevent backtracking, matching tiktoken cl100k_base exactly.",
+      "start": 100.6667,
+      "end": 136.2167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "e3_c1a_overview",
+      "start": 0.0,
+      "end": 10.9,
+      "target": 10.91
+    },
+    {
+      "index": 2,
+      "id": "e3_c1b_case_fix",
+      "start": 10.9,
+      "end": 22.8667,
+      "target": 11.96
+    },
+    {
+      "index": 3,
+      "id": "e3_c1c_prefix_fix",
+      "start": 22.8667,
+      "end": 35.35,
+      "target": 12.48
+    },
+    {
+      "index": 4,
+      "id": "e3_c2a_unbounded",
+      "start": 35.35,
+      "end": 46.3167,
+      "target": 10.97
+    },
+    {
+      "index": 5,
+      "id": "e3_c2b_capped",
+      "start": 46.3167,
+      "end": 54.9,
+      "target": 8.58
+    },
+    {
+      "index": 6,
+      "id": "e3_c2c_why_cap",
+      "start": 54.9,
+      "end": 66.15,
+      "target": 11.26
+    },
+    {
+      "index": 7,
+      "id": "e3_c3a_punct_nl",
+      "start": 66.15,
+      "end": 77.4,
+      "target": 11.25
+    },
+    {
+      "index": 8,
+      "id": "e3_c3b_ws_nl",
+      "start": 77.4,
+      "end": 89.55,
+      "target": 12.15
+    },
+    {
+      "index": 9,
+      "id": "e3_c3c_indent_clean",
+      "start": 89.55,
+      "end": 100.6667,
+      "target": 11.12
+    },
+    {
+      "index": 10,
+      "id": "e3_c4a_possessive",
+      "start": 100.6667,
+      "end": 112.55,
+      "target": 11.88
+    },
+    {
+      "index": 11,
+      "id": "e3_c4b_diff_table",
+      "start": 112.55,
+      "end": 123.95,
+      "target": 11.4
+    },
+    {
+      "index": 12,
+      "id": "e3_c4c_takeaway",
+      "start": 123.95,
+      "end": 136.2167,
+      "target": 11.76
+    }
+  ],
+  "video": "v08_e3.mp4",
+  "bytes": 4958426,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

@@ -1,0 +1,132 @@
+{
+  "step": "8:b1",
+  "title": "Turn the text into a list of byte values",
+  "duration": 132.3667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_corpus",
+      "title": "Our Training Corpus",
+      "caption": "Encode the 81-character training string into 94 raw UTF-8 bytes.",
+      "start": 0.0,
+      "end": 31.8167
+    },
+    {
+      "index": 2,
+      "id": "ch2_int_stream",
+      "title": "Raw Bytes to Integer Stream",
+      "caption": "list(map(int, tokens)) turns each byte into a Python integer in 0..255.",
+      "start": 31.8167,
+      "end": 69.9333
+    },
+    {
+      "index": 3,
+      "id": "ch3_why_list_int",
+      "title": "Why list[int] Instead of bytes?",
+      "caption": "Merged BPE tokens start at ID 256, which overflows a single byte.",
+      "start": 69.9333,
+      "end": 102.7667
+    },
+    {
+      "index": 4,
+      "id": "ch4_ready",
+      "title": "Ready for Pair Counting",
+      "caption": "94 integer tokens in 0..255 are now ready for BPE pair counting.",
+      "start": 102.7667,
+      "end": 132.3667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1_c1a_corpus",
+      "start": 0.0,
+      "end": 11.5167,
+      "target": 11.53
+    },
+    {
+      "index": 2,
+      "id": "b1_c1b_chars",
+      "start": 11.5167,
+      "end": 21.8833,
+      "target": 10.36
+    },
+    {
+      "index": 3,
+      "id": "b1_c1c_encode",
+      "start": 21.8833,
+      "end": 31.8167,
+      "target": 9.93
+    },
+    {
+      "index": 4,
+      "id": "b1_c2a_map_int",
+      "start": 31.8167,
+      "end": 43.0,
+      "target": 11.19
+    },
+    {
+      "index": 5,
+      "id": "b1_c2b_head",
+      "start": 43.0,
+      "end": 57.35,
+      "target": 14.34
+    },
+    {
+      "index": 6,
+      "id": "b1_c2c_tail",
+      "start": 57.35,
+      "end": 69.9333,
+      "target": 12.59
+    },
+    {
+      "index": 7,
+      "id": "b1_c3a_byte_limit",
+      "start": 69.9333,
+      "end": 79.2167,
+      "target": 9.28
+    },
+    {
+      "index": 8,
+      "id": "b1_c3b_new_ids",
+      "start": 79.2167,
+      "end": 91.8667,
+      "target": 12.66
+    },
+    {
+      "index": 9,
+      "id": "b1_c3c_mutable",
+      "start": 91.8667,
+      "end": 102.7667,
+      "target": 10.89
+    },
+    {
+      "index": 10,
+      "id": "b1_c4a_vocab_base",
+      "start": 102.7667,
+      "end": 112.6833,
+      "target": 9.92
+    },
+    {
+      "index": 11,
+      "id": "b1_c4b_length",
+      "start": 112.6833,
+      "end": 120.8833,
+      "target": 8.2
+    },
+    {
+      "index": 12,
+      "id": "b1_c4c_next",
+      "start": 120.8833,
+      "end": 132.3667,
+      "target": 10.99
+    }
+  ],
+  "video": "v08_b1.mp4",
+  "bytes": 4462840,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

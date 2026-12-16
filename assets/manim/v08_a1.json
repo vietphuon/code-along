@@ -1,0 +1,132 @@
+{
+  "step": "8:a1",
+  "title": "The code point of every character",
+  "duration": 124.4,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_chars_to_ints",
+      "title": "Characters to Integers",
+      "caption": "Every character in a Python string maps to a unique integer Unicode code point via ord().",
+      "start": 0.0,
+      "end": 27.8
+    },
+    {
+      "index": 2,
+      "id": "ch2_spectrum",
+      "title": "Across the Unicode Spectrum",
+      "caption": "Code points span orders of magnitude from ASCII up to Hangul and modern emojis.",
+      "start": 27.8,
+      "end": 59.65
+    },
+    {
+      "index": 3,
+      "id": "ch3_why_not_cp",
+      "title": "Why Not Raw Code Points?",
+      "caption": "150,000+ symbols make an oversized, unstable, and sparse embedding table.",
+      "start": 59.65,
+      "end": 90.3
+    },
+    {
+      "index": 4,
+      "id": "ch4_bridge_bytes",
+      "title": "Bridge to Bytes",
+      "caption": "Encoding code points as UTF-8 bytes collapses the base alphabet to 256 fixed values.",
+      "start": 90.3,
+      "end": 124.4
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a1_c1a_string",
+      "start": 0.0,
+      "end": 10.4,
+      "target": 10.4
+    },
+    {
+      "index": 2,
+      "id": "a1_c1b_ord",
+      "start": 10.4,
+      "end": 18.1333,
+      "target": 7.75
+    },
+    {
+      "index": 3,
+      "id": "a1_c1c_korean_str",
+      "start": 18.1333,
+      "end": 27.8,
+      "target": 9.65
+    },
+    {
+      "index": 4,
+      "id": "a1_c2a_ascii",
+      "start": 27.8,
+      "end": 38.1167,
+      "target": 10.32
+    },
+    {
+      "index": 5,
+      "id": "a1_c2b_hangul",
+      "start": 38.1167,
+      "end": 49.95,
+      "target": 11.83
+    },
+    {
+      "index": 6,
+      "id": "a1_c2c_emoji",
+      "start": 49.95,
+      "end": 59.65,
+      "target": 9.7
+    },
+    {
+      "index": 7,
+      "id": "a1_c3a_vocab_size",
+      "start": 59.65,
+      "end": 69.2,
+      "target": 9.55
+    },
+    {
+      "index": 8,
+      "id": "a1_c3b_unstable",
+      "start": 69.2,
+      "end": 80.45,
+      "target": 11.25
+    },
+    {
+      "index": 9,
+      "id": "a1_c3c_sparse",
+      "start": 80.45,
+      "end": 90.3,
+      "target": 9.85
+    },
+    {
+      "index": 10,
+      "id": "a1_c4a_compress_range",
+      "start": 90.3,
+      "end": 99.8167,
+      "target": 9.52
+    },
+    {
+      "index": 11,
+      "id": "a1_c4b_two_fifty_six",
+      "start": 99.8167,
+      "end": 112.2333,
+      "target": 12.42
+    },
+    {
+      "index": 12,
+      "id": "a1_c4c_bridge",
+      "start": 112.2333,
+      "end": 124.4,
+      "target": 11.67
+    }
+  ],
+  "video": "v08_a1.mp4",
+  "bytes": 4145635,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

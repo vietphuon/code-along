@@ -1,0 +1,132 @@
+{
+  "step": "8:e1",
+  "title": "The GPT-2 split pattern",
+  "duration": 119.75,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_why_split",
+      "title": "Why Split Before BPE",
+      "caption": "GPT-2 slices text into isolated category chunks before counting any byte pairs.",
+      "start": 0.0,
+      "end": 30.2667
+    },
+    {
+      "index": 2,
+      "id": "ch2_branches",
+      "title": "Category Branches in Action",
+      "caption": "Contractions, letters, digits, and punctuation stay in separate chunks, with one leading space attached.",
+      "start": 30.2667,
+      "end": 62.25
+    },
+    {
+      "index": 3,
+      "id": "ch3_whitespace",
+      "title": "The Whitespace Lookahead Trick",
+      "caption": "Negative lookahead stops one space short so the final space still attaches to the word.",
+      "start": 62.25,
+      "end": 88.7667
+    },
+    {
+      "index": 4,
+      "id": "ch4_cracks",
+      "title": "Where GPT-2 Shows Cracks",
+      "caption": "Uppercase contractions, unbounded digits, and unmerged spaces motivate GPT-4's pattern.",
+      "start": 88.7667,
+      "end": 119.75
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "e1_c1a_problem",
+      "start": 0.0,
+      "end": 10.7,
+      "target": 10.7
+    },
+    {
+      "index": 2,
+      "id": "e1_c1b_branches",
+      "start": 10.7,
+      "end": 21.6333,
+      "target": 10.94
+    },
+    {
+      "index": 3,
+      "id": "e1_c1c_walls",
+      "start": 21.6333,
+      "end": 30.2667,
+      "target": 8.63
+    },
+    {
+      "index": 4,
+      "id": "e1_c2a_contractions",
+      "start": 30.2667,
+      "end": 40.5167,
+      "target": 10.25
+    },
+    {
+      "index": 5,
+      "id": "e1_c2b_alnum_punct",
+      "start": 40.5167,
+      "end": 51.35,
+      "target": 10.83
+    },
+    {
+      "index": 6,
+      "id": "e1_c2c_lead_space",
+      "start": 51.35,
+      "end": 62.25,
+      "target": 10.91
+    },
+    {
+      "index": 7,
+      "id": "e1_c3a_four_spaces",
+      "start": 62.25,
+      "end": 68.9,
+      "target": 6.65
+    },
+    {
+      "index": 8,
+      "id": "e1_c3b_lookahead",
+      "start": 68.9,
+      "end": 78.15,
+      "target": 9.24
+    },
+    {
+      "index": 9,
+      "id": "e1_c3c_fallback",
+      "start": 78.15,
+      "end": 88.7667,
+      "target": 10.63
+    },
+    {
+      "index": 10,
+      "id": "e1_c4a_uppercase",
+      "start": 88.7667,
+      "end": 99.9,
+      "target": 11.13
+    },
+    {
+      "index": 11,
+      "id": "e1_c4b_digits_indent",
+      "start": 99.9,
+      "end": 109.7833,
+      "target": 9.88
+    },
+    {
+      "index": 12,
+      "id": "e1_c4c_takeaway",
+      "start": 109.7833,
+      "end": 119.75,
+      "target": 9.47
+    }
+  ],
+  "video": "v08_e1.mp4",
+  "bytes": 4404502,
+  "audio": true,
+  "ttsEngine": "gemini"
+}
