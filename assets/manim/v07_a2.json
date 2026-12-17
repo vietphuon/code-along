@@ -1,0 +1,132 @@
+{
+  "step": "7:a2",
+  "title": "encode and decode",
+  "duration": 117.6,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_inverse_tables",
+      "title": "Two Inverse Tables",
+      "caption": "stoi and itos form a bijection between characters and integer IDs.",
+      "start": 0.0,
+      "end": 28.2
+    },
+    {
+      "index": 2,
+      "id": "ch2_encode",
+      "title": "Encoding a String",
+      "caption": "encode(s) maps every character through stoi to build an integer list.",
+      "start": 28.2,
+      "end": 54.1
+    },
+    {
+      "index": 3,
+      "id": "ch3_decode",
+      "title": "Decoding Back to Text",
+      "caption": "decode(l) maps integers back through itos and joins them into the exact string.",
+      "start": 54.1,
+      "end": 83.9
+    },
+    {
+      "index": 4,
+      "id": "ch4_tradeoff",
+      "title": "Character vs Subword Tradeoff",
+      "caption": "Small vocabulary means longer sequences; large BPE vocabulary means shorter sequences.",
+      "start": 83.9,
+      "end": 117.6
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_need_numbers",
+      "start": 0.0,
+      "end": 9.2333,
+      "target": 9.24
+    },
+    {
+      "index": 2,
+      "id": "b1b_stoi_table",
+      "start": 9.2333,
+      "end": 19.1333,
+      "target": 9.91
+    },
+    {
+      "index": 3,
+      "id": "b1c_itos_table",
+      "start": 19.1333,
+      "end": 28.2,
+      "target": 9.06
+    },
+    {
+      "index": 4,
+      "id": "b2a_input_str",
+      "start": 28.2,
+      "end": 34.3667,
+      "target": 6.17
+    },
+    {
+      "index": 5,
+      "id": "b2b_lookup_flow",
+      "start": 34.3667,
+      "end": 42.4,
+      "target": 8.02
+    },
+    {
+      "index": 6,
+      "id": "b2c_int_list",
+      "start": 42.4,
+      "end": 54.1,
+      "target": 11.7
+    },
+    {
+      "index": 7,
+      "id": "b3a_int_input",
+      "start": 54.1,
+      "end": 62.4333,
+      "target": 8.34
+    },
+    {
+      "index": 8,
+      "id": "b3b_itos_join",
+      "start": 62.4333,
+      "end": 70.7167,
+      "target": 8.28
+    },
+    {
+      "index": 9,
+      "id": "b3c_round_trip",
+      "start": 70.7167,
+      "end": 83.9,
+      "target": 13.18
+    },
+    {
+      "index": 10,
+      "id": "b4a_tradeoff",
+      "start": 83.9,
+      "end": 90.6167,
+      "target": 6.72
+    },
+    {
+      "index": 11,
+      "id": "b4b_short_vs_long",
+      "start": 90.6167,
+      "end": 106.2667,
+      "target": 15.65
+    },
+    {
+      "index": 12,
+      "id": "b4c_ready",
+      "start": 106.2667,
+      "end": 117.6,
+      "target": 10.89
+    }
+  ],
+  "video": "v07_a2.mp4",
+  "bytes": 3489931,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

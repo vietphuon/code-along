@@ -1,0 +1,132 @@
+{
+  "step": "7:f2",
+  "title": "Train Multi-Head + Feed-Forward and compare",
+  "duration": 112.4667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_gather_vs_think",
+      "title": "Gathering vs Thinking",
+      "caption": "Attention communicates across time; FeedForward computes privately per token.",
+      "start": 0.0,
+      "end": 26.4167
+    },
+    {
+      "index": 2,
+      "id": "ch2_inside_ffwd",
+      "title": "Inside Per-Token FeedForward",
+      "caption": "Linear(32, 32) mixes the 4 heads' channels, then ReLU gates negative activations per token.",
+      "start": 26.4167,
+      "end": 53.3167
+    },
+    {
+      "index": 3,
+      "id": "ch3_gain_225",
+      "title": "The Communication + Computation Gain",
+      "caption": "Adding FeedForward after 4-Head Attention lowers val loss from 2.28 to 2.25.",
+      "start": 53.3167,
+      "end": 83.2667
+    },
+    {
+      "index": 4,
+      "id": "ch4_naive_wall",
+      "title": "Why Naive Stacking Hits a Wall",
+      "caption": "Deep un-skipped stacks suffer from vanishing gradients; Part G adds residual skip highways.",
+      "start": 83.2667,
+      "end": 112.4667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "f2_1a_comm_only",
+      "start": 0.0,
+      "end": 9.1667,
+      "target": 9.18
+    },
+    {
+      "index": 2,
+      "id": "f2_1b_linear_blend",
+      "start": 9.1667,
+      "end": 17.9333,
+      "target": 8.76
+    },
+    {
+      "index": 3,
+      "id": "f2_1c_add_ffwd",
+      "start": 17.9333,
+      "end": 26.4167,
+      "target": 8.49
+    },
+    {
+      "index": 4,
+      "id": "f2_2a_linear_mix",
+      "start": 26.4167,
+      "end": 36.4,
+      "target": 9.97
+    },
+    {
+      "index": 5,
+      "id": "f2_2b_relu_gate",
+      "start": 36.4,
+      "end": 43.6,
+      "target": 7.21
+    },
+    {
+      "index": 6,
+      "id": "f2_2c_parallel_tokens",
+      "start": 43.6,
+      "end": 53.3167,
+      "target": 9.71
+    },
+    {
+      "index": 7,
+      "id": "f2_3a_model_pipe",
+      "start": 53.3167,
+      "end": 62.25,
+      "target": 8.93
+    },
+    {
+      "index": 8,
+      "id": "f2_3b_four_bars",
+      "start": 62.25,
+      "end": 73.65,
+      "target": 11.41
+    },
+    {
+      "index": 9,
+      "id": "f2_3c_why_modest",
+      "start": 73.65,
+      "end": 83.2667,
+      "target": 9.62
+    },
+    {
+      "index": 10,
+      "id": "f2_4a_stack_deep",
+      "start": 83.2667,
+      "end": 91.75,
+      "target": 8.48
+    },
+    {
+      "index": 11,
+      "id": "f2_4b_vanishing_grad",
+      "start": 91.75,
+      "end": 100.95,
+      "target": 9.2
+    },
+    {
+      "index": 12,
+      "id": "f2_4c_next_residual",
+      "start": 100.95,
+      "end": 112.4667,
+      "target": 11.07
+    }
+  ],
+  "video": "v07_f2.mp4",
+  "bytes": 3385671,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

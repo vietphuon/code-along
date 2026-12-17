@@ -1,0 +1,139 @@
+{
+  "step": "7:g2",
+  "title": "Train 3 Residual Blocks and see the big jump",
+  "duration": 139.3667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_residual_highway",
+      "title": "The Residual Skip Highway",
+      "caption": "x = x + sa(x) and x = x + ffwd(x) create an unimpeded gradient highway plus 4x wider MLP.",
+      "start": 0.0,
+      "end": 30.65
+    },
+    {
+      "index": 2,
+      "id": "ch2_stack_three",
+      "title": "Stacking 3 Transformer Blocks",
+      "caption": "Three residual Blocks in nn.Sequential refine representations across repeated rounds of attention and compute.",
+      "start": 30.65,
+      "end": 62.2167
+    },
+    {
+      "index": 3,
+      "id": "ch3_big_jump",
+      "title": "The Steepest Drop Yet",
+      "caption": "3 Residual Blocks plunge val loss from 2.25 down to 2.07 \u2014 a -0.18 single-step jump.",
+      "start": 62.2167,
+      "end": 107.2667
+    },
+    {
+      "index": 4,
+      "id": "ch4_pre_norm_preview",
+      "title": "Ready for Pre-Norm LayerNorm",
+      "caption": "Repeated additions can drift activation scales; Part H adds Pre-Norm LayerNorm before each sublayer.",
+      "start": 107.2667,
+      "end": 139.3667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "g2_1a_skip_highway",
+      "start": 0.0,
+      "end": 9.2833,
+      "target": 9.29
+    },
+    {
+      "index": 2,
+      "id": "g2_1b_grad_highway",
+      "start": 9.2833,
+      "end": 18.1833,
+      "target": 8.9
+    },
+    {
+      "index": 3,
+      "id": "g2_1c_proj_4x",
+      "start": 18.1833,
+      "end": 30.65,
+      "target": 12.46
+    },
+    {
+      "index": 4,
+      "id": "g2_2a_stack_three",
+      "start": 30.65,
+      "end": 40.15,
+      "target": 9.51
+    },
+    {
+      "index": 5,
+      "id": "g2_2b_signal_pulse",
+      "start": 40.15,
+      "end": 51.8,
+      "target": 11.65
+    },
+    {
+      "index": 6,
+      "id": "g2_2c_small_deltas",
+      "start": 51.8,
+      "end": 62.2167,
+      "target": 10.42
+    },
+    {
+      "index": 7,
+      "id": "g2_3a_prev_milestones",
+      "start": 62.2167,
+      "end": 75.2667,
+      "target": 13.04
+    },
+    {
+      "index": 8,
+      "id": "g2_3b_curve_207",
+      "start": 75.2667,
+      "end": 87.15,
+      "target": 11.88
+    },
+    {
+      "index": 9,
+      "id": "g2_3c_five_bars",
+      "start": 87.15,
+      "end": 94.8167,
+      "target": 7.68
+    },
+    {
+      "index": 10,
+      "id": "g2_3d_deltas",
+      "start": 94.8167,
+      "end": 107.2667,
+      "target": 12.45
+    },
+    {
+      "index": 11,
+      "id": "g2_4a_scale_drift",
+      "start": 107.2667,
+      "end": 116.15,
+      "target": 8.87
+    },
+    {
+      "index": 12,
+      "id": "g2_4b_next_layernorm",
+      "start": 116.15,
+      "end": 127.3667,
+      "target": 11.23
+    },
+    {
+      "index": 13,
+      "id": "g2_4c_part1_summary",
+      "start": 127.3667,
+      "end": 139.3667,
+      "target": 11.54
+    }
+  ],
+  "video": "v07_g2.mp4",
+  "bytes": 4130455,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

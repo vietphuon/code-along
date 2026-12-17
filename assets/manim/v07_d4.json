@@ -1,0 +1,132 @@
+{
+  "step": "7:d4",
+  "title": "Train the 1-head self-attention model and beat bigram",
+  "duration": 120.1667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_bigram_ceiling",
+      "title": "Breaking the Bigram Ceiling",
+      "caption": "Bigram plateaus at 2.49 because tokens never look back; wiring one causal Head opens the window.",
+      "start": 0.0,
+      "end": 26.7
+    },
+    {
+      "index": 2,
+      "id": "ch2_inside_head",
+      "title": "Inside One Causal Head",
+      "caption": "Token plus position embeddings project into Q, K, V, and causal tril blends past values.",
+      "start": 26.7,
+      "end": 56.25
+    },
+    {
+      "index": 3,
+      "id": "ch3_loss_curve",
+      "title": "The 5,000-Step Loss Curve",
+      "caption": "Training 1-Head for 5,000 steps crosses Bigram's 2.49 floor and lands at 2.41.",
+      "start": 56.25,
+      "end": 89.6833
+    },
+    {
+      "index": 4,
+      "id": "ch4_bottleneck",
+      "title": "The Single-Head Bottleneck",
+      "caption": "One softmax weight vector can only attend to one pattern at a time; Part E splits into 4 heads.",
+      "start": 89.6833,
+      "end": 120.1667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d4_1a_bigram_floor",
+      "start": 0.0,
+      "end": 9.0833,
+      "target": 9.09
+    },
+    {
+      "index": 2,
+      "id": "d4_1b_blind_context",
+      "start": 9.0833,
+      "end": 17.1833,
+      "target": 8.1
+    },
+    {
+      "index": 3,
+      "id": "d4_1c_single_head_pipe",
+      "start": 17.1833,
+      "end": 26.7,
+      "target": 9.52
+    },
+    {
+      "index": 4,
+      "id": "d4_2a_qkv_proj",
+      "start": 26.7,
+      "end": 37.6667,
+      "target": 10.96
+    },
+    {
+      "index": 5,
+      "id": "d4_2b_causal_grid",
+      "start": 37.6667,
+      "end": 47.0,
+      "target": 9.34
+    },
+    {
+      "index": 6,
+      "id": "d4_2c_value_blend",
+      "start": 47.0,
+      "end": 56.25,
+      "target": 9.25
+    },
+    {
+      "index": 7,
+      "id": "d4_3a_train_setup",
+      "start": 56.25,
+      "end": 67.75,
+      "target": 11.5
+    },
+    {
+      "index": 8,
+      "id": "d4_3b_curve_drop",
+      "start": 67.75,
+      "end": 80.4333,
+      "target": 12.68
+    },
+    {
+      "index": 9,
+      "id": "d4_3c_bar_compare",
+      "start": 80.4333,
+      "end": 89.6833,
+      "target": 9.25
+    },
+    {
+      "index": 10,
+      "id": "d4_4a_one_channel",
+      "start": 89.6833,
+      "end": 100.2,
+      "target": 10.52
+    },
+    {
+      "index": 11,
+      "id": "d4_4b_one_softmax",
+      "start": 100.2,
+      "end": 109.8333,
+      "target": 9.63
+    },
+    {
+      "index": 12,
+      "id": "d4_4c_next_multihead",
+      "start": 109.8333,
+      "end": 120.1667,
+      "target": 9.88
+    }
+  ],
+  "video": "v07_d4.mp4",
+  "bytes": 3680582,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

@@ -1,0 +1,132 @@
+{
+  "step": "7:a3",
+  "title": "The whole text as a tensor, split 90/10",
+  "duration": 125.8333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_long_tensor",
+      "title": "Encoding the Entire Corpus",
+      "caption": "Encode all 1,115,394 characters into a 1D torch.long tensor.",
+      "start": 0.0,
+      "end": 35.5667
+    },
+    {
+      "index": 2,
+      "id": "ch2_split_90_10",
+      "title": "The Contiguous 90/10 Cut",
+      "caption": "Slice data[:n] for train (90%) and data[n:] for validation (10%).",
+      "start": 35.5667,
+      "end": 67.2667
+    },
+    {
+      "index": 3,
+      "id": "ch3_no_leakage",
+      "title": "Why Not Random Shuffling?",
+      "caption": "Randomly scattering validation tokens causes sliding-window leakage across splits.",
+      "start": 67.2667,
+      "end": 97.4667
+    },
+    {
+      "index": 4,
+      "id": "ch4_overfitting",
+      "title": "Guarding Against Overfitting",
+      "caption": "Val loss reveals when a model memorizes training text instead of generalizing.",
+      "start": 97.4667,
+      "end": 125.8333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_full_corpus",
+      "start": 0.0,
+      "end": 8.5333,
+      "target": 8.54
+    },
+    {
+      "index": 2,
+      "id": "b1b_long_tensor",
+      "start": 8.5333,
+      "end": 22.5333,
+      "target": 14.01
+    },
+    {
+      "index": 3,
+      "id": "b1c_why_long",
+      "start": 22.5333,
+      "end": 35.5667,
+      "target": 13.02
+    },
+    {
+      "index": 4,
+      "id": "b2a_cut_index",
+      "start": 35.5667,
+      "end": 44.2,
+      "target": 8.64
+    },
+    {
+      "index": 5,
+      "id": "b2b_two_slices",
+      "start": 44.2,
+      "end": 53.0833,
+      "target": 8.88
+    },
+    {
+      "index": 6,
+      "id": "b2c_exact_counts",
+      "start": 53.0833,
+      "end": 67.2667,
+      "target": 14.19
+    },
+    {
+      "index": 7,
+      "id": "b3a_random_trap",
+      "start": 67.2667,
+      "end": 76.6,
+      "target": 9.33
+    },
+    {
+      "index": 8,
+      "id": "b3b_chunk_leakage",
+      "start": 76.6,
+      "end": 87.35,
+      "target": 10.75
+    },
+    {
+      "index": 9,
+      "id": "b3c_honest_val",
+      "start": 87.35,
+      "end": 97.4667,
+      "target": 10.12
+    },
+    {
+      "index": 10,
+      "id": "b4a_loss_curves",
+      "start": 97.4667,
+      "end": 103.4667,
+      "target": 5.99
+    },
+    {
+      "index": 11,
+      "id": "b4b_val_signal",
+      "start": 103.4667,
+      "end": 116.15,
+      "target": 12.68
+    },
+    {
+      "index": 12,
+      "id": "b4c_ready",
+      "start": 116.15,
+      "end": 125.8333,
+      "target": 9.24
+    }
+  ],
+  "video": "v07_a3.mp4",
+  "bytes": 3655460,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

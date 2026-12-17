@@ -1,0 +1,139 @@
+{
+  "step": "7:a4",
+  "title": "get_batch: random chunks, targets shifted by one",
+  "duration": 139.15,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_randint",
+      "title": "Random Start Offsets",
+      "caption": "torch.randint picks B random start indices within len(data) - block_size.",
+      "start": 0.0,
+      "end": 31.2167
+    },
+    {
+      "index": 2,
+      "id": "ch2_stack_xy",
+      "title": "Stacking x and Shifted y",
+      "caption": "x slices [i : i+T] and y slices [i+1 : i+T+1], stacked into (B, T) tensors.",
+      "start": 31.2167,
+      "end": 67.5667
+    },
+    {
+      "index": 3,
+      "id": "ch3_t_contexts",
+      "title": "T Contexts in One Window",
+      "caption": "One T=8 chunk packs 8 independent training examples of context lengths 1..8.",
+      "start": 67.5667,
+      "end": 107.0667
+    },
+    {
+      "index": 4,
+      "id": "ch4_ready_gpu",
+      "title": "Ready for GPU Training",
+      "caption": "Every context length 1..T trains simultaneously on GPU/MPS.",
+      "start": 107.0667,
+      "end": 139.15
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_too_long",
+      "start": 0.0,
+      "end": 10.5667,
+      "target": 10.57
+    },
+    {
+      "index": 2,
+      "id": "b1b_randint_ix",
+      "start": 10.5667,
+      "end": 19.7667,
+      "target": 9.21
+    },
+    {
+      "index": 3,
+      "id": "b1c_safe_bound",
+      "start": 19.7667,
+      "end": 31.2167,
+      "target": 11.44
+    },
+    {
+      "index": 4,
+      "id": "b2a_extract_x",
+      "start": 31.2167,
+      "end": 43.6167,
+      "target": 12.4
+    },
+    {
+      "index": 5,
+      "id": "b2b_shift_y",
+      "start": 43.6167,
+      "end": 56.5,
+      "target": 12.88
+    },
+    {
+      "index": 6,
+      "id": "b2c_stack_bt",
+      "start": 56.5,
+      "end": 67.5667,
+      "target": 11.08
+    },
+    {
+      "index": 7,
+      "id": "b3a_single_row",
+      "start": 67.5667,
+      "end": 75.8833,
+      "target": 8.31
+    },
+    {
+      "index": 8,
+      "id": "b3b_grow_ctx",
+      "start": 75.8833,
+      "end": 87.8167,
+      "target": 11.94
+    },
+    {
+      "index": 9,
+      "id": "b3c_all_eight",
+      "start": 87.8167,
+      "end": 97.0667,
+      "target": 9.25
+    },
+    {
+      "index": 10,
+      "id": "b3d_thirty_two",
+      "start": 97.0667,
+      "end": 107.0667,
+      "target": 9.99
+    },
+    {
+      "index": 11,
+      "id": "b4a_why_all_lengths",
+      "start": 107.0667,
+      "end": 119.2833,
+      "target": 12.22
+    },
+    {
+      "index": 12,
+      "id": "b4b_to_device",
+      "start": 119.2833,
+      "end": 129.45,
+      "target": 10.17
+    },
+    {
+      "index": 13,
+      "id": "b4c_ready",
+      "start": 129.45,
+      "end": 139.15,
+      "target": 9.25
+    }
+  ],
+  "video": "v07_a4.mp4",
+  "bytes": 4219250,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

@@ -1,0 +1,132 @@
+{
+  "step": "7:b3",
+  "title": "generate: add one sampled token at a time",
+  "duration": 110.4667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_slice_last",
+      "title": "Forward Pass and Last-Step Slice",
+      "caption": "Run self(idx) and slice logits[:, -1, :] to keep only the last time step.",
+      "start": 0.0,
+      "end": 28.7333
+    },
+    {
+      "index": 2,
+      "id": "ch2_softmax",
+      "title": "Softmax to Probabilities",
+      "caption": "F.softmax(logits, dim=-1) turns raw scores into a probability distribution summing to 1.",
+      "start": 28.7333,
+      "end": 54.9667
+    },
+    {
+      "index": 3,
+      "id": "ch3_sample_cat",
+      "title": "Multinomial Sampling and Concatenation",
+      "caption": "torch.multinomial samples one next token and torch.cat appends it on dim 1.",
+      "start": 54.9667,
+      "end": 83.1833
+    },
+    {
+      "index": 4,
+      "id": "ch4_autoregressive",
+      "title": "The Autoregressive Loop",
+      "caption": "Repeating the loop grows idx one token at a time and works unchanged for full GPT.",
+      "start": 83.1833,
+      "end": 110.4667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_start_prompt",
+      "start": 0.0,
+      "end": 10.6833,
+      "target": 10.69
+    },
+    {
+      "index": 2,
+      "id": "b1b_slice_last",
+      "start": 10.6833,
+      "end": 21.7,
+      "target": 11.02
+    },
+    {
+      "index": 3,
+      "id": "b1c_why_last",
+      "start": 21.7,
+      "end": 28.7333,
+      "target": 7.03
+    },
+    {
+      "index": 4,
+      "id": "b2a_raw_logits",
+      "start": 28.7333,
+      "end": 37.1,
+      "target": 8.36
+    },
+    {
+      "index": 5,
+      "id": "b2b_softmax_probs",
+      "start": 37.1,
+      "end": 46.9167,
+      "target": 9.82
+    },
+    {
+      "index": 6,
+      "id": "b2c_dist_ready",
+      "start": 46.9167,
+      "end": 54.9667,
+      "target": 8.05
+    },
+    {
+      "index": 7,
+      "id": "b3a_multinomial",
+      "start": 54.9667,
+      "end": 64.5167,
+      "target": 9.56
+    },
+    {
+      "index": 8,
+      "id": "b3b_torch_cat",
+      "start": 64.5167,
+      "end": 74.8833,
+      "target": 10.36
+    },
+    {
+      "index": 9,
+      "id": "b3c_prompt_intact",
+      "start": 74.8833,
+      "end": 83.1833,
+      "target": 8.3
+    },
+    {
+      "index": 10,
+      "id": "b4a_loop_repeat",
+      "start": 83.1833,
+      "end": 91.3667,
+      "target": 8.19
+    },
+    {
+      "index": 11,
+      "id": "b4b_bigram_wasteful",
+      "start": 91.3667,
+      "end": 100.45,
+      "target": 9.07
+    },
+    {
+      "index": 12,
+      "id": "b4c_future_proof",
+      "start": 100.45,
+      "end": 110.4667,
+      "target": 9.57
+    }
+  ],
+  "video": "v07_b3.mp4",
+  "bytes": 3134457,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

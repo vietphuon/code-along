@@ -1,0 +1,132 @@
+{
+  "step": "7:e2",
+  "title": "Train 4-head MultiHeadAttention and compare",
+  "duration": 114.0333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_split_embd",
+      "title": "Splitting the Embedding",
+      "caption": "Divide n_embd = 32 into 4 parallel heads of head_size = 8 for simultaneous attention channels.",
+      "start": 0.0,
+      "end": 26.0
+    },
+    {
+      "index": 2,
+      "id": "ch2_four_patterns",
+      "title": "Four Specialized Attention Patterns",
+      "caption": "Distinct heads attend to distinct causal relationships, then concatenate back to 32 channels.",
+      "start": 26.0,
+      "end": 55.2333
+    },
+    {
+      "index": 3,
+      "id": "ch3_curve_228",
+      "title": "Pulling Below 1-Head",
+      "caption": "With the exact same 32-channel width, 4 parallel heads drop val loss from 2.41 to 2.28.",
+      "start": 55.2333,
+      "end": 85.0833
+    },
+    {
+      "index": 4,
+      "id": "ch4_missing_ffwd",
+      "title": "Communication Without Computation",
+      "caption": "Multi-head attention gathers context across time, but tokens still need private per-token compute.",
+      "start": 85.0833,
+      "end": 114.0333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "e2_1a_one_head_start",
+      "start": 0.0,
+      "end": 8.35,
+      "target": 8.36
+    },
+    {
+      "index": 2,
+      "id": "e2_1b_slice_four",
+      "start": 8.35,
+      "end": 18.3333,
+      "target": 9.99
+    },
+    {
+      "index": 3,
+      "id": "e2_1c_parallel_heads",
+      "start": 18.3333,
+      "end": 26.0,
+      "target": 7.65
+    },
+    {
+      "index": 4,
+      "id": "e2_2a_four_grids",
+      "start": 26.0,
+      "end": 35.25,
+      "target": 9.25
+    },
+    {
+      "index": 5,
+      "id": "e2_2b_specialize",
+      "start": 35.25,
+      "end": 45.9667,
+      "target": 10.72
+    },
+    {
+      "index": 6,
+      "id": "e2_2c_concat_back",
+      "start": 45.9667,
+      "end": 55.2333,
+      "target": 9.27
+    },
+    {
+      "index": 7,
+      "id": "e2_3a_ladder_axes",
+      "start": 55.2333,
+      "end": 65.65,
+      "target": 10.42
+    },
+    {
+      "index": 8,
+      "id": "e2_3b_curve_228",
+      "start": 65.65,
+      "end": 76.35,
+      "target": 10.69
+    },
+    {
+      "index": 9,
+      "id": "e2_3c_three_bars",
+      "start": 76.35,
+      "end": 85.0833,
+      "target": 8.74
+    },
+    {
+      "index": 10,
+      "id": "e2_4a_straight_logits",
+      "start": 85.0833,
+      "end": 93.6667,
+      "target": 8.58
+    },
+    {
+      "index": 11,
+      "id": "e2_4b_no_think",
+      "start": 93.6667,
+      "end": 103.65,
+      "target": 9.98
+    },
+    {
+      "index": 12,
+      "id": "e2_4c_next_ffwd",
+      "start": 103.65,
+      "end": 114.0333,
+      "target": 9.94
+    }
+  ],
+  "video": "v07_e2.mp4",
+  "bytes": 3476630,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

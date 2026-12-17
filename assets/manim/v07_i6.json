@@ -1,0 +1,132 @@
+{
+  "step": "7:i6",
+  "title": "Train Karpathy's exact 10.7M GPT on Colab GPU",
+  "duration": 157.1333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_exact_10m",
+      "title": "Karpathy's Exact 10.7M Config",
+      "caption": "n_embd=384, n_head=6, n_layer=6, block_size=256, batch_size=64, max_iters=5000 (~10.7M params).",
+      "start": 0.0,
+      "end": 39.85
+    },
+    {
+      "index": 2,
+      "id": "ch2_gpu_speed",
+      "title": "Why Colab GPU Makes It Feasible",
+      "caption": "GPU tensor cores finish 5,000 steps in ~2-4 minutes, pushing val loss down to 1.48.",
+      "start": 39.85,
+      "end": 74.4667
+    },
+    {
+      "index": 3,
+      "id": "ch3_shakespeare",
+      "title": "From Gibberish to Shakespeare",
+      "caption": "Pure character-level prediction emerges into speaker cues, blank verse, and coherent dialogue.",
+      "start": 74.4667,
+      "end": 116.2333
+    },
+    {
+      "index": 4,
+      "id": "ch4_v7_done",
+      "title": "Video 7 Complete",
+      "caption": "Full 8-rung ladder from Bigram (2.49) to Karpathy 10.7M GPT (1.48); next: BPE in Video 8.",
+      "start": 116.2333,
+      "end": 157.1333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_exact_knobs",
+      "start": 0.0,
+      "end": 17.1,
+      "target": 17.1
+    },
+    {
+      "index": 2,
+      "id": "b1b_param_budget",
+      "start": 17.1,
+      "end": 26.85,
+      "target": 9.76
+    },
+    {
+      "index": 3,
+      "id": "b1c_compute_jump",
+      "start": 26.85,
+      "end": 39.85,
+      "target": 12.99
+    },
+    {
+      "index": 4,
+      "id": "b2a_throughput",
+      "start": 39.85,
+      "end": 51.7,
+      "target": 11.86
+    },
+    {
+      "index": 5,
+      "id": "b2b_wall_time",
+      "start": 51.7,
+      "end": 62.1,
+      "target": 10.4
+    },
+    {
+      "index": 6,
+      "id": "b2c_loss_descent",
+      "start": 62.1,
+      "end": 74.4667,
+      "target": 12.359
+    },
+    {
+      "index": 7,
+      "id": "b3a_three_samples",
+      "start": 74.4667,
+      "end": 89.1667,
+      "target": 14.7
+    },
+    {
+      "index": 8,
+      "id": "b3b_character_mastery",
+      "start": 89.1667,
+      "end": 102.9333,
+      "target": 13.78
+    },
+    {
+      "index": 9,
+      "id": "b3c_no_rules",
+      "start": 102.9333,
+      "end": 116.2333,
+      "target": 13.29
+    },
+    {
+      "index": 10,
+      "id": "b4a_full_8_ladder",
+      "start": 116.2333,
+      "end": 130.6667,
+      "target": 14.44
+    },
+    {
+      "index": 11,
+      "id": "b4b_char_limit",
+      "start": 130.6667,
+      "end": 142.8167,
+      "target": 12.14
+    },
+    {
+      "index": 12,
+      "id": "b4c_bridge_v8",
+      "start": 142.8167,
+      "end": 157.1333,
+      "target": 13.87
+    }
+  ],
+  "video": "v07_i6.mp4",
+  "bytes": 4931940,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

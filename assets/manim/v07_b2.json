@@ -1,0 +1,132 @@
+{
+  "step": "7:b2",
+  "title": "The loss: reshape to (B*T, C) for cross_entropy",
+  "duration": 114.6667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_mismatch",
+      "title": "The PyTorch Shape Mismatch",
+      "caption": "F.cross_entropy expects channels C in dim 1, so (B, T, C) must be reshaped.",
+      "start": 0.0,
+      "end": 29.0833
+    },
+    {
+      "index": 2,
+      "id": "ch2_view_flatten",
+      "title": "Flattening with view",
+      "caption": "logits.view(B*T, C) and targets.view(B*T) align all 32 predictions row by row.",
+      "start": 29.0833,
+      "end": 59.65
+    },
+    {
+      "index": 3,
+      "id": "ch3_cross_entropy",
+      "title": "Cross Entropy on One Row",
+      "caption": "Softmax turns logits into probabilities, then -ln(p[y_k]) scores the true target.",
+      "start": 59.65,
+      "end": 84.5667
+    },
+    {
+      "index": 4,
+      "id": "ch4_sanity_check",
+      "title": "The Uniform Sanity Check",
+      "caption": "A random 65-way guess gives -ln(1/65) ~ 4.17, verifying our loss wiring.",
+      "start": 84.5667,
+      "end": 114.6667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1a_btc_ready",
+      "start": 0.0,
+      "end": 9.7333,
+      "target": 9.74
+    },
+    {
+      "index": 2,
+      "id": "b1b_ce_expects",
+      "start": 9.7333,
+      "end": 18.7667,
+      "target": 9.03
+    },
+    {
+      "index": 3,
+      "id": "b1c_stretch_idea",
+      "start": 18.7667,
+      "end": 29.0833,
+      "target": 10.32
+    },
+    {
+      "index": 4,
+      "id": "b2a_view_logits",
+      "start": 29.0833,
+      "end": 40.9,
+      "target": 11.81
+    },
+    {
+      "index": 5,
+      "id": "b2b_view_targets",
+      "start": 40.9,
+      "end": 49.0667,
+      "target": 8.17
+    },
+    {
+      "index": 6,
+      "id": "b2c_aligned_rows",
+      "start": 49.0667,
+      "end": 59.65,
+      "target": 10.59
+    },
+    {
+      "index": 7,
+      "id": "b3a_softmax_row",
+      "start": 59.65,
+      "end": 68.0,
+      "target": 8.34
+    },
+    {
+      "index": 8,
+      "id": "b3b_neg_log_prob",
+      "start": 68.0,
+      "end": 75.9667,
+      "target": 7.97
+    },
+    {
+      "index": 9,
+      "id": "b3c_mean_32",
+      "start": 75.9667,
+      "end": 84.5667,
+      "target": 8.6
+    },
+    {
+      "index": 10,
+      "id": "b4a_uniform_guess",
+      "start": 84.5667,
+      "end": 93.6,
+      "target": 9.03
+    },
+    {
+      "index": 11,
+      "id": "b4b_417_math",
+      "start": 93.6,
+      "end": 104.5167,
+      "target": 10.93
+    },
+    {
+      "index": 12,
+      "id": "b4c_ready_generate",
+      "start": 104.5167,
+      "end": 114.6667,
+      "target": 9.69
+    }
+  ],
+  "video": "v07_b2.mp4",
+  "bytes": 3402975,
+  "audio": true,
+  "ttsEngine": "gemini"
+}
