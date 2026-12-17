@@ -1249,19 +1249,18 @@ function render() {
       if (p[4]) root.appendChild(partVisual(n, p[4]));
     }
     const c = card(v, s), vis = STEPVIS[n + ':' + s.id];
-    if (s.kind === 'train' && c._trainPanel) {
+    const hasTrain = !!(s.kind === 'train' && c._trainPanel);
+    if (hasTrain || vis) {   // the step's panel(s) go beside its code
       const main = el('div', 'qmain'), side = el('div', 'qvis');
       while (c.firstChild) main.appendChild(c.firstChild);
-      side.appendChild(c._trainPanel);
+      if (hasTrain) side.appendChild(c._trainPanel);
+      if (vis) {
+        // a panel that throws loses only itself, never the page
+        try { const vp = vis(n); side.appendChild(vp); unlockWire(vp, n, s, main.querySelector('textarea.code')); memeWire(vp, n + ':' + s.id); }
+        catch (e) { console.error('panel ' + s.id, e); side.appendChild(el('p', 'muted', 'This panel hit an error: ' + esc(String(e && e.message || e)))); }
+      }
       c.classList.add('withvis'); c.append(main, side);
-      c._redrawTrain();
-    } else if (vis) {   // the step's panel goes beside its code
-      const main = el('div', 'qmain'), side = el('div', 'qvis');
-      while (c.firstChild) main.appendChild(c.firstChild);
-      // a panel that throws loses only itself, never the page
-      try { side.appendChild(vis(n)); unlockWire(side.firstChild, n, s, main.querySelector('textarea.code')); memeWire(side.firstChild, n + ':' + s.id); }
-      catch (e) { console.error('panel ' + s.id, e); side.appendChild(el('p', 'muted', 'This panel hit an error: ' + esc(String(e && e.message || e)))); }
-      c.classList.add('withvis'); c.append(main, side);
+      if (hasTrain) c._redrawTrain();
     }
     root.appendChild(c);
     if (x.hint[s.id]) showHints(c, s, x.hint[s.id]);

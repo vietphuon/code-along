@@ -139,7 +139,8 @@ main:has(.q.withvis) #steps{max-width:none}
 .q.withvis{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
 .q.withvis>*{min-width:0}
 .qmain{display:grid;gap:10px;min-width:0}
-.qvis{position:sticky;top:12px}
+.qvis{position:sticky;top:12px;display:grid;gap:14px}
+.qvis>*{min-width:0}
 @media (max-width:900px){.q.withvis{grid-template-columns:minmax(0,1fr)}.qvis{position:static}}
 .sp{background:#000;color:#e9edf2;border-radius:10px;padding:10px;display:grid;gap:8px;min-width:0}
 .sp svg{width:100%;height:auto;display:block;aspect-ratio:16/9;border-radius:6px;background:#000}
