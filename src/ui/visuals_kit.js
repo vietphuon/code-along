@@ -340,18 +340,25 @@ function manimPanel(spec) {
   const badge = el('span', 'mp-badge', 'Manim 3b1b');
   stage.append(vd, overlay, badge);
 
-  // Scrubber with beat notches
+  // Scrubber with beat notches + draggable thumb
   const rail = el('div', 'mp-rail');
   rail.setAttribute('role', 'slider');
   rail.setAttribute('aria-label', 'Animation timeline');
+  rail.setAttribute('aria-valuemin', '0');
+  rail.setAttribute('aria-valuemax', String(Math.round(totalDur)));
+  rail.setAttribute('aria-valuenow', '0');
+  rail.tabIndex = 0;
+  const track = el('div', 'mp-track');
   const fill = el('div', 'mp-fill');
-  rail.appendChild(fill);
+  track.appendChild(fill);
   beats.forEach((b, i) => {
     if (i === 0) return;
     const tick = el('span', 'mp-tick');
     tick.style.left = Math.min(99, Math.max(1, (b.start / totalDur) * 100)).toFixed(2) + '%';
-    rail.appendChild(tick);
+    track.appendChild(tick);
   });
+  const thumb = el('span', 'mp-thumb');
+  rail.append(track, thumb);
 
   // Transport controls
   const ctrl = el('div', 'mp-ctrl');
@@ -382,11 +389,16 @@ function manimPanel(spec) {
   cap.setAttribute('aria-live', 'polite');
   const bar = el('div', 'sp-beats mp-beats');
   let curBeat = 0, loopBeat = false, triedFallback = false, isPreview = true;
+  let dragging = false, dragWasPlaying = false, pendingSeek = null;
+  let sourceUrl = '', blobHydrated = false, blobPromise = null;
   const previewT = beats[0] ? Math.min(Math.max(0.5, beats[0].end - 0.35), beats[0].start + 2.2) : 0.5;
 
   function fmtSec(s) {
     const t = Math.max(0, Math.floor(s || 0));
     return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+  }
+  function getDur() {
+    return Number.isFinite(vd.duration) && vd.duration > 0 ? vd.duration : totalDur;
   }
   function beatAt(t) {
     for (let i = beats.length - 1; i >= 0; i--) {
@@ -394,16 +406,21 @@ function manimPanel(spec) {
     }
     return 0;
   }
-  function syncUI() {
-    const dur = Number.isFinite(vd.duration) && vd.duration > 0 ? vd.duration : totalDur;
-    const t = vd.currentTime || 0;
-    fill.style.width = Math.min(100, Math.max(0, (t / dur) * 100)).toFixed(2) + '%';
+  function renderProgress(t, dur) {
+    const pct = Math.min(100, Math.max(0, (t / dur) * 100)).toFixed(2) + '%';
+    fill.style.width = pct;
+    thumb.style.left = pct;
+    rail.setAttribute('aria-valuemax', String(Math.round(dur)));
+    rail.setAttribute('aria-valuenow', String(Math.round(t)));
     timeEl.textContent = fmtSec(t) + ' / ' + fmtSec(dur);
     const idx = beatAt(t);
     if (idx !== curBeat) {
       curBeat = idx;
       highlightBeat(idx);
     }
+  }
+  function syncUI() {
+    renderProgress(vd.currentTime || 0, getDur());
   }
   function highlightBeat(idx) {
     bar.querySelectorAll('button[data-b]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.b === idx)));
@@ -413,6 +430,57 @@ function manimPanel(spec) {
     const playing = !vd.paused && !vd.ended;
     playBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
     stage.classList.toggle('playing', playing);
+  }
+  function isSeekable(t) {
+    try {
+      for (let i = 0; i < vd.seekable.length; i++) {
+        if (t >= vd.seekable.start(i) - 0.25 && t <= vd.seekable.end(i) + 0.25) return true;
+      }
+    } catch {}
+    return false;
+  }
+  function hydrateBlobAndSeek(targetT, shouldPlay) {
+    if (blobHydrated || !sourceUrl || sourceUrl.startsWith('blob:')) return;
+    if (!blobPromise) {
+      blobPromise = fetch(sourceUrl)
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+        .then(b => { blobHydrated = true; return URL.createObjectURL(b); })
+        .catch(() => null);
+    }
+    blobPromise.then(bu => {
+      if (!bu || vd.src === bu) return;
+      const keepPlay = shouldPlay || (!vd.paused && !vd.ended);
+      pendingSeek = { t: targetT, play: keepPlay };
+      vd.src = bu;
+      vd.load();
+    });
+  }
+  function seekTo(targetSec, opts) {
+    const dur = getDur();
+    const t = Math.min(Math.max(0, targetSec), Math.max(0, dur - 0.05));
+    const shouldPlay = !!(opts && opts.play);
+    isPreview = false;
+    renderProgress(t, dur);
+    if (vd.readyState < 1) {
+      pendingSeek = { t, play: shouldPlay };
+      vd.preload = 'auto';
+      if (vd.src) { try { vd.load(); } catch {} }
+      return;
+    }
+    if (!isSeekable(t) && !blobHydrated && sourceUrl && !sourceUrl.startsWith('blob:')) {
+      hydrateBlobAndSeek(t, shouldPlay);
+      return;
+    }
+    try { vd.currentTime = t; } catch {}
+    if (shouldPlay) vd.play().catch(() => {});
+    if (!dragging && !blobHydrated && sourceUrl && !sourceUrl.startsWith('blob:')) {
+      const checkT = t;
+      setTimeout(() => {
+        if (!dragging && !blobHydrated && vd.readyState >= 1 && Math.abs((vd.currentTime || 0) - checkT) > 2.0 && vd.paused) {
+          hydrateBlobAndSeek(checkT, shouldPlay);
+        }
+      }, 220);
+    }
   }
   function togglePlay() {
     if (vd.paused || vd.ended) {
@@ -435,12 +503,7 @@ function manimPanel(spec) {
       vd.muted = getSavedMuted();
       if (muteBtn) { muteBtn.textContent = vd.muted ? '🔇' : '🔊'; muteBtn.setAttribute('aria-pressed', String(!vd.muted)); }
     }
-    const seek = () => {
-      vd.currentTime = Math.max(0, b.start + 0.02);
-      vd.play().catch(() => {});
-    };
-    if (vd.readyState >= 1) seek();
-    else vd.addEventListener('loadedmetadata', seek, {once: true});
+    seekTo(Math.max(0, b.start + 0.02), { play: true });
   }
 
   beats.forEach((b, i) => {
@@ -463,13 +526,42 @@ function manimPanel(spec) {
     vd.playbackRate = speeds[spIdx];
     spdBtn.textContent = speeds[spIdx] + '×';
   });
-  rail.addEventListener('click', e => {
-    isPreview = false;
+
+  function timeFromClientX(clientX) {
     const r = rail.getBoundingClientRect();
-    const frac = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-    const dur = Number.isFinite(vd.duration) && vd.duration > 0 ? vd.duration : totalDur;
-    vd.currentTime = frac * dur;
-    syncUI();
+    const frac = r.width > 0 ? Math.min(1, Math.max(0, (clientX - r.left) / r.width)) : 0;
+    return frac * getDur();
+  }
+  rail.addEventListener('pointerdown', e => {
+    if (e.button && e.button !== 0) return;
+    e.preventDefault();
+    dragging = true;
+    dragWasPlaying = !vd.paused && !vd.ended;
+    rail.classList.add('dragging');
+    try { rail.setPointerCapture(e.pointerId); } catch {}
+    if (dragWasPlaying) vd.pause();
+    seekTo(timeFromClientX(e.clientX));
+  });
+  rail.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    e.preventDefault();
+    seekTo(timeFromClientX(e.clientX));
+  });
+  function finishDrag(e) {
+    if (!dragging) return;
+    dragging = false;
+    rail.classList.remove('dragging');
+    try { rail.releasePointerCapture(e.pointerId); } catch {}
+    seekTo(timeFromClientX(e.clientX), { play: dragWasPlaying });
+  }
+  rail.addEventListener('pointerup', finishDrag);
+  rail.addEventListener('pointercancel', finishDrag);
+  rail.addEventListener('keydown', e => {
+    const dur = getDur(), cur = vd.currentTime || 0;
+    if (e.key === 'ArrowRight') { e.preventDefault(); seekTo(cur + 5); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); seekTo(cur - 5); }
+    else if (e.key === 'Home') { e.preventDefault(); seekTo(0); }
+    else if (e.key === 'End') { e.preventDefault(); seekTo(dur); }
   });
 
   // Expand / lightbox modal
@@ -498,6 +590,7 @@ function manimPanel(spec) {
   });
 
   vd.addEventListener('timeupdate', () => {
+    if (dragging) return;
     if (loopBeat && beats[curBeat]) {
       const b = beats[curBeat];
       if (vd.currentTime >= b.end - 0.08) {
@@ -511,6 +604,12 @@ function manimPanel(spec) {
   vd.addEventListener('pause', syncPlayState);
   vd.addEventListener('ended', syncPlayState);
   vd.addEventListener('loadedmetadata', () => {
+    if (pendingSeek) {
+      const ps = pendingSeek;
+      pendingSeek = null;
+      seekTo(ps.t, { play: ps.play });
+      return;
+    }
     if (isPreview && vd.paused && vd.currentTime < 0.05) {
       vd.currentTime = Math.min(previewT, Math.max(0.1, (vd.duration || totalDur) - 0.1));
     }
@@ -520,13 +619,13 @@ function manimPanel(spec) {
     const B = window.__CA_BRIDGE__;
     if (!triedFallback && B && B.mode === 'mcp' && typeof B.manimFallbackUrl === 'function') {
       triedFallback = true;
-      B.manimFallbackUrl(spec.file).then(u => { if (u && u !== vd.src) { vd.src = u; vd.load(); } });
+      B.manimFallbackUrl(spec.file).then(u => { if (u && u !== vd.src) { sourceUrl = u; blobHydrated = u.startsWith('blob:'); vd.src = u; vd.load(); } });
     }
   });
 
   const B = window.__CA_BRIDGE__;
   const urlP = B && typeof B.manimUrl === 'function' ? B.manimUrl(spec.file) : Promise.resolve('/cdn/manim/' + encodeURIComponent(spec.file));
-  urlP.then(u => { if (u) vd.src = u; });
+  urlP.then(u => { if (u) { sourceUrl = u; blobHydrated = u.startsWith('blob:'); vd.src = u; } });
 
   box.append(stage, rail, ctrl, cap, bar);
   return box;

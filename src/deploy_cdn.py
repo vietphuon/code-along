@@ -18,6 +18,108 @@ DEFAULT_WORKER_NAME = 'code-along-assets'
 COMPAT_DATE = '2026-12-01'
 
 
+MANIM_RANGE_WORKER_JS = """export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith('/manim/')) {
+      return env.ASSETS.fetch(request);
+    }
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+          'Access-Control-Allow-Headers': 'Range',
+          'Access-Control-Max-Age': '86400',
+        },
+      });
+    }
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      return new Response('Method Not Allowed', { status: 405 });
+    }
+
+    const assetReq = new Request(url.toString(), { method: 'GET' });
+    const assetRes = await env.ASSETS.fetch(assetReq);
+    if (!assetRes.ok) {
+      return assetRes;
+    }
+
+    if (request.method === 'HEAD') {
+      const cl = assetRes.headers.get('Content-Length');
+      const h = {
+        'Content-Type': assetRes.headers.get('Content-Type') || 'video/mp4',
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges',
+        'Accept-Ranges': 'bytes',
+      };
+      const et = assetRes.headers.get('ETag');
+      if (et) h['ETag'] = et;
+      if (cl) {
+        if (assetRes.body) await assetRes.body.cancel();
+        return new Response(null, { status: 200, headers: { ...h, 'Content-Length': cl } });
+      }
+      const hb = await assetRes.arrayBuffer();
+      return new Response(null, { status: 200, headers: { ...h, 'Content-Length': String(hb.byteLength) } });
+    }
+
+    const buf = await assetRes.arrayBuffer();
+    const total = buf.byteLength;
+    const baseHeaders = {
+      'Content-Type': assetRes.headers.get('Content-Type') || 'video/mp4',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges',
+      'Accept-Ranges': 'bytes',
+    };
+    const etag = assetRes.headers.get('ETag');
+    if (etag) baseHeaders['ETag'] = etag;
+
+    const rangeHeader = request.headers.get('Range');
+    if (rangeHeader && rangeHeader.startsWith('bytes=')) {
+      const spec = rangeHeader.slice(6).split(',')[0].trim();
+      const dash = spec.indexOf('-');
+      if (dash !== -1) {
+        const sStr = spec.slice(0, dash).trim();
+        const eStr = spec.slice(dash + 1).trim();
+        let start = 0;
+        let end = total - 1;
+        if (sStr === '') {
+          const suffix = Number.parseInt(eStr, 10);
+          if (!Number.isFinite(suffix) || suffix <= 0) {
+            return new Response(null, { status: 416, headers: { ...baseHeaders, 'Content-Range': `bytes */${total}` } });
+          }
+          start = Math.max(0, total - suffix);
+        } else {
+          start = Number.parseInt(sStr, 10);
+          end = eStr === '' ? total - 1 : Number.parseInt(eStr, 10);
+        }
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= total || end < start) {
+          return new Response(null, { status: 416, headers: { ...baseHeaders, 'Content-Range': `bytes */${total}` } });
+        }
+        end = Math.min(end, total - 1);
+        const slice = buf.slice(start, end + 1);
+        return new Response(slice, {
+          status: 206,
+          headers: {
+            ...baseHeaders,
+            'Content-Range': `bytes ${start}-${end}/${total}`,
+            'Content-Length': String(slice.byteLength),
+          },
+        });
+      }
+    }
+
+    return new Response(buf, {
+      status: 200,
+      headers: { ...baseHeaders, 'Content-Length': String(total) },
+    });
+  },
+};
+"""
+
+
 def stage_output(worker_name: str) -> pathlib.Path:
     if not CDN_DIR.is_dir() or not (CDN_DIR / 'manifest.json').is_file():
         raise FileNotFoundError(f'Missing {CDN_DIR} (run `npm run build` first).')
@@ -26,9 +128,11 @@ def stage_output(worker_name: str) -> pathlib.Path:
         shutil.rmtree(CF_OUT)
 
     worker_dir = CF_OUT / 'workers/default'
+    bundle_dir = worker_dir / 'bundle'
     assets_dir = worker_dir / 'assets'
-    worker_dir.mkdir(parents=True, exist_ok=True)
+    bundle_dir.mkdir(parents=True, exist_ok=True)
 
+    (bundle_dir / 'index.js').write_text(MANIM_RANGE_WORKER_JS, encoding='utf-8')
     (CF_OUT / 'config.json').write_text(
         json.dumps({'buildContext': {'isPreview': False}}, indent=2) + '\n',
         encoding='utf-8',
@@ -39,7 +143,17 @@ def stage_output(worker_name: str) -> pathlib.Path:
                 'name': worker_name,
                 'compatibilityDate': COMPAT_DATE,
                 'workersDev': True,
-                'env': {},
+                'manifest': {
+                    'type': 'complete',
+                    'mainModule': 'index.js',
+                    'modules': {'index.js': {'type': 'esm'}},
+                },
+                'assets': {
+                    'runWorkerFirst': ['/manim/*'],
+                },
+                'env': {
+                    'ASSETS': {'type': 'assets'},
+                },
             },
             indent=2,
         )
