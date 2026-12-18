@@ -5,7 +5,7 @@ and prints {name: [[where, signature, description, [arg lines]], ...]} for each 
 """
 import builtins, importlib, inspect, json, re, sys
 
-ALIAS = {'F': 'torch.nn.functional', 'nn': 'torch.nn', 'np': 'numpy'}
+ALIAS = {'F': 'torch.nn.functional', 'nn': 'torch.nn', 'dist': 'torch.distributed', 'np': 'numpy'}
 METHOD_TYPES = (
     'torch.Tensor',
     'str',
@@ -84,6 +84,16 @@ SUPPLEMENT = {
             'int: e.g. bytes(4) -> b"\\x00\\x00\\x00\\x00" (zero-filled).',
         ],
     ),
+    ('dist', 'all_reduce'): (
+        'all_reduce(tensor: Tensor, op=dist.ReduceOp.SUM, group=None, async_op=False) -> Work | None',
+        None,
+        [
+            'tensor (Tensor): Input and output of the collective. Operates in-place so every rank gets the same final result.',
+            'op (ReduceOp, optional): Element-wise reduction from dist.ReduceOp (SUM, AVG, PRODUCT, MIN, MAX). Defaults to ReduceOp.SUM.',
+            'group (ProcessGroup, optional): Process group to work on. Uses the default process group if None.',
+            'async_op (bool, optional): Whether this op should be asynchronous (default False).',
+        ],
+    ),
 }
 
 
@@ -124,7 +134,7 @@ def describe(obj, name, where=''):
             sig = name.split('.')[-1] + str(inspect.signature(obj))
         except (TypeError, ValueError):
             sig = name.split('.')[-1] + '(...)'
-    ref = re.match(r'\s*See :(?:func|meth):`~?([\w.]+)`', doc)
+    ref = re.match(r'\s*(?:See|Out-of-place version of) :(?:func|meth):`~?([\w.]+)`', doc)
     if ref and resolve(ref.group(1)) is not None:  # Tensor.sum says only "See torch.sum"
         doc = inspect.getdoc(resolve(ref.group(1))) or ''
         if re.match(r'[\w.]+\(.*\)', doc.split('\n', 1)[0].strip()):

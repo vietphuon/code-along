@@ -131,7 +131,7 @@ EXTRA_SIG_NAMES = (
     'max', 'min', 'open', 'ord', 'print', 'range', 'reversed', 'set', 'sorted',
     'str', 'sum', 'tuple', 'zip',
     '.append', '.count', '.decode', '.encode', '.endswith', '.extend', '.find',
-    '.get', '.items', '.join', '.keys', '.lower', '.pop', '.replace', '.sort',
+    '.get', '.items', '.join', '.keys', '.lower', '.masked_fill_', '.pop', '.replace', '.sort',
     '.split', '.splitlines', '.startswith', '.strip', '.update', '.upper',
     '.values',
 )

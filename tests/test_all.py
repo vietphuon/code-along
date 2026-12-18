@@ -840,19 +840,26 @@ class TestSignatureHints(unittest.TestCase):
             self.assertTrue(desc, f'{key} missing description')
             self.assertTrue(args, f'{key} missing arg contracts')
 
-        # Common builtins seeded even when not in reference answers
-        for key in ('chr', 'ord', 'sorted', '.replace', '.split'):
+        # Common builtins and Tensor methods seeded even when not in reference answers
+        for key in ('chr', 'ord', 'sorted', '.replace', '.split', '.masked_fill_'):
             self.assertIn(key, sigs)
+        for key in ('.masked_fill', '.masked_fill_', 'dist.all_reduce'):
+            self.assertIn(key, sigs)
+            where, sig, desc, args = sigs[key][0]
+            self.assertTrue(desc, f'{key} missing description')
+            self.assertTrue(args, f'{key} missing arg contracts')
 
         # No broken leading '/' artifacts left after removing self
         for key, entries in sigs.items():
             for _, sig, _, _ in entries:
                 self.assertNotIn('(/', sig, f'{key} has dangling positional-only slash: {sig}')
 
-        # Built dist/app.html embeds updated SIGS table
+        # Built dist/app.html embeds updated SIGS table and SIG_MODS
         html = (ROOT / 'dist/app.html').read_text(encoding='utf-8')
         self.assertIn('iterable_of_bytes', html)
         self.assertIn("decode(encoding='utf-8', errors='strict')", html)
+        self.assertIn('"dist.all_reduce"', html)
+        self.assertIn('"dist"', html.split('const SIG_MODS=', 1)[1].split(';', 1)[0])
 
 
 class TestAblationUI(unittest.TestCase):

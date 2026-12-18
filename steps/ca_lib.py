@@ -209,7 +209,7 @@ async function macRun(args) {
 
 # Signature hints: while the cursor is inside a call, the box under the code shows that function's
 # signature, first paragraph and arguments, from the docs of the build-along venv (sigs.py).
-SIG_MODS = ['torch', 'F', 'nn', 'np', 'math', 'random', 're', 'json', 'string', 'collections', 'itertools', 'tiktoken', 'regex', 'os']
+SIG_MODS = ['torch', 'F', 'nn', 'dist', 'np', 'math', 'random', 're', 'json', 'string', 'collections', 'itertools', 'tiktoken', 'regex', 'os']
 
 
 def sig_names(texts):
