@@ -407,7 +407,11 @@ def probe_cdn_drift() -> dict[str, Any]:
     first_mp4 = next(iter(sorted(manim_dir.glob('*.mp4'))), None) if manim_dir.is_dir() else None
     if first_mp4 is not None:
         try:
-            req = urllib.request.Request(f'{origin}/manim/{first_mp4.name}', method='HEAD')
+            req = urllib.request.Request(
+                f'{origin}/manim/{first_mp4.name}',
+                method='HEAD',
+                headers={'User-Agent': 'code-along-mc/1.0'},
+            )
             with urllib.request.urlopen(req, timeout=5) as resp:
                 manim_http = resp.status
         except urllib.error.HTTPError as he:

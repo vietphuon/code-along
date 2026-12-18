@@ -22,45 +22,45 @@
 
   const DECISIONS = [
     {
+      id: 'speedrun_entry',
+      title: 'Stage 2 / Stage 3 Cloud Target',
+      desc: 'Stage 1 (193/193) is complete. Choose your next cloud GPU milestone.',
+      options: ['Smoke Test Track 3 + Stage 2', 'Stage 2 GPT-2 124M (Colab A100)', 'Track 3 (Colab G4)', 'Track 1 (Modal 8×H100)'],
+      chatPrompt: c => 'Speedrun Arena next cloud target pick: ' + c + '.',
+    },
+    {
+      id: 'next_curriculum',
+      title: 'Optional Supplements & Socratic Drills',
+      desc: 'All 193/193 required steps passed across V01–V09. Decide how to handle the 12 optional steps and 2 open Socratic drills.',
+      options: ['Focus on Cloud Runs', 'Clear V09 f5b + V08 Opts', 'Drill Socratic Queue'],
+      chatPrompt: c => 'Optional drills pick from Mission Control: ' + c + '. Help me execute it.',
+    },
+    {
       id: 'manim_qa_v4',
       title: 'Manim QA v4 Gate (Step7C4 & Step7D1)',
-      desc: 'Review 39 keyframes in /tmp/qa_v4 (17 + 13 1-sentence cues), then decide whether to render final 720p60 Gemini TTS.',
-      options: ['Approve → Render Gemini 720p60', 'Needs Tweaks'],
-      chatPrompt: c => c.startsWith('Approve')
-        ? 'I approved Manim QA v4 in Mission Control. Render Step7C4 and Step7D1 at 720p60 with --engine gemini --clean-cache, rebuild, run tests/test_all.py, and report.'
-        : 'Manim QA v4 needs tweaks. Help me review the /tmp/qa_v4 keyframes and fix remaining issues.',
+      desc: 'All 88/88 V07–V09 Manim 3b1b 720p60 Gemini TTS videos are rendered and deployed.',
+      options: ['Done (88/88 Rendered)', 'Needs Tweaks'],
+      chatPrompt: c => c.startsWith('Done')
+        ? 'Manim QA v4 is complete (88/88 V07–V09 720p60 Gemini TTS MP4s rendered).'
+        : 'Manim QA v4 needs tweaks. Help me inspect the scenes.',
     },
     {
       id: 'cdn_deploy',
       title: 'Cloudflare Workers CDN Deploy',
-      desc: 'Push updated V7 (31 steps) + Manim MP4s to code-along-assets.vietphuon.workers.dev to clear live CDN drift.',
-      options: ['Deploy After Gemini', 'Deploy Now', 'Hold'],
+      desc: 'Live CDN at code-along-assets.vietphuon.workers.dev serves 88/88 V07–V09 Manim MP4s with HTTP 206 Range.',
+      options: ['Synced (Live)', 'Deploy Now', 'Hold'],
       chatPrompt: c => c === 'Deploy Now'
         ? 'Run npm run build, python3 tests/test_all.py, and python3 src/deploy_cdn.py to sync the live Cloudflare CDN.'
         : 'Decision logged in Mission Control for Cloudflare CDN deploy: ' + c + '.',
     },
     {
-      id: 'next_curriculum',
-      title: 'Next Learning Sprint Target',
-      desc: 'Choose what to tackle next in Zero to Hero after V7 i5 Scaled GPT (val 1.6859).',
-      options: ['Finish V7 (b4 + i6)', 'Clear 5 Supplements (V3/V4/V6)', 'Start V8 BPE Tokenizer'],
-      chatPrompt: c => 'Next learning sprint pick from Mission Control: ' + c + '. Help me execute it.',
-    },
-    {
-      id: 'speedrun_entry',
-      title: 'Modded-NanoGPT Entry Track',
-      desc: 'Choose your first cloud smoke test once Zero to Hero lessons finish.',
-      options: ['Track 3 (Colab G4)', 'Track 1 (Modal 8×H100)', 'Wait Until V9 Done'],
-      chatPrompt: c => 'Speedrun Arena entry track pick: ' + c + '.',
-    },
-    {
       id: 'ml_wiki_audit',
       title: 'ML-Wiki Post-Migration Audit (2026-11-28)',
-      desc: 'Fact-check Claude-era Obsidian research notes and checker scripts in a dedicated audit session.',
-      options: ['Start Audit Session', 'Keep Parked'],
-      chatPrompt: c => c === 'Start Audit Session'
-        ? 'Start the post-migration fact-check audit of ~/code/ml-wiki research notes and Code-Along checker scripts.'
-        : 'Keeping ML-Wiki post-migration audit parked for now.',
+      desc: 'Pass 1 (2026-11-28) and Pass 2 (2026-11-29) tamper audits completed with zero tampering and 0 broken links.',
+      options: ['Audit Complete (0 Issues)', 'Re-run Audit'],
+      chatPrompt: c => c === 'Re-run Audit'
+        ? 'Start a fresh fact-check audit of ~/code/ml-wiki research notes and Code-Along checker scripts.'
+        : 'ML-Wiki post-migration audit confirmed complete.',
     },
   ];
 
@@ -379,29 +379,40 @@
     const v7ReqP = v7.reqPassed != null ? v7.reqPassed : v7.passed;
     const v7ReqT = v7.reqTotal != null ? v7.reqTotal : v7.total;
 
+    const v9 = chs.find(c => c.n === 9) || { passed: 0, total: 26, reqPassed: 0, reqTotal: 26 };
+    const v9ReqP = v9.reqPassed != null ? v9.reqPassed : v9.passed;
+    const v9ReqT = v9.reqTotal != null ? v9.reqTotal : v9.total;
+    const stage1Done = totReqT > 0 && totReqP >= totReqT;
+    const runnersReady = snap.speedrun.runners.filter(r => r.exists).length;
+    const runnersTotal = snap.speedrun.runners.length || 2;
+    const stage2Pct = stage1Done ? 50 : Math.min(45, Math.round((v9ReqP / Math.max(1, v9ReqT)) * 45));
+    const railChip = stage1Done
+      ? '<span class="mc-chip proven">STAGE 1 DONE · STAGE 2 ACTIVE</span>'
+      : `<span class="mc-chip seen">STAGE 1 · ${snap.totals.pct}%</span>`;
+
     const stageRail = `
       <div class="mc-card">
         <div class="mc-head">
           <div><h3>4-Stage Road to GPT-2 Speedrun</h3><p class="muted">From hand-built autograd to 3.28 FineWeb val in &lt;40s on 8×H100</p></div>
-          <span class="mc-chip seen">STAGE 1 · ${snap.totals.pct}%</span>
+          ${railChip}
         </div>
         <div class="mc-grid-4">
-          <div class="mc-sub active">
-            <div class="mc-row-sb"><b class="mono">STAGE 1</b><span class="mc-chip seen">ACTIVE</span></div>
+          <div class="mc-sub ${stage1Done ? '' : 'active'}">
+            <div class="mc-row-sb"><b class="mono">STAGE 1</b>${stage1Done ? '<span class="mc-chip proven">✓ DONE</span>' : '<span class="mc-chip seen">ACTIVE</span>'}</div>
             <div class="mc-title">Zero to Hero Foundations</div>
             <div class="muted">${totReqP}/${totReqT} required${totOptT ? ` · +${totOptP}/${totOptT} opt` : ''} · V7 at ${v7ReqP}/${v7ReqT}.</div>
-            <div class="mc-bar"><div style="width:${snap.totals.pct}%;background:var(--seen)"></div></div>
+            <div class="mc-bar"><div style="width:${snap.totals.pct}%;background:${stage1Done ? 'var(--proven)' : 'var(--seen)'}"></div></div>
           </div>
-          <div class="mc-sub">
-            <div class="mc-row-sb"><b class="mono">STAGE 2</b><span class="mc-chip muted">STAGED</span></div>
+          <div class="mc-sub ${stage1Done ? 'active' : ''}">
+            <div class="mc-row-sb"><b class="mono">STAGE 2</b>${stage1Done ? '<span class="mc-chip seen">ACTIVE</span>' : '<span class="mc-chip muted">STAGED</span>'}</div>
             <div class="mc-title">GPT-2 124M Repro</div>
-            <div class="muted">V9 (26 steps) + Colab A100 (~90 of 200 units).</div>
-            <div class="mc-bar"><div style="width:15%;background:var(--started)"></div></div>
+            <div class="muted">V9 ${v9ReqP}/${v9ReqT} req done · Colab A100/G4 (~90 CU).</div>
+            <div class="mc-bar"><div style="width:${stage2Pct}%;background:${stage1Done ? 'var(--seen)' : 'var(--started)'}"></div></div>
           </div>
           <div class="mc-sub">
             <div class="mc-row-sb"><b class="mono">STAGE 3</b><span class="mc-chip started">RUNNERS READY</span></div>
             <div class="mc-title">Modded-NanoGPT</div>
-            <div class="muted">${snap.speedrun.runners.filter(r => r.exists).length}/2 cloud runners drafted.</div>
+            <div class="muted">${runnersReady}/${runnersTotal} cloud runners drafted.</div>
             <div class="mc-bar"><div style="width:20%;background:var(--started)"></div></div>
           </div>
           <div class="mc-sub">
