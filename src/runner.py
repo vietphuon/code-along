@@ -30,7 +30,7 @@ if str(STEPS_DIR) not in sys.path:
 
 import ca_lib  # noqa: E402
 
-VIDEO_RE = re.compile(r'^v0[1-9]$')
+VIDEO_RE = re.compile(r'^(?:v0[1-9]|v10)$')
 ANSI_RE = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
 MAX_RAW_STDOUT = 400_000
 MAX_LOG_LINES = 120
@@ -448,7 +448,7 @@ def _fast_syntax_error(s: dict[str, Any], code: str) -> str | None:
 
 def get_video(video: str):
     if not isinstance(video, str) or not VIDEO_RE.fullmatch(video):
-        raise ValueError(f'Invalid video {video!r}. Expected v01..v09.')
+        raise ValueError(f'Invalid video {video!r}. Expected v01..v10.')
     importlib.reload(ca_lib)
     if video in sys.modules:
         mod = importlib.reload(sys.modules[video])

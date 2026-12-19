@@ -96,11 +96,11 @@ TOOLS: list[dict[str, Any]] = [
     {
         'name': 'open_code_along',
         'title': 'Code-Along',
-        'description': 'Open the Karpathy Zero to Hero Code-Along interactive app in the side pane or sidebar, optionally jumping to a specific video (1-9) and step id.',
+        'description': 'Open the Karpathy Zero to Hero Code-Along interactive app in the side pane or sidebar, optionally jumping to a specific video (1-10) and step id.',
         'inputSchema': {
             'type': 'object',
             'properties': {
-                'video': {'type': 'integer', 'minimum': 1, 'maximum': 9, 'description': 'Optional video number (1-9)'},
+                'video': {'type': 'integer', 'minimum': 1, 'maximum': 10, 'description': 'Optional video number (1-10)'},
                 'step': {'type': 'string', 'description': 'Optional step id (e.g. a1, b5)'},
             },
         },
@@ -125,11 +125,11 @@ TOOLS: list[dict[str, Any]] = [
     {
         'name': 'get_progress',
         'title': 'Read Code-Along progress',
-        'description': 'Read saved user code, latest check results, and submitted grade for a Code-Along video (1-9) or specific step.',
+        'description': 'Read saved user code, latest check results, and submitted grade for a Code-Along video (1-10) or specific step.',
         'inputSchema': {
             'type': 'object',
             'properties': {
-                'video': {'type': 'integer', 'minimum': 1, 'maximum': 9, 'description': 'Video number (1-9). Omit to get an overview across all videos.'},
+                'video': {'type': 'integer', 'minimum': 1, 'maximum': 10, 'description': 'Video number (1-10). Omit to get an overview across all videos.'},
                 'step': {'type': 'string', 'description': 'Optional step id within the video (e.g. b5).'},
             },
         },
@@ -148,7 +148,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         'name': 'db_status',
-        'description': 'Read compact status metadata for all 9 videos in one call.',
+        'description': 'Read compact status metadata for all 10 videos in one call.',
         'inputSchema': {'type': 'object', 'properties': {}},
         'annotations': {'readOnlyHint': True},
         '_meta': APP_ONLY_META,
@@ -292,7 +292,7 @@ TOOLS: list[dict[str, Any]] = [
         'description': 'Load one compiled per-chapter JS bundle locally (offline or local-dev fallback).',
         'inputSchema': {
             'type': 'object',
-            'properties': {'video': {'type': 'integer', 'minimum': 1, 'maximum': 9}},
+            'properties': {'video': {'type': 'integer', 'minimum': 1, 'maximum': 10}},
             'required': ['video'],
         },
         'annotations': {'readOnlyHint': True},
@@ -395,7 +395,7 @@ def _handle_get_progress(args: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     if video is None:
         all_docs = STORE.list_all()
         summary = {}
-        for n in range(1, 10):
+        for n in range(1, 11):
             dk = _doc_keys(n)
             c = all_docs.get(dk['code']) or {}
             g = all_docs.get(dk['grade']) or {}
@@ -409,8 +409,8 @@ def _handle_get_progress(args: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         return json.dumps(summary, indent=2), {'videos': summary}
 
     n = int(video)
-    if not (1 <= n <= 9):
-        raise ValueError('video must be between 1 and 9.')
+    if not (1 <= n <= 10):
+        raise ValueError('video must be between 1 and 10.')
     dk = _doc_keys(n)
     c = STORE.get(dk['code']) or {}
     g = STORE.get(dk['grade']) or {}
@@ -453,8 +453,8 @@ def _handle_get_manim_video(name: str) -> dict[str, Any]:
 
 def _handle_get_chapter_bundle(video: int) -> dict[str, Any]:
     n = int(video)
-    if not (1 <= n <= 9):
-        raise ValueError('video must be between 1 and 9.')
+    if not (1 <= n <= 10):
+        raise ValueError('video must be between 1 and 10.')
     cdn_dir = _cdn_dir().resolve()
     manifest_path = cdn_dir / 'manifest.json'
     if not manifest_path.is_file():

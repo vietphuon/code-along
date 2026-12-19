@@ -1,10 +1,10 @@
-"""Video 9 on the page, Let's reproduce GPT-2 (124M): 26 code-along steps from build-along 10-reproduce-gpt2 step01 to step06.
+"""Video 9 on the page, Let's reproduce GPT-2 (124M): 35 code-along steps from build-along 10-reproduce-gpt2.
 
 Times come from the '# [h:mm:ss]' comments in those files and from the chapter transcripts.
 Reference code is Andrej Karpathy's (MIT), from build-nanogpt as kept in the build-along folder.
-All models here are tiny (n_layer 2, n_head 2, n_embd 32, block_size 32) and run on the CPU.
-No from_pretrained, no multi-GPU DDP launch, no HellaSwag, no FineWeb.
-The step ids a1 ... g4 are keys in the owner's saved code: do not rename them.
+All models here are tiny (n_layer 2, n_head 2, n_embd 32, block_size 16-32) and run on the CPU.
+Parts H and I cover the final hour (from_pretrained, FineWeb shards, val eval, HellaSwag, torchrun DDP, checkpointing) on tiny local synthetic data.
+The step ids a1 ... i1 are keys in the owner's saved code: do not rename them.
 """
 from ca_lib import Video, cut
 
@@ -16,6 +16,8 @@ V.part('D', 'Data loader, weight tying, init', 'step04_loader_tying_init.py', '1
 V.part('E', 'Make it fast: flash attention', 'step05_speed.py', '1:22:19')
 V.part('F', 'GPT-3 training settings', 'step06_train_gpt2.py', '2:14:56')
 V.part('G', 'Speedrun essentials: padding, precision, scale tag, DDP', 'step05_speed.py', '1:33:50')
+V.part('H', 'Final hour: from_pretrained, FineWeb shards, val, HellaSwag, torchrun DDP', 'step06_train_gpt2.py', '2:50:10')
+V.part('I', 'Checkpointing & Stage 2 GPT-2 (124M) launch', 'step06_train_gpt2.py', '3:52:00')
 
 # ---------- Reference code, as in build-along 10-reproduce-gpt2 ----------
 HEAD = '''import math
@@ -1145,5 +1147,602 @@ _full = model(_X, _Y)[1].item()
 _chk('gradient sync is False on micro-steps 0..2 and True only on step 3', lambda: sync_log == [False, False, False, True])
 _chk('dist.all_reduce was called once with ReduceOp.AVG after the loop', lambda: dist.calls == [("all_reduce", dist.ReduceOp.AVG)])
 _chk('loss_accum was reduced in place and stays detached', lambda: not getattr(loss_accum, 'requires_grad', False) and _close(float(loss_accum), _full * 0.5, 1e-4))
+''')
+
+# ---------- Part H: final hour (from_pretrained, FineWeb shards, val, HellaSwag, torchrun DDP) ----------
+H1_ANS = '''    transposed = ['attn.c_attn.weight', 'attn.c_proj.weight', 'mlp.c_fc.weight', 'mlp.c_proj.weight']
+    for k in sd_keys_hf:
+        if any(k.endswith(w) for w in transposed):
+            assert sd_hf[k].shape[::-1] == sd[k].shape
+            with torch.no_grad():
+                sd[k].copy_(sd_hf[k].t())
+        else:
+            assert sd_hf[k].shape == sd[k].shape
+            with torch.no_grad():
+                sd[k].copy_(sd_hf[k])'''
+H1_M = '    # your code: list the 4 Conv1D weight suffixes, assert matching shapes, and copy sd_hf into sd under torch.no_grad()'
+H1_CODE = '''def from_pretrained(config, sd_hf):
+    model = GPT(config)
+    sd = model.state_dict()
+    sd_keys = [k for k in sd.keys() if not k.endswith('.attn.bias')]
+    sd_keys_hf = [k for k in sd_hf.keys()
+                  if not k.endswith('.attn.masked_bias') and not k.endswith('.attn.bias')]
+    assert len(sd_keys_hf) == len(sd_keys), f"mismatched keys: {len(sd_keys_hf)} != {len(sd_keys)}"
+''' + H1_ANS + '''
+    return model
+
+GPT.from_pretrained = staticmethod(from_pretrained)
+'''
+V.step(kind='mac', id='h1', part='H', at='0:29:45', title='GPT.from_pretrained: transpose Conv1D weights and copy HF state_dict',
+  say='HuggingFace GPT-2 stores four linear layers as OpenAI <code>Conv1D</code> weights (transposed relative to <code>nn.Linear</code>): <code>attn.c_attn.weight</code>, <code>attn.c_proj.weight</code>, <code>mlp.c_fc.weight</code>, and <code>mlp.c_proj.weight</code>. Loop over <code>sd_keys_hf</code>, assert the (reversed or exact) shapes match <code>sd[k]</code>, and copy each tensor in place under <code>torch.no_grad()</code>.',
+  given=MODEL5 + '''
+def make_fake_hf_sd(config):
+    torch.manual_seed(42)
+    C, V, T = config.n_embd, config.vocab_size, config.block_size
+    sd_hf = {}
+    wte = torch.randn(V, C) * 0.02
+    sd_hf['transformer.wte.weight'] = wte
+    sd_hf['transformer.wpe.weight'] = torch.randn(T, C) * 0.02
+    sd_hf['lm_head.weight'] = wte.clone()
+    sd_hf['transformer.ln_f.weight'] = torch.ones(C) + torch.randn(C) * 0.05
+    sd_hf['transformer.ln_f.bias'] = torch.randn(C) * 0.02
+    for i in range(config.n_layer):
+        p = f'transformer.h.{i}.'
+        sd_hf[p + 'ln_1.weight'] = torch.ones(C) + torch.randn(C) * 0.05
+        sd_hf[p + 'ln_1.bias'] = torch.randn(C) * 0.02
+        sd_hf[p + 'attn.c_attn.weight'] = torch.randn(C, 3 * C) * 0.05
+        sd_hf[p + 'attn.c_attn.bias'] = torch.randn(3 * C) * 0.02
+        sd_hf[p + 'attn.c_proj.weight'] = torch.randn(C, C) * 0.05
+        sd_hf[p + 'attn.c_proj.bias'] = torch.randn(C) * 0.02
+        sd_hf[p + 'attn.bias'] = torch.tril(torch.ones(T, T)).view(1, 1, T, T)
+        sd_hf[p + 'attn.masked_bias'] = torch.tensor(-1e4)
+        sd_hf[p + 'ln_2.weight'] = torch.ones(C) + torch.randn(C) * 0.05
+        sd_hf[p + 'ln_2.bias'] = torch.randn(C) * 0.02
+        sd_hf[p + 'mlp.c_fc.weight'] = torch.randn(C, 4 * C) * 0.05
+        sd_hf[p + 'mlp.c_fc.bias'] = torch.randn(4 * C) * 0.02
+        sd_hf[p + 'mlp.c_proj.weight'] = torch.randn(4 * C, C) * 0.05
+        sd_hf[p + 'mlp.c_proj.bias'] = torch.randn(C) * 0.02
+    return sd_hf
+
+def hf_conv1d_forward(sd_hf, config, idx):
+    B, T = idx.size()
+    C, nh = config.n_embd, config.n_head
+    pos = torch.arange(0, T, dtype=torch.long, device=idx.device)
+    x = sd_hf['transformer.wte.weight'][idx] + sd_hf['transformer.wpe.weight'][pos]
+    for i in range(config.n_layer):
+        p = f'transformer.h.{i}.'
+        h = F.layer_norm(x, (C,), sd_hf[p + 'ln_1.weight'], sd_hf[p + 'ln_1.bias'])
+        qkv = h @ sd_hf[p + 'attn.c_attn.weight'] + sd_hf[p + 'attn.c_attn.bias']
+        q, k, v = qkv.split(C, dim=2)
+        k = k.view(B, T, nh, C // nh).transpose(1, 2)
+        q = q.view(B, T, nh, C // nh).transpose(1, 2)
+        v = v.view(B, T, nh, C // nh).transpose(1, 2)
+        y = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+        y = y.transpose(1, 2).contiguous().view(B, T, C)
+        y = y @ sd_hf[p + 'attn.c_proj.weight'] + sd_hf[p + 'attn.c_proj.bias']
+        x = x + y
+        h = F.layer_norm(x, (C,), sd_hf[p + 'ln_2.weight'], sd_hf[p + 'ln_2.bias'])
+        h = h @ sd_hf[p + 'mlp.c_fc.weight'] + sd_hf[p + 'mlp.c_fc.bias']
+        h = F.gelu(h, approximate='tanh')
+        h = h @ sd_hf[p + 'mlp.c_proj.weight'] + sd_hf[p + 'mlp.c_proj.bias']
+        x = x + h
+    x = F.layer_norm(x, (C,), sd_hf['transformer.ln_f.weight'], sd_hf['transformer.ln_f.bias'])
+    return x @ sd_hf['lm_head.weight'].t()
+
+cfg_hf = GPTConfig(block_size=16, vocab_size=64, n_layer=2, n_head=2, n_embd=32)
+sd_hf = make_fake_hf_sd(cfg_hf)''',
+  box=cut(H1_CODE, H1_ANS, H1_M),
+  blanks=[(H1_M, H1_ANS)],
+  hint='Check <code>any(k.endswith(w) for w in transposed)</code>. For Conv1D keys assert <code>sd_hf[k].shape[::-1] == sd[k].shape</code> and call <code>sd[k].copy_(sd_hf[k].t())</code> inside <code>with torch.no_grad():</code>.',
+  holes='''    transposed = ['attn.c_attn.weight', '____', 'mlp.c_fc.weight', '____']
+    for k in sd_keys_hf:
+        if any(k.endswith(w) for w in transposed):
+            assert sd_hf[k].shape[____] == sd[k].shape
+            with torch.no_grad():
+                sd[k].copy_(sd_hf[k].____())
+        else:
+            assert sd_hf[k].shape == sd[k].shape
+            with torch.no_grad():
+                sd[k].copy_(sd_hf[k])''',
+  checks='''
+torch.manual_seed(7)
+_m = GPT.from_pretrained(cfg_hf, sd_hf)
+_sd = _m.state_dict()
+_idx = torch.randint(0, cfg_hf.vocab_size, (2, 12))
+with torch.no_grad():
+    _logits, _ = _m(_idx)
+    _ref_logits = hf_conv1d_forward(sd_hf, cfg_hf, _idx)
+_t_keys = ['transformer.h.0.attn.c_attn.weight', 'transformer.h.0.attn.c_proj.weight',
+           'transformer.h.1.mlp.c_fc.weight', 'transformer.h.1.mlp.c_proj.weight']
+_bad_hf = dict(sd_hf)
+_bad_hf['transformer.h.0.attn.c_attn.weight'] = torch.zeros(1, 1)
+_bad_raised = False
+try:
+    GPT.from_pretrained(cfg_hf, _bad_hf)
+except AssertionError:
+    _bad_raised = True
+_chk('all four Conv1D weight groups are transposed copies of sd_hf', lambda: all(torch.allclose(_sd[k], sd_hf[k].t()) for k in _t_keys))
+_chk('non-transposed weights (wte, wpe, ln_f) match sd_hf exactly', lambda: torch.allclose(_sd['transformer.wte.weight'], sd_hf['transformer.wte.weight']) and torch.allclose(_sd['transformer.wpe.weight'], sd_hf['transformer.wpe.weight']) and torch.allclose(_sd['transformer.ln_f.weight'], sd_hf['transformer.ln_f.weight']))
+_chk('forward logits match HF Conv1D reference identically (atol=1e-5)', lambda: torch.allclose(_logits, _ref_logits, atol=1e-5))
+_chk('shape mismatch in sd_hf raises AssertionError', lambda: _bad_raised)
+''')
+
+H2_A1 = '''    npt = np.load(filename)
+    npt = npt.astype(np.int32)
+    ptt = torch.tensor(npt, dtype=torch.long)
+    return ptt'''
+H2_A2 = '''        self.current_position += B * T * self.num_processes
+        if self.current_position + (B * T * self.num_processes + 1) > len(self.tokens):
+            self.current_shard = (self.current_shard + 1) % len(self.shards)
+            self.tokens = load_tokens(self.shards[self.current_shard])
+            self.current_position = B * T * self.process_rank'''
+H2_M1 = '    # your code: load uint16 .npy file, cast to int32, and return a torch.long tensor\n    pass'
+H2_M2 = '        # your code: stride by B * T * num_processes and roll over to the next shard when out of bounds\n        pass'
+H2_CODE = '''def load_tokens(filename):
+''' + H2_A1 + '''
+
+class DataLoaderLite:
+    def __init__(self, B, T, process_rank, num_processes, shard_dir, split):
+        self.B = B
+        self.T = T
+        self.process_rank = process_rank
+        self.num_processes = num_processes
+        assert split in {'train', 'val'}
+        shards = sorted([os.path.join(shard_dir, s) for s in os.listdir(shard_dir) if split in s])
+        self.shards = shards
+        assert len(shards) > 0, f"no shards found for split {split}"
+        self.reset()
+
+    def reset(self):
+        self.current_shard = 0
+        self.tokens = load_tokens(self.shards[self.current_shard])
+        self.current_position = self.B * self.T * self.process_rank
+
+    def next_batch(self):
+        B, T = self.B, self.T
+        buf = self.tokens[self.current_position : self.current_position + B * T + 1]
+        x = (buf[:-1]).view(B, T)
+        y = (buf[1:]).view(B, T)
+''' + H2_A2 + '''
+        return x, y
+'''
+V.step(kind='mac', id='h2', part='H', at='3:11:20', title='Sharded FineWeb-Edu DataLoaderLite with multi-rank stride',
+  say='FineWeb-Edu shards are saved as <code>uint16</code> NumPy arrays. Implement <code>load_tokens</code> to read a <code>.npy</code> shard into a <code>torch.long</code> tensor (casting via <code>np.int32</code> so tokens above 32767 stay unsigned), then advance <code>current_position</code> by <code>B * T * self.num_processes</code> and roll over to <code>(current_shard + 1) % len(shards)</code> when the next step would run past the shard.',
+  given='import os\nimport numpy as np\nimport torch',
+  box=cut(cut(H2_CODE, H2_A1, H2_M1), H2_A2, H2_M2),
+  blanks=[(H2_M1, H2_A1), (H2_M2, H2_A2)],
+  hint='Use <code>np.load(filename).astype(np.int32)</code> then <code>torch.tensor(..., dtype=torch.long)</code>. On rollover, reset <code>self.current_position = B * T * self.process_rank</code>.',
+  holes='''    npt = np.load(filename)
+    npt = npt.astype(np.____)
+    ptt = torch.tensor(npt, dtype=torch.____)
+    return ptt
+        self.current_position += B * T * self.____
+        if self.current_position + (B * T * self.num_processes + 1) > len(self.tokens):
+            self.current_shard = (self.current_shard + 1) % len(self.____)
+            self.tokens = load_tokens(self.shards[self.current_shard])
+            self.current_position = B * T * self.____''',
+  checks='''
+import tempfile as _tf
+with _tf.TemporaryDirectory() as _td:
+    _s0 = os.path.join(_td, 'edufineweb_train_000001.npy')
+    _s1 = os.path.join(_td, 'edufineweb_train_000002.npy')
+    _sv = os.path.join(_td, 'edufineweb_val_000000.npy')
+    np.save(_s0, np.arange(0, 85, dtype=np.uint16))
+    np.save(_s1, np.arange(50000, 50085, dtype=np.uint16))
+    np.save(_sv, np.arange(2000, 2085, dtype=np.uint16))
+    _t1 = load_tokens(_s1)
+    _r0 = DataLoaderLite(B=2, T=8, process_rank=0, num_processes=2, shard_dir=_td, split='train')
+    _r1 = DataLoaderLite(B=2, T=8, process_rank=1, num_processes=2, shard_dir=_td, split='train')
+    _x0_a, _y0_a = _r0.next_batch()
+    _x1_a, _y1_a = _r1.next_batch()
+    _x0_b, _ = _r0.next_batch()
+    _x1_b, _ = _r1.next_batch()
+    _shard_after_roll = (_r0.current_shard, _r1.current_shard, _r0.current_position, _r1.current_position)
+    _x0_c, _ = _r0.next_batch()
+    _x1_c, _ = _r1.next_batch()
+    _r0.next_batch()
+    _r1.next_batch()
+    _shard_after_wrap = (_r0.current_shard, _r1.current_shard, _r0.current_position, _r1.current_position)
+    _val = DataLoaderLite(B=2, T=8, process_rank=0, num_processes=1, shard_dir=_td, split='val')
+    _xv, _ = _val.next_batch()
+_chk('load_tokens converts uint16 shard to 1D torch.long without sign overflow (>32767)', lambda: _t1.dtype == torch.long and _t1.shape == (85,) and int(_t1[0].item()) == 50000 and int(_t1[-1].item()) == 50084)
+_chk('rank 0 and rank 1 read disjoint slices and stride by B * T * num_processes', lambda: int(_x0_a[0, 0]) == 0 and int(_y0_a[0, 0]) == 1 and int(_x1_a[0, 0]) == 16 and int(_x0_b[0, 0]) == 32 and int(_x1_b[0, 0]) == 48)
+_chk('shard rollover moves both ranks to shard 1 and resets position to B * T * process_rank', lambda: _shard_after_roll == (1, 1, 0, 16) and int(_x0_c[0, 0]) == 50000 and int(_x1_c[0, 0]) == 50016)
+_chk('second rollover wraps cleanly back to shard 0 and val split isolates val shards', lambda: _shard_after_wrap == (0, 0, 0, 16) and len(_val.shards) == 1 and int(_xv[0, 0]) == 2000)
+''')
+
+H3_A1 = '''model.eval()
+val_loader.reset()
+with torch.no_grad():
+    val_loss_accum = 0.0
+    for _ in range(val_loss_steps):
+        x, y = val_loader.next_batch()
+        logits, loss = model(x, y)
+        loss = loss / val_loss_steps
+        val_loss_accum += loss.detach()'''
+H3_A2 = '''if ddp:
+    dist.all_reduce(val_loss_accum, op=dist.ReduceOp.AVG)'''
+H3_M1 = '# your code: switch model to eval, reset val_loader, and average loss over val_loss_steps inside torch.no_grad()'
+H3_M2 = '# your code: if ddp, average val_loss_accum across ranks with dist.all_reduce'
+H3_CODE = H3_A1 + '\n' + H3_A2 + '\n'
+V.step(kind='mac', id='h3', part='H', at='3:25:15', title='Validation loss evaluation loop with DDP all_reduce',
+  say='Every few hundred steps, evaluate the held-out validation split cleanly: call <code>model.eval()</code> and <code>val_loader.reset()</code>, average the loss across <code>val_loss_steps</code> batches inside <code>torch.no_grad()</code>, and call <code>dist.all_reduce(val_loss_accum, op=dist.ReduceOp.AVG)</code> when <code>ddp</code> is enabled.',
+  given=MODEL5 + '''
+class _TinyValLoader:
+    def __init__(self, B, T, vocab_size):
+        torch.manual_seed(99)
+        self.B, self.T = B, T
+        self.tokens = torch.randint(0, vocab_size, (B * T * 12 + 1,))
+        self.current_position = B * T * 4  # intentionally offset to verify reset()
+        self.reset_calls = 0
+
+    def reset(self):
+        self.current_position = 0
+        self.reset_calls += 1
+
+    def next_batch(self):
+        B, T = self.B, self.T
+        buf = self.tokens[self.current_position : self.current_position + B * T + 1]
+        x = buf[:-1].view(B, T)
+        y = buf[1:].view(B, T)
+        self.current_position += B * T
+        return x, y
+
+class _MockReduceOp:
+    AVG = "AVG"
+
+class _MockDist:
+    ReduceOp = _MockReduceOp
+    def __init__(self):
+        self.calls = []
+    def all_reduce(self, tensor, op=None):
+        self.calls.append(("all_reduce", op))
+        tensor.mul_(0.5)
+
+dist = _MockDist()
+ddp = True
+torch.manual_seed(1337)
+_cfg = GPTConfig(block_size=16, vocab_size=64, n_layer=2, n_head=2, n_embd=32)
+model = GPT(_cfg)
+model.train()
+val_loader = _TinyValLoader(B=2, T=16, vocab_size=64)
+val_loss_steps = 4
+grad_flags = []
+train_flags = []
+def _record_eval(mod, inp, out):
+    grad_flags.append(torch.is_grad_enabled())
+    train_flags.append(model.training)
+model.lm_head.register_forward_hook(_record_eval)''',
+  box=cut(cut(H3_CODE, H3_A1, H3_M1), H3_A2, H3_M2),
+  blanks=[(H3_M1, H3_A1), (H3_M2, H3_A2)],
+  hint='Call <code>model.eval()</code> and <code>val_loader.reset()</code> before opening <code>with torch.no_grad():</code>. Divide each batch loss by <code>val_loss_steps</code> and accumulate <code>loss.detach()</code>, then reduce with <code>op=dist.ReduceOp.AVG</code>.',
+  holes='''model.____()
+val_loader.____()
+with torch.____():
+    val_loss_accum = 0.0
+    for _ in range(val_loss_steps):
+        x, y = val_loader.next_batch()
+        logits, loss = model(x, y)
+        loss = loss / ____
+        val_loss_accum += loss.detach()
+if ddp:
+    dist.____(val_loss_accum, op=dist.ReduceOp.____)''',
+  checks='''
+_user_grad_flags = list(grad_flags)
+_user_train_flags = list(train_flags)
+with torch.no_grad():
+    _ref_sum = 0.0
+    for _i in range(val_loss_steps):
+        _p = _i * 2 * 16
+        _b = val_loader.tokens[_p : _p + 2 * 16 + 1]
+        _, _l = model(_b[:-1].view(2, 16), _b[1:].view(2, 16))
+        _ref_sum += _l.item() / val_loss_steps
+_chk('model ran in eval mode on all 4 validation batches', lambda: _user_train_flags == [False, False, False, False] and not model.training)
+_chk('torch.no_grad() was active on all 4 validation batches', lambda: _user_grad_flags == [False, False, False, False])
+_chk('val_loader.reset() was called before evaluating 4 batches', lambda: val_loader.reset_calls == 1 and val_loader.current_position == 4 * 2 * 16)
+_chk('dist.all_reduce averaged val_loss_accum once with ReduceOp.AVG', lambda: dist.calls == [("all_reduce", dist.ReduceOp.AVG)] and _close(float(val_loss_accum), _ref_sum * 0.5, 1e-5))
+''')
+
+H4_A1 = '''    shift_logits = (logits[..., :-1, :]).contiguous()
+    shift_tokens = (tokens[..., 1:]).contiguous()
+    flat_shift_logits = shift_logits.view(-1, shift_logits.size(-1))
+    flat_shift_tokens = shift_tokens.view(-1)
+    shift_losses = F.cross_entropy(flat_shift_logits, flat_shift_tokens, reduction='none')
+    shift_losses = shift_losses.view(tokens.size(0), -1)'''
+H4_A2 = '''    shift_mask = (mask[..., 1:]).contiguous()
+    masked_shift_losses = shift_losses * shift_mask
+    sum_loss = masked_shift_losses.sum(dim=1)
+    avg_loss = sum_loss / shift_mask.sum(dim=1)
+    pred_norm = avg_loss.argmin().item()'''
+H4_M1 = '    # your code: shift logits and tokens by 1, then compute per-token cross_entropy with reduction="none"\n    pass'
+H4_M2 = '    # your code: shift mask by 1, mask shift_losses, compute length-normalized avg_loss, and pick argmin()\n    pred_norm = None'
+H4_CODE = '''def get_most_likely_row(tokens, mask, logits):
+    # evaluate the autoregressive loss at all positions
+''' + H4_A1 + '''
+    # now get the average loss just for the completion region (where mask == 1), in each row
+''' + H4_A2 + '''
+    return pred_norm
+'''
+V.step(kind='mac', id='h4', part='H', at='3:38:10', title='HellaSwag zero-shot completion evaluation',
+  say='HellaSwag evaluates 4 candidate completions per prompt. Shift <code>logits[..., :-1, :]</code> against <code>tokens[..., 1:]</code>, compute per-token <code>F.cross_entropy(..., reduction="none")</code>, mask with <code>shift_mask = mask[..., 1:]</code> so only completion tokens count, and divide <code>sum_loss</code> by <code>shift_mask.sum(dim=1)</code> so shorter wrong answers cannot win by having fewer terms.',
+  given=HEAD,
+  box=cut(cut(H4_CODE, H4_A1, H4_M1), H4_A2, H4_M2),
+  blanks=[(H4_M1, H4_A1), (H4_M2, H4_A2)],
+  hint='Flatten <code>shift_logits</code> to <code>(-1, V)</code> and <code>shift_tokens</code> to <code>(-1,)</code> before <code>F.cross_entropy(..., reduction="none")</code>, reshape back to <code>(4, T - 1)</code>, multiply by <code>shift_mask</code>, then divide <code>sum_loss</code> by <code>shift_mask.sum(dim=1)</code>.',
+  holes='''    shift_logits = (logits[..., ____, :]).contiguous()
+    shift_tokens = (tokens[..., ____]).contiguous()
+    flat_shift_logits = shift_logits.view(-1, shift_logits.size(-1))
+    flat_shift_tokens = shift_tokens.view(-1)
+    shift_losses = F.cross_entropy(flat_shift_logits, flat_shift_tokens, reduction=____)
+    shift_losses = shift_losses.view(tokens.size(0), -1)
+    shift_mask = (mask[..., ____]).contiguous()
+    masked_shift_losses = shift_losses * ____
+    sum_loss = masked_shift_losses.sum(dim=1)
+    avg_loss = sum_loss / shift_mask.sum(dim=____)
+    pred_norm = avg_loss.____().item()''',
+  checks='''
+import json as _ab_json
+def _make_hs_suite():
+    g = torch.Generator().manual_seed(2024)
+    V = 32
+    suite = []
+    # 14 length-biased examples (correct answer is longer, 8-11 tokens, lower per-token NLL; distractors are short 2-3 tokens)
+    # 6 balanced examples (correct answer is short 3-4 tokens, distractors are longer)
+    for idx in range(20):
+        ctx_len = 4 + (idx % 3)
+        long_correct = idx < 14
+        label = idx % 4
+        if long_correct:
+            lens = [2 + ((idx + r) % 2) for r in range(4)]
+            lens[label] = 8 + (idx % 4)
+        else:
+            lens = [7 + ((idx + r) % 3) for r in range(4)]
+            lens[label] = 3 + (idx % 2)
+        T = ctx_len + max(lens)
+        tokens = torch.zeros((4, T), dtype=torch.long)
+        mask = torch.zeros((4, T), dtype=torch.long)
+        logits = torch.zeros((4, T, V), dtype=torch.float32)
+        ctx = torch.randint(0, V, (ctx_len,), generator=g)
+        for r in range(4):
+            tokens[r, :ctx_len] = ctx
+            comp = torch.randint(0, V, (lens[r],), generator=g)
+            tokens[r, ctx_len:ctx_len + lens[r]] = comp
+            mask[r, ctx_len:ctx_len + lens[r]] = 1
+            # Put misleading high loss in prompt prefix on the correct row (proves prompt mask == 0 is respected)
+            for t in range(ctx_len - 1):
+                tgt = int(tokens[r, t + 1].item())
+                logits[r, t, :] = 0.0
+                logits[r, t, tgt] = -4.0 if r == label else 3.0
+            # Set completion prediction logits at positions t = ctx_len - 1 .. ctx_len + lens[r] - 2
+            # (predicting tokens[r, t + 1] where mask[r, t + 1] == 1)
+            for k in range(lens[r]):
+                t = ctx_len - 1 + k
+                tgt = int(tokens[r, t + 1].item())
+                # First completion token (t == ctx_len - 1) is extra decisive to verify shift_mask = mask[..., 1:]
+                if r == label:
+                    boost = 4.5 if k == 0 else 2.8
+                else:
+                    boost = 0.4 if k == 0 else 1.2
+                logits[r, t, :] = 0.0
+                logits[r, t, tgt] = boost
+        suite.append((tokens, mask, logits, label, lens, long_correct))
+    return suite
+
+_suite = _make_hs_suite()
+_n_ex = len(_suite)
+_raw_hits = 0
+_norm_hits = 0
+_long_n = 0
+_long_raw_hits = 0
+_long_norm_hits = 0
+_raw_lens = []
+_norm_lens = []
+for _toks, _msk, _lgt, _lbl, _lens, _is_long in _suite:
+    _sl = F.cross_entropy(_lgt[..., :-1, :].contiguous().view(-1, _lgt.size(-1)), _toks[..., 1:].contiguous().view(-1), reduction='none').view(4, -1)
+    _sm = _msk[..., 1:].contiguous()
+    _pred_raw = (_sl * _sm).sum(dim=1).argmin().item()
+    _pred_norm = get_most_likely_row(_toks, _msk, _lgt)
+    _raw_hits += int(_pred_raw == _lbl)
+    _norm_hits += int(_pred_norm == _lbl)
+    if _is_long:
+        _long_n += 1
+        _long_raw_hits += int(_pred_raw == _lbl)
+        _long_norm_hits += int(_pred_norm == _lbl)
+    _raw_lens.append(_lens[_pred_raw])
+    if isinstance(_pred_norm, int) and 0 <= _pred_norm < 4:
+        _norm_lens.append(_lens[_pred_norm])
+_acc_raw = _raw_hits / _n_ex
+_acc_norm = _norm_hits / _n_ex
+_long_raw = _long_raw_hits / _long_n
+_long_norm = _long_norm_hits / _long_n
+_len_raw = sum(_raw_lens) / len(_raw_lens)
+_len_norm = sum(_norm_lens) / len(_norm_lens) if _norm_lens else 0.0
+_chk('get_most_likely_row returns an int row index in 0..3', lambda: len(_norm_lens) == _n_ex)
+_chk('length-normalized avg_loss reaches 100% accuracy (20/20) across all 4-choice examples', lambda: _norm_hits == _n_ex)
+_chk('raw unnormalized sum_loss suffers length bias (< 50% accuracy vs 100% normalized)', lambda: _acc_raw < 0.5 and _acc_norm > _acc_raw + 0.5)
+_chk('prompt-region noise and boundary shift are handled accurately (long-answer win rate 100%)', lambda: _long_norm == 1.0 and _long_raw == 0.0)
+if all(_c[1] for _c in _out):
+    print("@@ABLATION@@" + _ab_json.dumps({
+        "title": "HellaSwag: raw sum_loss vs length-normalized avg_loss",
+        "subtitle": f"{_n_ex} 4-choice completions with varying lengths (2-11 tokens)",
+        "metrics": [
+            {"label": "4-choice accuracy", "broken": round(_acc_raw * 100.0, 1), "fixed": round(_acc_norm * 100.0, 1), "unit": "%", "better": "high", "broken_label": "Raw sum_loss", "fixed_label": "Normalized avg_loss", "delta": f"+{(_acc_norm - _acc_raw) * 100.0:.0f} pp"},
+            {"label": "Long-answer win rate", "broken": round(_long_raw * 100.0, 1), "fixed": round(_long_norm * 100.0, 1), "unit": "%", "better": "high", "broken_label": "Raw sum_loss", "fixed_label": "Normalized avg_loss"},
+            {"label": "Mean chosen length", "broken": round(_len_raw, 1), "fixed": round(_len_norm, 1), "unit": "tok", "better": "note", "broken_label": "Raw sum_loss", "fixed_label": "Normalized avg_loss"},
+        ],
+        "note": "Raw sum_loss penalizes longer completions (more positive NLL terms); dividing by shift_mask.sum(dim=1) removes length bias.",
+    }, allow_nan=False))
+''')
+
+H5_ANS = '''    ddp = int(env.get('RANK', -1)) != -1
+    if ddp:
+        ddp_rank = int(env['RANK'])
+        ddp_local_rank = int(env['LOCAL_RANK'])
+        ddp_world_size = int(env['WORLD_SIZE'])
+        device = f'cuda:{ddp_local_rank}'
+        master_process = ddp_rank == 0
+    else:
+        ddp_rank = 0
+        ddp_local_rank = 0
+        ddp_world_size = 1
+        master_process = True
+        device = 'cpu'
+    assert total_batch_size % (B * T * ddp_world_size) == 0, "total_batch_size must be divisible by B * T * ddp_world_size"
+    grad_accum_steps = total_batch_size // (B * T * ddp_world_size)
+    return {
+        'ddp': ddp,
+        'ddp_rank': ddp_rank,
+        'ddp_local_rank': ddp_local_rank,
+        'ddp_world_size': ddp_world_size,
+        'device': device,
+        'master_process': master_process,
+        'grad_accum_steps': grad_accum_steps,
+    }'''
+H5_M = '    # your code: detect RANK/LOCAL_RANK/WORLD_SIZE, compute master_process, assert divisibility, and return grad_accum_steps\n    pass'
+H5_CODE = '''def setup_ddp_config(env, total_batch_size=524288, B=16, T=1024):
+''' + H5_ANS + '\n'
+V.step(kind='mac', id='h5', part='H', at='2:50:10', title='torchrun DDP environment setup',
+  say='When launched with <code>torchrun --standalone --nproc_per_node=8 train_gpt2.py</code>, PyTorch sets <code>RANK</code>, <code>LOCAL_RANK</code>, and <code>WORLD_SIZE</code> in <code>os.environ</code>. Parse them from <code>env</code> (falling back to single-process CPU when <code>RANK</code> is absent), set <code>master_process = ddp_rank == 0</code>, assert <code>total_batch_size % (B * T * ddp_world_size) == 0</code>, and compute <code>grad_accum_steps</code>.',
+  given='import os',
+  box=cut(H5_CODE, H5_ANS, H5_M),
+  blanks=[(H5_M, H5_ANS)],
+  hint='Check <code>ddp = int(env.get("RANK", -1)) != -1</code>. Under DDP, set <code>device = f"cuda:{ddp_local_rank}"</code>; otherwise <code>ddp_world_size = 1</code>, <code>master_process = True</code>, and <code>device = "cpu"</code>. Divide <code>total_batch_size // (B * T * ddp_world_size)</code>.',
+  holes='''    ddp = int(env.get('____', -1)) != -1
+    if ddp:
+        ddp_rank = int(env['RANK'])
+        ddp_local_rank = int(env['____'])
+        ddp_world_size = int(env['____'])
+        device = f'cuda:{ddp_local_rank}'
+        master_process = ddp_rank == ____
+    else:
+        ddp_rank = 0
+        ddp_local_rank = 0
+        ddp_world_size = 1
+        master_process = True
+        device = 'cpu'
+    assert total_batch_size % (B * T * ____) == 0
+    grad_accum_steps = total_batch_size // (B * T * ____)
+    return {
+        'ddp': ddp,
+        'ddp_rank': ddp_rank,
+        'ddp_local_rank': ddp_local_rank,
+        'ddp_world_size': ddp_world_size,
+        'device': device,
+        'master_process': master_process,
+        'grad_accum_steps': grad_accum_steps,
+    }''',
+  checks='''
+_single = setup_ddp_config({}, total_batch_size=524288, B=16, T=1024)
+_rank0 = setup_ddp_config({'RANK': '0', 'LOCAL_RANK': '0', 'WORLD_SIZE': '8'}, total_batch_size=524288, B=16, T=1024)
+_rank3 = setup_ddp_config({'RANK': '3', 'LOCAL_RANK': '3', 'WORLD_SIZE': '8'}, total_batch_size=524288, B=16, T=1024)
+_bad_div = False
+try:
+    setup_ddp_config({'RANK': '0', 'LOCAL_RANK': '0', 'WORLD_SIZE': '8'}, total_batch_size=500000, B=16, T=1024)
+except AssertionError:
+    _bad_div = True
+_chk('single-process fallback sets ddp=False, world_size=1, master=True, grad_accum_steps=32', lambda: _single == {'ddp': False, 'ddp_rank': 0, 'ddp_local_rank': 0, 'ddp_world_size': 1, 'device': 'cpu', 'master_process': True, 'grad_accum_steps': 32})
+_chk('8-GPU rank 0 sets ddp=True, cuda:0, master=True, grad_accum_steps=4', lambda: _rank0 == {'ddp': True, 'ddp_rank': 0, 'ddp_local_rank': 0, 'ddp_world_size': 8, 'device': 'cuda:0', 'master_process': True, 'grad_accum_steps': 4})
+_chk('8-GPU rank 3 sets cuda:3, master=False, grad_accum_steps=4', lambda: _rank3 == {'ddp': True, 'ddp_rank': 3, 'ddp_local_rank': 3, 'ddp_world_size': 8, 'device': 'cuda:3', 'master_process': False, 'grad_accum_steps': 4})
+_chk('indivisible total_batch_size raises AssertionError', lambda: _bad_div)
+''')
+
+# ---------- Part I: checkpointing & Stage 2 GPT-2 (124M) launch ----------
+I1_A1 = '''    checkpoint = {
+        'model': model.state_dict(),
+        'config': model.config,
+        'step': step,
+        'val_loss': val_loss,
+        'optimizer': optimizer.state_dict(),
+    }
+    torch.save(checkpoint, path)'''
+I1_A2 = '''    checkpoint = torch.load(path, map_location='cpu', weights_only=False)
+    model.load_state_dict(checkpoint['model'])
+    optimizer.load_state_dict(checkpoint['optimizer'])
+    return checkpoint['step'], checkpoint['val_loss'], checkpoint['config']'''
+I1_M1 = '    # your code: pack model, config, step, val_loss, and optimizer state into a dict and torch.save it\n    pass'
+I1_M2 = '    # your code: torch.load the checkpoint (weights_only=False), restore model and optimizer, and return (step, val_loss, config)\n    pass'
+I1_CODE = '''def save_checkpoint(path, model, optimizer, step, val_loss):
+''' + I1_A1 + '''
+
+def load_checkpoint(path, model, optimizer):
+''' + I1_A2 + '\n'
+V.step(kind='mac', id='i1', part='I', at='3:52:00', title='Checkpoint save and resume for long cloud runs',
+  say='Long cloud training runs must survive disconnects without losing AdamW momentum. Save <code>model.state_dict()</code>, <code>model.config</code>, <code>step</code>, <code>val_loss</code>, and <code>optimizer.state_dict()</code> with <code>torch.save</code>, then restore both weights and optimizer moments with <code>torch.load(..., map_location="cpu", weights_only=False)</code> so continuation loss is bit-identical. When you are ready to launch the real 124M GPT-2 model on FineWeb-Edu, run <code>scripts/verify_stage2_gpt2_colab.py</code> on a Colab L4 or A100 GPU.',
+  given=MODEL5 + '\nimport os\nimport tempfile',
+  box=cut(cut(I1_CODE, I1_A1, I1_M1), I1_A2, I1_M2),
+  blanks=[(I1_M1, I1_A1), (I1_M2, I1_A2)],
+  hint='Store keys <code>"model"</code>, <code>"config"</code>, <code>"step"</code>, <code>"val_loss"</code>, and <code>"optimizer"</code>. In <code>load_checkpoint</code>, call both <code>model.load_state_dict</code> and <code>optimizer.load_state_dict</code>.',
+  holes='''    checkpoint = {
+        'model': model.____(),
+        'config': model.____,
+        'step': step,
+        'val_loss': val_loss,
+        'optimizer': optimizer.____(),
+    }
+    torch.____(checkpoint, path)
+    checkpoint = torch.____(path, map_location='cpu', weights_only=False)
+    model.____(checkpoint['model'])
+    optimizer.____(checkpoint['optimizer'])
+    return checkpoint['step'], checkpoint['val_loss'], checkpoint['config']''',
+  checks='''
+_cfg = GPTConfig(block_size=8, vocab_size=64, n_layer=2, n_head=2, n_embd=16)
+torch.manual_seed(0)
+_batches = [(torch.randint(0, 64, (2, 8)), torch.randint(0, 64, (2, 8))) for _ in range(5)]
+torch.manual_seed(11)
+_m1 = GPT(_cfg)
+_opt1 = torch.optim.AdamW(_m1.parameters(), lr=1e-3, betas=(0.9, 0.95), eps=1e-8)
+for _bx, _by in _batches[:3]:
+    _opt1.zero_grad()
+    _, _loss = _m1(_bx, _by)
+    _loss.backward()
+    _opt1.step()
+
+with tempfile.TemporaryDirectory() as _td:
+    _ckpt_path = os.path.join(_td, 'model_00003.pt')
+    save_checkpoint(_ckpt_path, _m1, _opt1, step=3, val_loss=4.125)
+    _file_exists = os.path.isfile(_ckpt_path)
+    _raw = torch.load(_ckpt_path, map_location='cpu', weights_only=False) if _file_exists else {}
+
+    # Continue original run for 2 more steps
+    _ref_losses = []
+    for _bx, _by in _batches[3:]:
+        _opt1.zero_grad()
+        _, _loss = _m1(_bx, _by)
+        _ref_losses.append(_loss.item())
+        _loss.backward()
+        _opt1.step()
+
+    # Restore into a differently initialized model + fresh optimizer and continue for 2 steps
+    torch.manual_seed(999)
+    _m2 = GPT(_cfg)
+    _opt2 = torch.optim.AdamW(_m2.parameters(), lr=1e-3, betas=(0.9, 0.95), eps=1e-8)
+    _ret = load_checkpoint(_ckpt_path, _m2, _opt2) if _file_exists else None
+    _res_losses = []
+    if _ret is not None:
+        for _bx, _by in _batches[3:]:
+            _opt2.zero_grad()
+            _, _loss = _m2(_bx, _by)
+            _res_losses.append(_loss.item())
+            _loss.backward()
+            _opt2.step()
+
+    # Control: restoring weights WITHOUT optimizer state diverges on step 4
+    torch.manual_seed(999)
+    _m_noopt = GPT(_cfg)
+    _opt_noopt = torch.optim.AdamW(_m_noopt.parameters(), lr=1e-3, betas=(0.9, 0.95), eps=1e-8)
+    _noopt_l4 = None
+    if _file_exists and 'model' in _raw:
+        _m_noopt.load_state_dict(_raw['model'])
+        for _bx, _by in _batches[3:]:
+            _opt_noopt.zero_grad()
+            _, _loss = _m_noopt(_bx, _by)
+            _noopt_l4 = _loss.item()
+            _loss.backward()
+            _opt_noopt.step()
+
+_chk('checkpoint file exists with model, config, step, val_loss, and optimizer keys', lambda: _file_exists and set(_raw.keys()) >= {'model', 'config', 'step', 'val_loss', 'optimizer'})
+_chk('load_checkpoint returns saved (step, val_loss, config)', lambda: _ret == (3, 4.125, _cfg))
+_chk('restored model matches continuation step 3 loss bit-identically', lambda: len(_res_losses) == 2 and _res_losses[0] == _ref_losses[0])
+_chk('restored optimizer state matches step 4 loss bit-identically (unlike fresh AdamW)', lambda: len(_res_losses) == 2 and _res_losses[1] == _ref_losses[1] and _noopt_l4 != _ref_losses[1])
 ''')
 

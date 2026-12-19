@@ -56,14 +56,16 @@ def _load_step_catalog() -> list[dict[str, Any]]:
         sys.path.insert(0, str(STEPS_DIR))
     sig = tuple(
         (n, (STEPS_DIR / f'v{n:02d}.py').stat().st_mtime_ns)
-        for n in range(1, 10)
+        for n in range(1, 11)
         if (STEPS_DIR / f'v{n:02d}.py').is_file()
     )
     if _STEPS_CACHE['sig'] == sig and _STEPS_CACHE['videos'] is not None:
         return _STEPS_CACHE['videos']
 
     out: list[dict[str, Any]] = []
-    for n in range(1, 10):
+    for n in range(1, 11):
+        if not (STEPS_DIR / f'v{n:02d}.py').is_file():
+            continue
         mod_name = f'v{n:02d}'
         mod = importlib.reload(sys.modules[mod_name]) if mod_name in sys.modules else importlib.import_module(mod_name)
         vdata = mod.V.data()
@@ -128,12 +130,65 @@ def load_decisions(store) -> dict[str, Any]:
         return {}
 
 
+def _parse_drill_payload(choice: str, note: str) -> dict[str, int] | None:
+    payload: dict[str, Any] = {}
+    if note.startswith('{'):
+        try:
+            parsed = json.loads(note)
+            if isinstance(parsed, dict):
+                payload = parsed
+        except Exception:
+            payload = {}
+    score = payload.get('score')
+    elapsed = payload.get('elapsed')
+    par = payload.get('par')
+    blob = f'{choice} {note}'
+    if score is None:
+        m = re.search(r'(?:score\s*[=:]\s*|^)(\d)(?:\s*/\s*5)?\b', blob)
+        if m:
+            score = int(m.group(1))
+    if elapsed is None:
+        m = re.search(r'elapsed\s*[=:]\s*(\d+)', blob)
+        if m:
+            elapsed = int(m.group(1))
+    if par is None:
+        m = re.search(r'par\s*[=:]\s*(\d+)', blob)
+        if m:
+            par = int(m.group(1))
+    if score is None:
+        return None
+    return {
+        'score': max(0, min(5, int(score))),
+        'elapsed': max(0, int(elapsed or 0)),
+        'par': max(0, int(par or 0)),
+    }
+
+
+def load_drill_state(decisions: dict[str, Any] | None) -> dict[str, Any]:
+    if not isinstance(decisions, dict):
+        return {'pbs': {}, 'history': []}
+    raw_pbs = decisions.get('drill_pbs')
+    pbs: dict[str, int] = {}
+    if isinstance(raw_pbs, dict):
+        for k, v in raw_pbs.items():
+            try:
+                iv = int(v)
+                if iv > 0:
+                    pbs[str(k)] = iv
+            except Exception:
+                pass
+    raw_hist = decisions.get('drill_history')
+    history = [x for x in raw_hist if isinstance(x, dict)][-50:] if isinstance(raw_hist, list) else []
+    return {'pbs': pbs, 'history': history}
+
+
 def save_decision(store, decision_id: str, choice: str, note: str = '') -> dict[str, Any]:
     if not isinstance(decision_id, str) or not re.fullmatch(r'[a-z0-9_-]{2,48}', decision_id):
         raise ValueError(f'Invalid decision id: {decision_id!r}')
     if not isinstance(choice, str) or not choice.strip() or len(choice) > 120:
         raise ValueError('Decision choice must be 1..120 characters.')
     clean_note = str(note or '').strip()[:400]
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z')
     p = _decisions_path(store)
     lock_p = pathlib.Path(store.lock_path)
     with open(lock_p, 'a+') as lf:
@@ -143,8 +198,29 @@ def save_decision(store, decision_id: str, choice: str, note: str = '') -> dict[
             cur[decision_id] = {
                 'choice': choice.strip(),
                 'note': clean_note,
-                'at': datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z'),
+                'at': now_iso,
             }
+            if decision_id.startswith('drill_') and decision_id not in ('drill_pbs', 'drill_history'):
+                slug = decision_id[len('drill_'):]
+                parsed = _parse_drill_payload(choice.strip(), clean_note)
+                if slug and parsed is not None:
+                    pbs = cur.get('drill_pbs') if isinstance(cur.get('drill_pbs'), dict) else {}
+                    hist = cur.get('drill_history') if isinstance(cur.get('drill_history'), list) else []
+                    if parsed['score'] >= 5 and parsed['elapsed'] > 0:
+                        prev = pbs.get(slug)
+                        if prev is None or parsed['elapsed'] < int(prev):
+                            pbs[slug] = parsed['elapsed']
+                    hist.append(
+                        {
+                            'id': slug,
+                            'score': parsed['score'],
+                            'elapsed': parsed['elapsed'],
+                            'par': parsed['par'],
+                            'at': now_iso,
+                        }
+                    )
+                    cur['drill_pbs'] = pbs
+                    cur['drill_history'] = hist[-100:]
             p.parent.mkdir(parents=True, exist_ok=True)
             fd, tmp = tempfile.mkstemp(prefix='mc.', suffix='.tmp', dir=str(p.parent))
             try:
@@ -160,9 +236,12 @@ def save_decision(store, decision_id: str, choice: str, note: str = '') -> dict[
                 except OSError:
                     pass
                 raise
-            return {'ok': True, 'decisions': cur}
+            return {'ok': True, 'decisions': cur, 'drills': load_drill_state(cur)}
         finally:
             fcntl.flock(lf, fcntl.LOCK_UN)
+
+
+record_decision = save_decision
 
 
 def _read_siblings() -> dict[str, Any]:
@@ -253,29 +332,92 @@ def _read_siblings() -> dict[str, Any]:
     }
 
 
+MANIM_PHASE2_QUEUE: list[dict[str, Any]] = [
+    {
+        'id': 'v09_final',
+        'ch': 'v09',
+        'title': 'Phase 2 · V09 Final Hour (6)',
+        'count': 6,
+        'estCost': '~$0.07',
+        'estMib': '~24 MiB',
+        'note': 'from_pretrained, FineWeb shards, torchrun DDP, HellaSwag, checkpoint resume.',
+    },
+    {
+        'id': 'v10_e1_3',
+        'ch': 'v10',
+        'title': 'Phase 2 · V10 Eras 1–3 (22)',
+        'count': 22,
+        'estCost': '~$0.26',
+        'estMib': '~88 MiB',
+        'note': 'RoPE, ReLU², Muon Newton-Schulz, FlexAttention, Value Embeds, NorMuon, CWD.',
+    },
+    {
+        'id': 'v10_e4_5',
+        'ch': 'v10',
+        'title': 'Phase 2 · V10 Eras 4–5 (18)',
+        'count': 18,
+        'estCost': '~$0.22',
+        'estMib': '~72 MiB',
+        'note': 'Paired Heads, Bigram Sign Trick, MUDD, Learnable XSA, Canonical BPE, ANVIL2.',
+    },
+]
+
+
 def _read_manim() -> dict[str, Any]:
     pilots: list[dict[str, Any]] = []
+    by_ch_raw: dict[str, dict[str, Any]] = {}
+    total_bytes = 0
+    total_dur = 0.0
+
     if MANIM_DIR.is_dir():
-        for jp in sorted(MANIM_DIR.glob('*.json')):
+        cdn_manim_dir = DIST_DIR / 'cdn' / 'manim'
+        for jp in sorted(MANIM_DIR.glob('v*_*.json')):
             try:
                 d = json.loads(jp.read_text(encoding='utf-8'))
             except Exception:
                 continue
+            ch_match = re.match(r'^(v\d+)_', jp.stem)
+            ch_key = ch_match.group(1) if ch_match else 'other'
+            bsize = int(d.get('bytes') or 0)
+            if bsize <= 0:
+                for cand in (MANIM_DIR / f'{jp.stem}.mp4', cdn_manim_dir / f'{jp.stem}.mp4'):
+                    if cand.is_file():
+                        bsize = cand.stat().st_size
+                        break
+            dur = round(float(d.get('duration') or 0), 2)
+            total_bytes += bsize
+            total_dur += dur
+            bucket = by_ch_raw.setdefault(ch_key, {'count': 0, 'bytes': 0, 'durationSec': 0.0})
+            bucket['count'] += 1
+            bucket['bytes'] += bsize
+            bucket['durationSec'] += dur
             pilots.append(
                 {
                     'slug': jp.stem,
+                    'chapter': ch_key,
                     'step': d.get('step', ''),
                     'title': d.get('title', jp.stem),
-                    'duration': round(float(d.get('duration') or 0), 2),
+                    'duration': dur,
                     'width': d.get('width'),
                     'height': d.get('height'),
                     'fps': d.get('fps'),
-                    'bytes': d.get('bytes') or 0,
+                    'bytes': bsize,
                     'ttsEngine': d.get('ttsEngine', 'unknown'),
                     'beats': d.get('beats') or [],
                     'microbeats': d.get('microbeats') or [],
                 }
             )
+
+    by_chapter: dict[str, dict[str, Any]] = {}
+    for ch_key in sorted(by_ch_raw.keys()):
+        b = by_ch_raw[ch_key]
+        by_chapter[ch_key] = {
+            'count': b['count'],
+            'bytes': b['bytes'],
+            'mib': round(b['bytes'] / (1024 * 1024), 1),
+            'durationSec': round(b['durationSec'], 1),
+            'minutes': round(b['durationSec'] / 60.0, 1),
+        }
 
     qa_files: list[str] = []
     if QA_DIR.is_dir():
@@ -283,10 +425,21 @@ def _read_manim() -> dict[str, Any]:
 
     rc, out = _run_cmd(['pgrep', '-fl', 'manim_scenes/render.py|manim render'], timeout=1.5)
     procs = [ln for ln in out.splitlines() if ln.strip() and 'pgrep' not in ln] if rc == 0 else []
+    phase2_total = sum(int(item['count']) for item in MANIM_PHASE2_QUEUE)
     return {
         'rendering': bool(procs),
         'activeProcs': procs[:4],
         'pilots': pilots,
+        'summary': {
+            'total': len(pilots),
+            'totalBytes': total_bytes,
+            'totalMib': round(total_bytes / (1024 * 1024), 1),
+            'totalDurationSec': round(total_dur, 1),
+            'totalMinutes': round(total_dur / 60.0, 1),
+            'byChapter': by_chapter,
+            'phase2Queue': MANIM_PHASE2_QUEUE,
+            'phase2Total': phase2_total,
+        },
         'qaDir': str(QA_DIR),
         'qaFiles': qa_files,
     }
@@ -353,6 +506,262 @@ def _read_ml_wiki() -> dict[str, Any]:
     }
 
 
+_TRACK1_V10_MAP: dict[int, str] = {
+    2: 'v10:a1',
+    3: 'v10:a4',
+    5: 'v10:a2',
+    8: 'v10:a5',
+    9: 'v10:a3',
+    11: 'v10:a6',
+    12: 'v10:b1',
+    13: 'v10:b2',
+    14: 'v10:b3',
+    15: 'v10:b3',
+    16: 'v10:b4',
+    17: 'v10:b4',
+    18: 'v10:a3',
+    19: 'v10:b5',
+    20: 'v10:b6',
+    24: 'v10:c1',
+    26: 'v10:c2',
+    28: 'v10:c3',
+    31: 'v10:c4',
+    34: 'v10:c5',
+    38: 'v10:c6',
+    40: 'v10:c7',
+    41: 'v10:c8',
+    43: 'v10:c8',
+    46: 'v10:c8',
+    49: 'v10:d1',
+    50: 'v10:c8',
+    53: 'v10:d2',
+    54: 'v10:d3',
+    55: 'v10:d3',
+    58: 'v10:d4',
+    62: 'v10:d5',
+    73: 'v10:d6',
+    77: 'v10:d6',
+    80: 'v10:d7',
+    81: 'v10:e1',
+    82: 'v10:e2',
+    83: 'v10:d5',
+    84: 'v10:e3',
+    85: 'v10:e1',
+    86: 'v10:e2',
+    88: 'v10:e4',
+    89: 'v10:e3',
+    91: 'v10:e5',
+    92: 'v10:e6',
+}
+
+_TRACK1_CAT_OVERRIDE: dict[int, str] = {
+    1: 'arch',
+    2: 'arch',
+    5: 'arch',
+    8: 'arch',
+    9: 'arch',
+    11: 'arch',
+    14: 'arch',
+    15: 'arch',
+    17: 'arch',
+    18: 'arch',
+    20: 'attn',
+    21: 'opt',
+    26: 'attn',
+    30: 'arch',
+    32: 'sys',
+    34: 'arch',
+    40: 'arch',
+    45: 'arch',
+    51: 'sys',
+    53: 'arch',
+    54: 'arch',
+    55: 'arch',
+    62: 'arch',
+    63: 'arch',
+    64: 'arch',
+    65: 'arch',
+    68: 'arch',
+    70: 'arch',
+    72: 'opt',
+    73: 'arch',
+    74: 'attn',
+    77: 'arch',
+    80: 'opt',
+    81: 'arch',
+    83: 'arch',
+    85: 'arch',
+    88: 'arch',
+    91: 'attn',
+    92: 'opt',
+}
+
+
+def _strip_md_links(text: str) -> str:
+    cleaned = re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', text)
+    cleaned = cleaned.replace('\\_', '_')
+    return re.sub(r'\s+', ' ', cleaned).strip()
+
+
+def _parse_time_secs(text: str) -> float:
+    m = re.search(r'([0-9]+(?:\.[0-9]+)?)\s*(hour|hr|min|sec)', text, re.I)
+    if not m:
+        return 0.0
+    val = float(m.group(1))
+    unit = m.group(2).lower()
+    if unit.startswith('h'):
+        return round(val * 3600.0, 2)
+    if unit.startswith('m'):
+        return round(val * 60.0, 2)
+    return round(val, 2)
+
+
+def _classify_speedrun_record(desc: str, track: str, num: int, who: str = '') -> str:
+    if track == 't3':
+        return 'opt'
+    dl = desc.lower()
+    if track == 't1':
+        if num == 21 and ('new timing' in dl or 'latest torch' in dl):
+            return 'sys'
+        if num in _TRACK1_CAT_OVERRIDE:
+            return _TRACK1_CAT_OVERRIDE[num]
+    if any(k in dl for k in ('triton', 'fp8', 'bfloat16', 'bf16', 'torch', 'all-reduce', 'all_reduce', 'reduce_scatter', 'kernel', 'overlap', 'distributed', 'cuda', 're-timing', 'new timing', 'comms', 'cpu')):
+        if not any(k in dl for k in ('muon', 'adam', 'snoo', 'ema', 'anvil')):
+            return 'sys'
+    if any(k in dl for k in ('flexattention', 'flash attention', 'fa3', 'window', 'yarn', 'xsa', 'attention', 'attn', 'key offset', 'paired head', 'mask', 'eos')):
+        if 'value embed' not in dl and 'drop first mlp' not in dl:
+            return 'attn'
+    if any(k in dl for k in ('muon', 'adam', 'weight decay', 'cwd', 'polar express', 'batch size', 'lr ', 'cooldown', 'snoo', 'ema', 'anvil', 'optimizer', 'scalar', 'momentum')):
+        return 'opt'
+    if any(k in dl for k in ('triton', 'fp8', 'bf16', 'torch', 'kernel', 'all_reduce', 'reduce_scatter', 'distributed')):
+        return 'sys'
+    return 'arch'
+
+
+def _parse_md_table_rows(lines: list[str], start_idx: int) -> list[list[str]]:
+    rows: list[list[str]] = []
+    for raw in lines[start_idx:]:
+        s = raw.strip()
+        if not s or s.startswith('---') or s.startswith('##') or s.startswith('Notes:'):
+            if rows:
+                break
+            continue
+        if '|' not in s:
+            if rows:
+                break
+            continue
+        parts = [c.strip() for c in s.strip('|').split('|')]
+        if not parts or not re.match(r'^\d+$', parts[0]):
+            continue
+        rows.append(parts)
+    return rows
+
+
+def _parse_speedrun_records() -> dict[str, list[dict[str, Any]]]:
+    empty: dict[str, list[dict[str, Any]]] = {'t1': [], 't2': [], 't3': []}
+    if not MODDED_DIR.is_dir():
+        return empty
+
+    t1: list[dict[str, Any]] = []
+    t2: list[dict[str, Any]] = []
+    t3: list[dict[str, Any]] = []
+
+    main_readme = MODDED_DIR / 'README.md'
+    if main_readme.is_file():
+        try:
+            lines = main_readme.read_text(encoding='utf-8').splitlines()
+            table_starts = [
+                idx + 2
+                for idx, ln in enumerate(lines)
+                if ln.strip().startswith('| # | Record time |')
+            ]
+            for ti, start_idx in enumerate(table_starts[:2]):
+                track_key = 't1' if ti == 0 else 't2'
+                target_list = t1 if ti == 0 else t2
+                for cols in _parse_md_table_rows(lines, start_idx):
+                    if len(cols) < 6:
+                        continue
+                    num = int(cols[0])
+                    sec = _parse_time_secs(cols[1])
+                    desc = _strip_md_links(cols[2])
+                    date = cols[3].strip()
+                    log_col = cols[4]
+                    who_raw = cols[5]
+                    pr_m = re.search(r'/pull/(\d+)', log_col + ' ' + who_raw)
+                    pr_num = int(pr_m.group(1)) if pr_m else None
+                    log_m = re.search(r'\[log\]\(([^)]+)\)', log_col)
+                    log_path = log_m.group(1).strip() if log_m else None
+                    who = _strip_md_links(who_raw)
+                    if who.startswith('not a new record, just '):
+                        who = who[len('not a new record, just '):]
+                    cat = _classify_speedrun_record(desc, track_key, num, who)
+                    v10_step = None
+                    if track_key == 't1' and not (num == 21 and ('new timing' in desc.lower() or 'latest torch' in desc.lower())):
+                        v10_step = _TRACK1_V10_MAP.get(num)
+                    target_list.append(
+                        {
+                            'num': num,
+                            'sec': sec,
+                            'desc': desc,
+                            'date': date,
+                            'pr': pr_num,
+                            'who': who,
+                            'cat': cat,
+                            'v10': v10_step,
+                            'log': log_path,
+                        }
+                    )
+        except Exception:
+            pass
+
+    t3_readme = MODDED_DIR / 'records' / 'track_3_optimization' / 'README.md'
+    if t3_readme.is_file():
+        try:
+            lines = t3_readme.read_text(encoding='utf-8').splitlines()
+            start_idx = next(
+                (idx + 2 for idx, ln in enumerate(lines) if ln.strip().startswith('| # | Steps to 3.28 |')),
+                None,
+            )
+            if start_idx is not None:
+                for cols in _parse_md_table_rows(lines, start_idx):
+                    if len(cols) < 7:
+                        continue
+                    num = int(cols[0])
+                    steps_raw = cols[1]
+                    st_m = re.search(r'(\d+)', steps_raw.replace(',', ''))
+                    steps = int(st_m.group(1)) if st_m else 0
+                    is_rec = '(!)' in steps_raw
+                    evidence = cols[2].strip()
+                    desc = _strip_md_links(cols[3])
+                    date = cols[4].strip()
+                    log_col = cols[5]
+                    who_col = cols[6]
+                    pr_m = re.search(r'/pull/(\d+)', log_col + ' ' + who_col)
+                    pr_num = int(pr_m.group(1)) if pr_m else None
+                    log_m = re.search(r'\[log\]\(([^)]+)\)', log_col)
+                    log_path = f"records/track_3_optimization/{log_m.group(1).strip()}" if log_m else None
+                    who = re.sub(r'^PR\s+by\s+', '', _strip_md_links(who_col)).strip()
+                    t3.append(
+                        {
+                            'num': num,
+                            'steps': steps,
+                            'record': is_rec,
+                            'evidence': evidence,
+                            'desc': desc,
+                            'date': date,
+                            'pr': pr_num,
+                            'who': who,
+                            'cat': 'opt',
+                            'v10': None,
+                            'log': log_path,
+                        }
+                    )
+        except Exception:
+            pass
+
+    return {'t1': t1, 't2': t2, 't3': t3}
+
+
 def _read_speedrun() -> dict[str, Any]:
     _, head = _run_cmd(['git', 'log', '-1', '--oneline'], cwd=MODDED_DIR, timeout=2.0)
     _, gst = _run_cmd(['git', 'status', '-s'], cwd=MODDED_DIR, timeout=2.0)
@@ -362,11 +771,20 @@ def _read_speedrun() -> dict[str, Any]:
         exists = fp.is_file()
         lines = len(fp.read_text(encoding='utf-8').splitlines()) if exists else 0
         runners.append({'name': name, 'absPath': str(fp), 'exists': exists, 'lines': lines})
+    records = _parse_speedrun_records()
     return {
         'repoPath': str(MODDED_DIR),
         'head': head or 'unknown',
         'dirtyCount': len([ln for ln in gst.splitlines() if ln.strip()]),
         'runners': runners,
+        'records': records,
+        'counts': {
+            't1': len(records['t1']),
+            't2': len(records['t2']),
+            't3': len(records['t3']),
+            'total': len(records['t1']) + len(records['t2']) + len(records['t3']),
+            'v10Mapped': sum(1 for r in records['t1'] if r.get('v10')),
+        },
     }
 
 
@@ -671,7 +1089,7 @@ def _read_compute(store, all_docs: dict[str, Any], runner_mod=None, refresh_cola
             )
 
     # 3. Read all local M1 runs from data/docs/codealong__runs*.json
-    for n in range(1, 10):
+    for n in range(1, 11):
         rk = _doc_keys(n)['runs']
         rdoc = all_docs.get(rk)
         if not isinstance(rdoc, dict) or not isinstance(rdoc.get('steps'), dict):
@@ -1030,6 +1448,7 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
     if include_cdn_probe:
         ops['cdnProbe'] = probe_cdn_drift()
 
+    decisions = load_decisions(store)
     return {
         'ts': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
         'totals': {
@@ -1051,8 +1470,19 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
         'speedrun': _read_speedrun(),
         'ops': ops,
         'colab': colab,
-        'decisions': load_decisions(store),
+        'decisions': decisions,
+        'drills': load_drill_state(decisions),
     }
+
+
+def build_snapshot(store=None, runner_mod=None, include_cdn_probe: bool = False, refresh_colab: bool = False) -> dict[str, Any]:
+    if store is None:
+        if str(SRC_DIR) not in sys.path:
+            sys.path.insert(0, str(SRC_DIR))
+        from store import ProgressStore
+
+        store = ProgressStore(ROOT / 'data')
+    return get_snapshot(store, runner_mod=runner_mod, include_cdn_probe=include_cdn_probe, refresh_colab=refresh_colab)
 
 
 def run_check(target: str) -> dict[str, Any]:

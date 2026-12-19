@@ -1240,12 +1240,45 @@ function render() {
   const stepSummary = opt
     ? req + ' required steps + ' + opt + ' optional supplement' + (opt > 1 ? 's' : '')
     : v.steps.length + ' steps';
-  document.getElementById('vhead').innerHTML = '<h2>Video ' + n + ': ' + esc(v.title) + '</h2><p class="muted" style="margin:0">' + stepSummary + (tr ? ' (including ' + tr + ' live M1 training bridges)' : '') + '. ' + (mac ? mac + ' use PyTorch on your Mac. ' : '') + '<a href="https://www.youtube.com/watch?v=' + v.vid + '">Open the video</a></p>';
+  const vhead = document.getElementById('vhead');
+  vhead.innerHTML = '<h2>Video ' + n + ': ' + esc(v.title) + '</h2><p class="muted" style="margin:0">' + stepSummary + (tr ? ' (including ' + tr + ' live M1 training bridges)' : '') + '. ' + (mac ? mac + ' use PyTorch on your Mac. ' : '') + '<a href="https://www.youtube.com/watch?v=' + v.vid + '">Open the video</a></p>';
+  const partOrder = [], partCounts = {};
+  v.steps.forEach(s => {
+    if (!partCounts[s.part]) { partOrder.push(s.part); partCounts[s.part] = 0; }
+    partCounts[s.part] += 1;
+  });
+  if (partOrder.length >= 5) {
+    const bar = el('div', 'ca-era-bar');
+    bar.setAttribute('role', 'navigation');
+    bar.setAttribute('aria-label', 'Jump to part');
+    bar.appendChild(el('span', 'ca-era-lbl mono muted', n >= 10 ? 'Jump Era:' : 'Jump Part:'));
+    partOrder.forEach((pk, idx) => {
+      const pinfo = v.parts && v.parts[pk];
+      const rawTitle = pinfo ? String(pinfo[0] || '') : '';
+      const shortTitle = rawTitle.length > 26 ? rawTitle.slice(0, 25).trimEnd() + '…' : rawTitle;
+      const btn = el('button', 'ca-era-btn', '<b>' + esc(pk) + '</b>' + (shortTitle ? ' · ' + esc(shortTitle) : '') + ' <span class="muted">(' + partCounts[pk] + ')</span>');
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', idx === 0 ? 'true' : 'false');
+      btn.addEventListener('click', () => {
+        bar.querySelectorAll('.ca-era-btn').forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        const target = document.getElementById('part-' + n + '-' + pk);
+        if (target) {
+          target.scrollIntoView({block: 'start', behavior: 'smooth'});
+          target.classList.add('mc-flash');
+          setTimeout(() => target.classList.remove('mc-flash'), 1400);
+        }
+      });
+      bar.appendChild(btn);
+    });
+    vhead.appendChild(bar);
+  }
   let part = null;
   v.steps.forEach(s => {
     if (s.part !== part) {
       part = s.part; const p = v.parts[part];
-      root.appendChild(el('div', 'part', '<h2>' + part + ' · ' + esc(p[0]) + '</h2><p class="muted" style="margin:0">Video ' + n + ' from <a href="https://www.youtube.com/watch?v=' + v.vid + '&t=' + p[3] + 's">' + p[2] + '</a> · Build-along: <a href="' + OB('build-along/' + v.folder + '/' + p[1]) + '">' + v.folder + '/' + p[1] + '</a></p>'));
+      const pel = el('div', 'part', '<h2>' + part + ' · ' + esc(p[0]) + '</h2><p class="muted" style="margin:0">Video ' + n + ' from <a href="https://www.youtube.com/watch?v=' + v.vid + '&t=' + p[3] + 's">' + p[2] + '</a> · Build-along: <a href="' + OB('build-along/' + v.folder + '/' + p[1]) + '">' + v.folder + '/' + p[1] + '</a></p>');
+      pel.id = 'part-' + n + '-' + part;
+      root.appendChild(pel);
       if (p[4]) root.appendChild(partVisual(n, p[4]));
     }
     const c = card(v, s), vis = STEPVIS[n + ':' + s.id];
@@ -1338,6 +1371,7 @@ function nav() {
 }
 window.__CA_NAV_SYNC__ = nav;
 window.__CA_JUMP__ = async (video, step) => {
+  if (video && !CHBYN[video]) return false;
   if (window.__CA_MC__ && window.__CA_MC__.isOpen()) window.__CA_MC__.close();
   if (video && CHBYN[video]) {
     delete LOAD[video];
@@ -1351,6 +1385,7 @@ window.__CA_JUMP__ = async (video, step) => {
       setTimeout(() => target.classList.remove('mc-flash'), 1800);
     }
   }
+  return true;
 };
 async function ensureChapter(n) {
   if (BYN[n]) return BYN[n];
@@ -1456,6 +1491,58 @@ function refresh() {
 }
 document.addEventListener('visibilitychange', refresh);
 window.addEventListener('focus', refresh);
+function initFocusPomodoro() {
+  const hdr = document.querySelector('main > header');
+  if (!hdr || document.getElementById('ca-pomo')) return;
+  const lbl = hdr.querySelector('.label');
+  const bar = el('div', 'ca-head-bar');
+  if (lbl) {
+    lbl.replaceWith(bar);
+    bar.appendChild(lbl);
+  } else {
+    hdr.prepend(bar);
+  }
+  const pill = el('div', 'ca-pomo');
+  pill.id = 'ca-pomo';
+  pill.innerHTML = '<span id="ca-pomo-dot" class="ca-pomo-dot" aria-hidden="true"></span>'
+    + '<span class="muted">Focus (opt-in):</span>'
+    + '<span id="ca-pomo-time" class="ca-pomo-time">25:00</span>'
+    + '<button type="button" id="ca-pomo-toggle" class="ca-pomo-btn">Start</button>'
+    + '<button type="button" id="ca-pomo-reset" class="ca-pomo-btn" title="Reset focus timer" aria-label="Reset focus timer">↺</button>';
+  bar.appendChild(pill);
+
+  let secs = 25 * 60, timer = null;
+  const dot = pill.querySelector('#ca-pomo-dot');
+  const timeEl = pill.querySelector('#ca-pomo-time');
+  const toggleBtn = pill.querySelector('#ca-pomo-toggle');
+  const resetBtn = pill.querySelector('#ca-pomo-reset');
+  const paint = () => {
+    const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+    const ss = String(secs % 60).padStart(2, '0');
+    timeEl.textContent = mm + ':' + ss;
+    dot.classList.toggle('on', !!timer);
+    toggleBtn.textContent = timer ? 'Pause' : (secs === 0 ? 'Done' : 'Start');
+  };
+  toggleBtn.addEventListener('click', () => {
+    if (timer) {
+      clearInterval(timer); timer = null;
+    } else {
+      if (secs === 0) secs = 25 * 60;
+      timer = setInterval(() => {
+        if (secs > 0) { secs--; paint(); }
+        else { clearInterval(timer); timer = null; paint(); }
+      }, 1000);
+    }
+    paint();
+  });
+  resetBtn.addEventListener('click', () => {
+    if (timer) { clearInterval(timer); timer = null; }
+    secs = 25 * 60;
+    paint();
+  });
+  paint();
+}
+initFocusPomodoro();
 const initialShowPromise = (() => {
   let n = 0;
   const h = (location.hash.match(/^#v(\d+)$/) || [])[1];

@@ -113,7 +113,7 @@ def _load_ref_curve(rel_csv: str, max_points: int = 40) -> list[list]:
 
 def load_videos() -> list[dict]:
     videos = []
-    for n in range(1, 10):
+    for n in range(1, 11):
         mod_name = f'v{n:02d}'
         mod = importlib.reload(sys.modules[mod_name]) if mod_name in sys.modules else importlib.import_module(mod_name)
         vdata = mod.V.data()
@@ -354,7 +354,7 @@ def build(refresh_sigs: bool = False, cdn_url: str | None = None) -> pathlib.Pat
 <body>
 <main>
   <header style="display:grid;gap:10px">
-    <span class="label">Zero to Hero · videos 1 to 9</span>
+    <span class="label">Zero to Hero · videos 1 to 10</span>
     <h1>Zero to Hero Code-Along</h1>
     <p>You build the code of each video along with the video, one small step at a time. Each step says what to write, and links to the moment in the video where Karpathy writes it. Watch that part, then type the code in the box.</p>
     <p>If you do not remember, tap Hint. Hint 1 gives a clue. Hint 2 gives the lines with gaps. Hint 3 gives the full answer. The answer never goes into the box for you: you type it.</p>

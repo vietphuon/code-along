@@ -42,9 +42,12 @@ class TestProgressStore(unittest.TestCase):
             st.update('codealong/runs-07', {'steps': {'b4': {'final_val': 2.49}}})
             self.assertEqual(st.get('codealong/runs-07')['steps']['b4']['final_val'], 2.49)
 
-            for bad in ('../etc/passwd', 'codealong/code-10', 'codealong/code-01', 'other/key'):
+            for bad in ('../etc/passwd', 'codealong/code-20', 'codealong/code-01', 'other/key'):
                 with self.assertRaises(ValueError):
                     st.get(bad)
+            # Video 10 keys are valid
+            st.update('codealong/code-10', {'code': {'a1': 'ok'}})
+            self.assertEqual(st.get('codealong/code-10')['code']['a1'], 'ok')
 
 
 class TestRunner(unittest.TestCase):
@@ -425,7 +428,7 @@ class TestPhoneServer(unittest.TestCase):
                 st11, _, body11 = req('GET', '/api/mc/snapshot', headers={'Cookie': cookie_kv})
                 self.assertEqual(st11, 200)
                 mc_json = json.loads(body11.decode('utf-8'))
-                self.assertEqual(len(mc_json['chapters']), 9)
+                self.assertEqual(len(mc_json['chapters']), 10)
                 self.assertIn('siblings', mc_json)
             finally:
                 srv.shutdown()
@@ -440,10 +443,14 @@ class TestMissionControl(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             st = ProgressStore(tmp)
             snap = mission_control.get_snapshot(st, runner_mod=runner, include_cdn_probe=False)
-            self.assertEqual(len(snap['chapters']), 9)
-            self.assertGreater(snap['totals']['total'], 180)
+            self.assertEqual(len(snap['chapters']), 10)
+            self.assertGreaterEqual(snap['totals']['total'], 240)
             self.assertIn('manim', snap)
+            self.assertEqual(snap['manim']['summary']['total'], 88)
             self.assertIn('speedrun', snap)
+            self.assertIn('records', snap['speedrun'])
+            self.assertGreaterEqual(len(snap['speedrun']['records']['t1']), 90)
+            self.assertIn('drills', snap)
             self.assertIn('compute', snap)
             self.assertIn('sessions', snap['compute'])
             self.assertIn('account', snap['compute'])
@@ -473,6 +480,7 @@ class TestMissionControl(unittest.TestCase):
             7: {'c4b', 'd3b'},
             8: {'g2b', 'i1', 'i2', 'i3'},
             9: {'a6b', 'd4b', 'f5b'},
+            10: set(),
         }
         catalog = mission_control._load_step_catalog()
         for ch in catalog:

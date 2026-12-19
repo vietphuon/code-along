@@ -3,10 +3,10 @@
 Shared between the Antigravity MCP App server and the on-demand iPhone LAN server.
 Documents use the same keys as the legacy Claude Artifact DB:
   - codealong/code, codealong/grade, codealong/results (Video 1)
-  - codealong/code-02 .. codealong/code-09
-  - codealong/grade-02 .. codealong/grade-09
-  - codealong/results-02 .. codealong/results-09
-  - codealong/runs, codealong/runs-02 .. codealong/runs-09 (personal training curves)
+  - codealong/code-02 .. codealong/code-10
+  - codealong/grade-02 .. codealong/grade-10
+  - codealong/results-02 .. codealong/results-10
+  - codealong/runs, codealong/runs-02 .. codealong/runs-10 (personal training curves)
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import re
 import tempfile
 from typing import Any
 
-KEY_RE = re.compile(r'^codealong/(code|grade|results|runs)(?:-0[2-9])?$')
+KEY_RE = re.compile(r'^codealong/(code|grade|results|runs)(?:-(?:0[2-9]|1[0-9]))?$')
 
 
 def default_data_dir() -> pathlib.Path:

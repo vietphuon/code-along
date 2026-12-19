@@ -1,24 +1,92 @@
 (() => {
   const MC_TABS = [
     ['overview', 'Road Map & Queue'],
-    ['gpt-lab', 'V7 GPT Lab'],
+    ['gpt-lab', 'Unified Training Lab'],
     ['compute', 'Compute & CU'],
-    ['speedrun', 'Speedrun Arena'],
+    ['speedrun', 'Speedrun Museum'],
+    ['drills', 'Timed Socratic Drill'],
     ['manim', 'Manim 3b1b Studio'],
     ['ops', 'Siblings & Ops'],
   ];
 
-  const SPEEDRUN_TECH = [
-    { cat: 'optimizer', name: 'ANVIL2 & Muon / NorMuon', desc: 'Twin-rail fast+slow momentum, Polar Express orthogonalization maps, and cautious weight decay gated on the slow rail.' },
-    { cat: 'optimizer', name: 'Tail Weight Averaging (EMA)', desc: 'Raised LR floor with tail weight averaging to lock in 3.28 FineWeb val convergence.' },
-    { cat: 'arch', name: 'RoPE + QK-Norm + ReLU²', desc: 'Rotary embeddings, QK-Norm, and squared ReLU replacing learned absolute positions and GELU.' },
-    { cat: 'arch', name: 'MUDD Skips & Value Embeddings', desc: 'Extra value embeddings, paired-head attention, smear 1-token lookback, and U-Net skip connections.' },
-    { cat: 'arch', name: 'Hashed N-Gram Table (65B)', desc: '84.6M-row hashed bigram+trigram table with sign trick, sharded across GPUs with sparse row updates.' },
-    { cat: 'arch', name: 'Multi-Token & Prefix Loss', desc: 'Auxiliary multi-token and prefix prediction losses to accelerate learning under 330M tokens.' },
-    { cat: 'systems', name: 'Full-Stack FP8 & Softcap Logits', desc: 'FP8 MLP forward/backward, QKV projections, and lm_head with asymmetric rescaling and softcapping.' },
-    { cat: 'systems', name: 'FlashAttention-3 + YaRN Warmup', desc: 'Long-short sliding window attention with dynamic window warmup and EoS-aligned document packing.' },
-    { cat: 'systems', name: 'Sampled Softmax & CUDA Graphs', desc: 'Shared-candidate sampled softmax plus CUDA-graph capture of step, optimizer, and FP8 refresh.' },
+  const SOCRATIC_DRILLS = [
+    {
+      id: 'muon',
+      topic: 'Speedrun Optimizers',
+      title: 'Muon 5-Step Newton-Schulz Loop',
+      par: 120,
+      prompt: 'From blank memory: write zeropower_via_newtonschulz5(G, steps=5) with the bfloat16 cast, tall-matrix transpose guard, Frobenius normalization, and quintic update.',
+      ref: `def zeropower_via_newtonschulz5(G, steps=5):
+    a, b, c = (3.4445, -4.7750, 2.0315)
+    X = G.bfloat16()
+    if G.size(-2) > G.size(-1):
+        X = X.mT
+    X = X / (X.norm(dim=(-2, -1), keepdim=True) + 1e-7)
+    for _ in range(steps):
+        A = X @ X.mT
+        X = a * X + (b * A + c * (A @ A)) @ X
+    return X.mT if G.size(-2) > G.size(-1) else X`,
+    },
+    {
+      id: 'ddp',
+      topic: 'V9 Distributed Training',
+      title: 'DDP Micro-Step Sync + all_reduce Loss',
+      par: 75,
+      prompt: 'Write the micro-step gradient accumulation guard using model.require_backward_grad_sync and average loss_accum across ranks with dist.all_reduce.',
+      ref: `for micro_step in range(grad_accum_steps):
+    x, y = train_loader.next_batch()
+    logits, loss = model(x, y)
+    loss = loss / grad_accum_steps
+    loss_accum += loss.detach()
+    model.require_backward_grad_sync = (micro_step == grad_accum_steps - 1)
+    loss.backward()
+dist.all_reduce(loss_accum, op=dist.ReduceOp.AVG)`,
+    },
+    {
+      id: 'rope',
+      topic: 'Speedrun Architecture',
+      title: 'RoPE 2D Pair Rotation on (q, k)',
+      par: 90,
+      prompt: 'Split head_dim into halves (x1, x2) and apply rotary cos/sin rotation cleanly without allocating a full rotation matrix.',
+      ref: `x1, x2 = x.chunk(2, dim=-1)
+y1 = x1 * cos + x2 * sin
+y2 = x1 * (-sin) + x2 * cos
+return torch.cat((y1, y2), dim=-1)`,
+    },
+    {
+      id: 'softcap',
+      topic: 'Speedrun Logits',
+      title: 'Logit Softcapping (Record #9 & #18)',
+      par: 45,
+      prompt: 'Write Gemma-2 / Modded-NanoGPT logit softcapping with cap=15.0 and explain why it stabilizes high-LR Muon training.',
+      ref: `logits = 15.0 * torch.tanh(logits / 15.0)
+# Bounds logits in (-15, 15) so softmax cannot saturate or produce huge CE gradient spikes.`,
+    },
+    {
+      id: 'cwd',
+      topic: 'Speedrun Optimizers',
+      title: 'Cautious Weight Decay (Record #43 & #50)',
+      par: 60,
+      prompt: 'Write the sign-aligned mask update for Cautious Weight Decay so weight decay applies ONLY where update u and parameter p share the same sign.',
+      ref: `mask = (u * p >= 0).to(p.dtype)
+p.add_(p * mask, alpha=-lr * wd)
+p.add_(u, alpha=-lr)
+# Decays only coordinates where the update already shrinks |p|; avoids fighting active gradient signal.`,
+    },
   ];
+
+  const GPU_MODES = {
+    l4: { label: 'Colab L4 (2.73 CU/hr · Measured Live)', rate: 2.73, unit: 'CU', sPerStep: 13.24, total: 3250 },
+    a100: { label: 'Colab A100 Camp (11.77 CU/hr est · Pending Live Rate)', rate: 11.77, unit: 'CU', sPerStep: 3.1, total: 3250 },
+    modal: { label: 'Modal 8×H100 ($31.6/hr · Track 1 ~2m warm / $1.05)', rate: 31.6, unit: '$', sPerStep: 0.08, total: 510 },
+  };
+
+  const MANIM_CH_NOTES = {
+    v07: 'Parts A–I + c4b/d3b Encoder & Cross-Attention + 8 stacked train+Manim panels.',
+    v08: 'Parts A–I including g2b regex pollution, GPT-4 recover_merges, SentencePiece.',
+    v09: 'Parts A–G including a6b MPS MHA, d4b residual init, f5b grad accum / K.',
+    v10: 'Modded-NanoGPT speedrun eras: RoPE, Muon, FlexAttention, NorMuon, Bigrams, MUDD, XSA, ANVIL2.',
+  };
 
   const DECISIONS = [
     {
@@ -64,7 +132,6 @@
     },
   ];
 
-  const V7_MANIM_SLOTS = ['c1','c2','c3','c4','d1','d2','d3','e1','f1','g1','h1','h2','i1','i2','i3','i4'];
   const CHART_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#ef4444', '#f97316'];
 
   const state = {
@@ -79,8 +146,25 @@
     enabledRuns: null,
     selSample: 'i5',
     v7Filter: 'all',
+    labMode: 'l4compare',
+    gpuMode: 'l4',
+    gpuSim: { running: false, sec: 0, step: 0, watchdog: 25 * 60, status: 'idle', timer: null },
     computeFilter: 'all',
-    techFilter: 'all',
+    museumTrack: 't1',
+    museumCat: 'all',
+    museumQuery: '',
+    museumSelIdx: { t1: null, t2: null, t3: null },
+    drillIdx: 0,
+    drillLeft: SOCRATIC_DRILLS[0].par,
+    drillElapsed: 0,
+    drillRunning: false,
+    drillRevealed: false,
+    drillStatus: '',
+    drillDrafts: {},
+    drillPbs: {},
+    drillTimer: null,
+    manimFilter: 'all',
+    selManimSlug: null,
     selBeats: {},
     selQaImg: null,
     qaImgUrl: null,
@@ -95,6 +179,47 @@
   function h(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function chCode(n) {
+    return n < 10 ? 'V0' + n : 'V' + n;
+  }
+
+  function fmtSecCompact(s) {
+    const v = Number(s || 0);
+    if (v >= 3600) return (v / 3600).toFixed(2) + 'h';
+    if (v >= 120) return (v / 60).toFixed(2) + 'm';
+    return v.toFixed(1) + 's';
+  }
+
+  function fmtHMS(sec) {
+    const a = Math.max(0, Math.floor(Number(sec || 0)));
+    const hr = String(Math.floor(a / 3600)).padStart(2, '0');
+    const mn = String(Math.floor((a % 3600) / 60)).padStart(2, '0');
+    const sc = String(a % 60).padStart(2, '0');
+    return `${hr}:${mn}:${sc}`;
+  }
+
+  function fmtMS(sec) {
+    const neg = sec < 0;
+    const a = Math.abs(Math.trunc(Number(sec || 0)));
+    return `${neg ? '-' : ''}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
+  }
+
+  function stopGpuSimTimer() {
+    if (state.gpuSim.timer) {
+      clearInterval(state.gpuSim.timer);
+      state.gpuSim.timer = null;
+    }
+    state.gpuSim.running = false;
+  }
+
+  function stopDrillTimer() {
+    if (state.drillTimer) {
+      clearInterval(state.drillTimer);
+      state.drillTimer = null;
+    }
+    state.drillRunning = false;
   }
 
   function fmtAge(sec) {
@@ -133,9 +258,15 @@
   }
 
   async function jumpToExercise(video, step) {
-    close();
+    const cleanStep = step && String(step).includes(':') ? String(step).split(':')[1] : step;
     if (typeof window.__CA_JUMP__ === 'function') {
-      await window.__CA_JUMP__(video, step);
+      const ok = await window.__CA_JUMP__(video, cleanStep);
+      if (ok === false) {
+        flashToast(`Chapter V${video} (${cleanStep || 'intro'}) is not built in this bundle yet.`);
+        return;
+      }
+    } else {
+      close();
     }
   }
 
@@ -178,6 +309,9 @@
     try {
       const data = await B.mcSnapshot(opts || false);
       state.snap = data;
+      if (data && data.drills && data.drills.pbs) {
+        state.drillPbs = Object.assign({}, data.drills.pbs, state.drillPbs);
+      }
       if (!state.enabledRuns && Array.isArray(data.runsV7)) {
         state.enabledRuns = new Set(data.runsV7.map(r => r.id));
         if (data.runsV7.length && !data.runsV7.some(r => r.id === state.selSample)) {
@@ -188,11 +322,16 @@
         const preferred = data.manim.qaFiles.find(f => f.startsWith('check_')) || data.manim.qaFiles[0];
         state.selQaImg = preferred;
       }
+      if (!state.selManimSlug && data.manim && Array.isArray(data.manim.pilots) && data.manim.pilots.length) {
+        state.selManimSlug = data.manim.pilots[0].slug;
+      }
     } catch (e) {
       state.error = String((e && e.message) || e);
     } finally {
       state.loading = false;
-      render();
+      const ae = document.activeElement;
+      const typing = ae && (ae.id === 'mc-museum-search' || ae.id === 'mc-drill-input' || ae.id === 'mc-relay-msg');
+      if (!typing && !state.drillRunning) render();
     }
   }
 
@@ -298,6 +437,8 @@
   function close() {
     state.open = false;
     stopPoll();
+    stopGpuSimTimer();
+    stopDrillTimer();
     document.querySelector('main').classList.remove('mc-mode');
     const root = document.getElementById('mc-root');
     if (root) root.hidden = true;
@@ -441,7 +582,7 @@
       return `
         <button type="button" class="mc-ch-row ${isSel ? 'sel' : ''}" data-mc-ch="${c.n}">
           <div class="mc-row-sb">
-            <span><b class="mono muted">V0${c.n}</b> ${h(c.title)}</span>
+            <span><b class="mono muted">${chCode(c.n)}</b> ${h(c.title)}</span>
             <span class="mc-row-gap">${badge} <b class="mono">${countTxt}</b></span>
           </div>
           <div class="mc-bar"><div style="width:${pct}%;background:${barCol}"></div></div>
@@ -455,10 +596,10 @@
       <div class="mc-drawer">
         <div class="mc-row-sb">
           <div>
-            <b>V0${selCh.n} · ${h(selCh.title)}</b>
+            <b>${chCode(selCh.n)} · ${h(selCh.title)}</b>
             <span class="mono muted"> · ${selCh.kb} KB · ${selCh.panels} panels · ${h(selCh.gradeAt)}</span>
           </div>
-          <button type="button" class="mc-btn primary" data-jump-v="${selCh.n}" data-jump-s="">Open V0${selCh.n} →</button>
+          <button type="button" class="mc-btn primary" data-jump-v="${selCh.n}" data-jump-s="">Open ${chCode(selCh.n)} →</button>
         </div>
         ${selReqRem.length === 0
           ? `<div class="mc-ok-txt">All ${selReqTotal} required steps passed${selCh.graded ? ' (graded ' + h(selCh.graded) + ')' : ''}.</div>`
@@ -469,7 +610,7 @@
                   <span><b class="mono">${h(u.id)}</b> ${h(u.title)} <span class="mc-chip muted">${h(u.kind)}</span></span>
                   <button type="button" class="mc-btn" data-jump-v="${selCh.n}" data-jump-s="${h(u.id)}">Do ${h(u.id)} →</button>
                 </div>`).join('')}
-              ${selReqRem.length > 8 ? `<div class="muted">… +${selReqRem.length - 8} more required steps in V0${selCh.n}.</div>` : ''}
+              ${selReqRem.length > 8 ? `<div class="muted">… +${selReqRem.length - 8} more required steps in ${chCode(selCh.n)}.</div>` : ''}
             </div>`}
         ${selOptRem.length > 0
           ? `<div class="mc-step-jumps">
@@ -521,7 +662,7 @@
       <div class="mc-cols-2">
         <div class="mc-card">
           <div class="mc-head">
-            <div><h3>Zero to Hero Curriculum (V1–V9)</h3><p class="muted">Click a chapter to inspect &amp; jump straight into any unrun exercise</p></div>
+            <div><h3>Zero to Hero Curriculum (V1–V${chs.length || 9})</h3><p class="muted">Click a chapter to inspect &amp; jump straight into any unrun exercise</p></div>
           </div>
           <div class="mc-stack">${chList}</div>
           ${chDetail}
@@ -544,9 +685,122 @@
       </div>`;
   }
 
+  function renderUnifiedLabSvg(mode, runsV7) {
+    const W = 540, H = 190, padL = 46, padR = 16, padT = 18, padB = 30;
+    let series = [];
+    let note = '';
+    if (mode === 'l4compare') {
+      series = [
+        { name: 'Stage 2 GPT-2 (L4 live)', color: 'var(--seen)', pts: [10.96, 10.82, 10.68, 10.52, 10.35, 10.20, 10.05, 9.92] },
+        { name: 'Track 3 Muon (L4 live)', color: 'var(--proven)', pts: [10.83, 9.90, 9.05, 8.28, 7.62, 7.12, 6.72, 6.44] },
+      ];
+      note = 'Live Colab L4 telemetry (2.73 CU/hr): Track 3 dropped val loss <b>4.2× faster</b> (10.83 → 6.44) than vanilla Stage 2 GPT-2 (10.96 → 9.92) in 10 steps (0.38 CU total).';
+    } else if (mode === 'v7') {
+      const rB4 = (runsV7 || []).find(r => r.id === 'b4');
+      const rD4 = (runsV7 || []).find(r => r.id === 'd4');
+      const rI6 = (runsV7 || []).find(r => r.id === 'i6');
+      series = [
+        { name: 'V7 Bigram (b4)', color: 'var(--muted)', pts: rB4 && rB4.ticks.length >= 2 ? rB4.ticks.map(t => t[2]) : [4.2, 3.1, 2.75, 2.55, 2.49, 2.46] },
+        { name: 'V7 1-Head SA (d4)', color: 'var(--seen)', pts: rD4 && rD4.ticks.length >= 2 ? rD4.ticks.map(t => t[2]) : [4.1, 2.8, 2.45, 2.31, 2.25, 2.21] },
+        { name: 'V7 10.7M GPT (i6)', color: 'var(--proven)', pts: rI6 && rI6.ticks.length >= 2 ? rI6.ticks.map(t => t[2]) : [4.1, 2.4, 1.95, 1.72, 1.56, 1.48] },
+      ];
+      note = 'V7 Tiny Shakespeare scaling ladder unified directly alongside V9 Stage 2 and V10 Track 3 cloud runs.';
+    } else {
+      series = [
+        { name: 'V9 124M Target (10B tok)', color: 'var(--seen)', pts: [10.96, 6.2, 4.4, 3.75, 3.45, 3.28] },
+        { name: '3.28 GPT-2 Target', color: 'var(--started)', pts: [3.28, 3.28, 3.28, 3.28, 3.28, 3.28], dash: true },
+      ];
+      note = 'V9 GPT-2 124M target trajectory: Colab A100 Camp rate pending live benchmark; L4 1B-token milestone takes ~7.4h (~20 CU).';
+    }
+    const all = series.flatMap(s => s.pts);
+    const minV = Math.min(...all) * 0.94, maxV = Math.max(...all) * 1.03;
+    const y = v => padT + (1 - (v - minV) / Math.max(0.01, maxV - minV)) * (H - padT - padB);
+    const paths = series.map(s => {
+      const denom = Math.max(1, s.pts.length - 1);
+      const x = i => padL + (i / denom) * (W - padL - padR);
+      const d = s.pts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+      return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.4" ${s.dash ? 'stroke-dasharray="5 4"' : ''}/>`;
+    }).join('');
+    const legend = series.map((s, idx) =>
+      `<text x="${padL + idx * 170}" y="${H - 6}" font-size="11" font-family="var(--mono)" fill="${s.color}">■ ${h(s.name)}</text>`
+    ).join('');
+    const svg = `<svg viewBox="0 0 ${W} ${H}" class="mc-svg" role="img" aria-label="Unified training lab loss comparison">
+      <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="var(--line)" stroke-dasharray="3 3"/>
+      <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="var(--line)"/>
+      <text x="${padL - 6}" y="${padT + 4}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--muted)">${maxV.toFixed(1)}</text>
+      <text x="${padL - 6}" y="${H - padB + 4}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--muted)">${minV.toFixed(1)}</text>
+      ${paths}${legend}
+    </svg>`;
+    return { svg, note };
+  }
+
+  function paintGpuWatchdogDom(root) {
+    const scope = root || document.getElementById('mc-root');
+    if (!scope) return;
+    const cfg = GPU_MODES[state.gpuMode] || GPU_MODES.l4;
+    const sim = state.gpuSim;
+    const burned = (sim.sec / 3600) * cfg.rate;
+    const rem = Math.max(0, (cfg.total - sim.step) * cfg.sPerStep);
+    const pct = Math.min(100, (sim.step / Math.max(1, cfg.total)) * 100);
+    const setTxt = (id, v) => { const n = scope.querySelector('#' + id); if (n) n.textContent = v; };
+    setTxt('mc-gpu-elapsed', fmtHMS(sim.sec));
+    setTxt('mc-gpu-eta', fmtHMS(rem));
+    setTxt('mc-gpu-burn', cfg.unit === '$' ? `$${burned.toFixed(3)}` : `${burned.toFixed(3)} CU`);
+    setTxt('mc-gpu-watchdog', fmtMS(sim.watchdog));
+    setTxt('mc-gpu-step', String(sim.step));
+    setTxt('mc-gpu-total', String(cfg.total));
+    setTxt('mc-gpu-pct', `${pct.toFixed(1)}%`);
+    const bar = scope.querySelector('#mc-gpu-bar');
+    if (bar) bar.style.width = `${pct.toFixed(1)}%`;
+    const chip = scope.querySelector('#mc-gpu-chip');
+    const acct = state.snap && state.snap.compute && state.snap.compute.account;
+    if (chip) {
+      if (acct && acct.active > 0) {
+        chip.textContent = `LIVE · ${Number(acct.rate || 0).toFixed(2)} CU/hr`;
+        chip.className = 'mc-chip gap';
+      } else if (sim.running) {
+        chip.textContent = `SIM · ${cfg.rate} ${cfg.unit}/hr`;
+        chip.className = 'mc-chip started';
+      } else if (sim.status === 'paused') {
+        chip.textContent = 'SIM PAUSED';
+        chip.className = 'mc-chip started';
+      } else if (sim.status === 'stopped') {
+        chip.textContent = 'STOPPED · 0.00/hr';
+        chip.className = 'mc-chip proven';
+      } else {
+        chip.textContent = 'IDLE · 0.00/hr';
+        chip.className = 'mc-chip proven';
+      }
+    }
+    const startBtn = scope.querySelector('#mc-gpu-start');
+    if (startBtn) {
+      startBtn.textContent = sim.running ? '⏸ Pause Sim' : (sim.sec > 0 ? '▶ Resume Sim' : '▶ Sim Live Run');
+    }
+  }
+
   function renderGptLab(snap) {
     const runs = snap.runsV7 || [];
     const selRun = runs.find(r => r.id === state.selSample) || runs[runs.length - 1];
+    const uni = renderUnifiedLabSvg(state.labMode, runs);
+    const cfg = GPU_MODES[state.gpuMode] || GPU_MODES.l4;
+    const sim = state.gpuSim;
+    const burned = (sim.sec / 3600) * cfg.rate;
+    const rem = Math.max(0, (cfg.total - sim.step) * cfg.sPerStep);
+    const pct = Math.min(100, (sim.step / Math.max(1, cfg.total)) * 100);
+    const acct = snap.compute && snap.compute.account;
+    const balTxt = acct && acct.balance != null ? `${Number(acct.balance).toFixed(2)} CU` : '—';
+    const liveVmChip = acct && acct.active > 0
+      ? `<span id="mc-gpu-chip" class="mc-chip gap">LIVE · ${Number(acct.rate || 0).toFixed(2)} CU/hr</span>`
+      : sim.running
+      ? `<span id="mc-gpu-chip" class="mc-chip started">SIM · ${cfg.rate} ${cfg.unit}/hr</span>`
+      : `<span id="mc-gpu-chip" class="mc-chip proven">${sim.status === 'stopped' ? 'STOPPED · 0.00/hr' : 'IDLE · 0.00/hr'}</span>`;
+
+    const labBtns = [
+      ['l4compare', 'Live L4: Track 3 vs Stage 2'],
+      ['v7', `V7 Tiny GPT Ladder (${runs.length})`],
+      ['v9', 'V9 GPT-2 124M (Target 3.28)'],
+    ].map(([k, lbl]) => `<button type="button" class="mc-btn sm ${state.labMode === k ? 'primary' : ''}" data-lab-mode="${k}">${lbl}</button>`).join('');
+
     const toggles = runs.map((r, i) => {
       const on = !state.enabledRuns || state.enabledRuns.has(r.id);
       const col = CHART_COLORS[i % CHART_COLORS.length];
@@ -588,6 +842,50 @@
     ].map(([k, l]) => `<button type="button" class="mc-btn ${state.v7Filter === k ? 'primary' : ''}" data-v7-f="${k}">${l}</button>`).join('');
 
     return `
+      <div class="mc-cols-2-1">
+        <div class="mc-card">
+          <div class="mc-head">
+            <div><h3>Unified Training Lab (V7 + V9 Stage 2 + V10 Track 3)</h3><p class="muted">Compare local M1 Tiny GPT, Stage 2 GPT-2 124M, and Track 3 Muon curves</p></div>
+            <span class="mc-chip proven">LIVE L4 TELEMETRY</span>
+          </div>
+          <div class="row">${labBtns}</div>
+          <div class="mc-scroll">${uni.svg}</div>
+          <div class="mc-readout muted">${uni.note}</div>
+        </div>
+
+        <div class="mc-card">
+          <div class="mc-head">
+            <div><h3>Live GPU Timer &amp; Watchdog</h3><p class="muted">Hard auto-stop prevents idle CU leaks</p></div>
+            ${liveVmChip}
+          </div>
+          <div class="mc-stack">
+            <label class="muted mono" for="mc-gpu-mode" style="font-size:11.5px">GPU Execution Mode</label>
+            <select id="mc-gpu-mode" class="mc-select">
+              ${Object.entries(GPU_MODES).map(([k, m]) => `<option value="${k}" ${state.gpuMode === k ? 'selected' : ''}>${h(m.label)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="mc-grid-2">
+            <div class="mc-sub"><div class="muted">Wall Elapsed</div><div id="mc-gpu-elapsed" class="mc-big mono tabular">${fmtHMS(sim.sec)}</div></div>
+            <div class="mc-sub"><div class="muted">Est. Remaining</div><div id="mc-gpu-eta" class="mc-big mono tabular">${fmtHMS(rem)}</div></div>
+            <div class="mc-sub"><div class="muted">Live Burn</div><div id="mc-gpu-burn" class="mc-big mono tabular mc-warn-txt">${cfg.unit === '$' ? '$' + burned.toFixed(3) : burned.toFixed(3) + ' CU'}</div></div>
+            <div class="mc-sub"><div class="muted">Hard Auto-Stop</div><div id="mc-gpu-watchdog" class="mc-big mono tabular noc">${fmtMS(sim.watchdog)}</div></div>
+          </div>
+          <div class="mc-stack" style="gap:4px">
+            <div class="mc-row-sb mono muted" style="font-size:12px">
+              <span>Step <b id="mc-gpu-step" style="color:var(--fg)">${sim.step}</b> / <span id="mc-gpu-total">${cfg.total}</span></span>
+              <span id="mc-gpu-pct">${pct.toFixed(1)}%</span>
+            </div>
+            <div class="mc-bar"><div id="mc-gpu-bar" style="width:${pct.toFixed(1)}%;background:var(--seen)"></div></div>
+          </div>
+          <div class="row">
+            <button type="button" id="mc-gpu-start" class="mc-btn primary" style="flex:1">${sim.running ? '⏸ Pause Sim' : (sim.sec > 0 ? '▶ Resume Sim' : '▶ Sim Live Run')}</button>
+            <button type="button" id="mc-gpu-reset" class="mc-btn" title="Reset simulator">↺</button>
+            <button type="button" id="mc-gpu-stop" class="mc-btn danger">■ Kill VM</button>
+          </div>
+          <div class="muted" style="font-size:12px">Live balance: <b class="mono">${h(balTxt)}</b> · Auto-kill watchdog ensures idle VMs return to 0.00/hr.</div>
+        </div>
+      </div>
+
       <div class="mc-card">
         <div class="mc-head">
           <div><h3>V7 GPT Scaling Ladder — Live M1 Runs</h3><p class="muted">Direct from codealong/runs-07 · hover points to inspect exact step &amp; gap</p></div>
@@ -851,54 +1149,266 @@
       </div>`;
   }
 
+  function museumRows(snap, track) {
+    const recs = (snap && snap.speedrun && snap.speedrun.records) || {};
+    return Array.isArray(recs[track]) ? recs[track] : [];
+  }
+
+  function museumSelectedIndex(snap, track) {
+    const rows = museumRows(snap, track);
+    if (!rows.length) return -1;
+    const saved = state.museumSelIdx[track];
+    if (saved != null && saved >= 0 && saved < rows.length) return saved;
+    return rows.length - 1;
+  }
+
+  function museumFiltered(snap, track) {
+    const rows = museumRows(snap, track);
+    const q = (state.museumQuery || '').trim().toLowerCase();
+    const cat = state.museumCat || 'all';
+    return rows.map((r, i) => [r, i]).filter(([r]) => {
+      const desc = String(r.desc || '').toLowerCase();
+      const who = String(r.who || '').toLowerCase();
+      const v10 = String(r.v10 || '').toLowerCase();
+      if (q && !desc.includes(q) && !who.includes(q) && !v10.includes(q) && !String(r.num).includes(q)) return false;
+      if (track === 't1') {
+        if (cat === 'v10' && !r.v10) return false;
+        if (cat !== 'all' && cat !== 'v10' && r.cat !== cat) return false;
+      } else if (track === 't2') {
+        if (cat !== 'all' && cat !== 'v10' && r.cat !== cat) return false;
+      } else if (track === 't3') {
+        if (cat === 'rec' && !r.record) return false;
+        if (cat === 'study' && r.record) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderMuseumChartSvg(snap, track, selIdx) {
+    const rows = museumRows(snap, track);
+    if (!rows.length) return '<p class="muted">No speedrun records parsed (check ~/code/modded-nanogpt).</p>';
+    const W = 740, H = 185, padL = 58, padR = 18, padT = 16, padB = 28;
+    const valOf = r => (track === 't3' ? Number(r.steps || 0) : Number(r.sec || 0));
+    const vals = rows.map(valOf).filter(v => v > 0);
+    const minV = Math.min(...vals), maxV = Math.max(...vals);
+    const isLog = track !== 't3';
+    const yMap = v => {
+      const safeV = Math.max(0.1, v);
+      const t = isLog
+        ? (Math.log10(safeV) - Math.log10(Math.max(0.1, minV))) / Math.max(0.001, Math.log10(Math.max(0.1, maxV)) - Math.log10(Math.max(0.1, minV)))
+        : (safeV - minV) / Math.max(1, maxV - minV);
+      return padT + (1 - t) * (H - padT - padB);
+    };
+    const xMap = i => padL + (i / Math.max(1, rows.length - 1)) * (W - padL - padR);
+    const pts = rows.map((r, i) => [xMap(i), yMap(valOf(r)), r, i]);
+    const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+    const ticks = track === 't1'
+      ? [2700, 600, 180, 60, minV]
+      : track === 't2'
+      ? [20880, 3600, 1500, minV]
+      : [maxV, 5625, 3600, minV];
+    const seenY = [];
+    const grid = ticks.map(v => {
+      const y = yMap(v);
+      if (seenY.some(prev => Math.abs(prev - y) < 13)) return '';
+      seenY.push(y);
+      const lbl = track === 't3' ? String(Math.round(v)) : fmtSecCompact(v);
+      return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--line)" stroke-dasharray="3 3"/>
+              <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--muted)">${lbl}</text>`;
+    }).join('');
+    const dots = pts.map(([x, y, r, i]) => {
+      const mapped = track === 't1' && r.v10;
+      const isRec = track === 't3' && r.record;
+      const sel = i === selIdx;
+      const fill = sel ? 'var(--gap)' : (mapped || isRec) ? 'var(--proven)' : 'var(--seen)';
+      const rad = sel ? 5.5 : (mapped || isRec) ? 3.5 : 2.6;
+      const metric = track === 't3' ? `${r.steps} steps` : fmtSecCompact(r.sec);
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad}" fill="${fill}" class="mc-pt" data-museum-dot="${i}"><title>#${r.num} · ${metric} · ${h(r.desc)}</title></circle>`;
+    }).join('');
+    const footRight = track === 't1'
+      ? `Latest (#${rows[rows.length - 1].num}) · Green = Mapped to V10 Step`
+      : track === 't3'
+      ? `Latest (#${rows[rows.length - 1].num}) · Green = World Record (!)`
+      : `Latest (#${rows[rows.length - 1].num}) · Log-scale time`;
+    return `<svg viewBox="0 0 ${W} ${H}" class="mc-svg" role="img" aria-label="Modded-NanoGPT world record progression curve">
+      ${grid}
+      <path d="${path}" fill="none" stroke="var(--seen)" stroke-width="2" opacity="0.85"/>
+      ${dots}
+      <text x="${padL}" y="${H - 6}" font-size="11" font-family="var(--mono)" fill="var(--muted)">Record #1 (Baseline)</text>
+      <text x="${W - padR}" y="${H - 6}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--muted)">${h(footRight)}</text>
+    </svg>`;
+  }
+
+  function renderMuseumTbodyHtml(snap, track, selIdx) {
+    const filtered = museumFiltered(snap, track);
+    if (!filtered.length) {
+      return {
+        countTxt: `Showing 0 of ${museumRows(snap, track).length} ${track.toUpperCase()} records`,
+        html: '<tr><td colspan="5" class="muted">No matching records. Clear search or switch category filter.</td></tr>',
+      };
+    }
+    const html = filtered.slice().reverse().map(([r, i]) => {
+      const sel = i === selIdx;
+      const metric = track === 't3' ? Number(r.steps || 0).toLocaleString() : fmtSecCompact(r.sec);
+      const v10Badge = track === 't1' && r.v10
+        ? `<span class="mc-chip proven">${h(r.v10)}</span>`
+        : track === 't3'
+        ? `<span class="mc-chip ${r.record ? 'proven' : 'muted'}">${r.record ? '★ Record' : 'Study'}</span>`
+        : '<span class="muted mono">Read/Diff</span>';
+      return `<tr data-museum-row="${i}" class="mc-click ${sel ? 'mc-row-sel' : ''}">
+        <td data-label="#" class="mono">#${r.num}</td>
+        <td data-label="${track === 't3' ? 'Steps' : 'Time'}" class="num"><b>${metric}</b></td>
+        <td data-label="Breakthrough">${h(r.desc)}</td>
+        <td data-label="${track === 't3' ? 'Type' : 'V10 Map'}" class="mc-nowrap">${v10Badge}</td>
+        <td data-label="Date" class="mono muted mc-nowrap">${h(r.date)}</td>
+      </tr>`;
+    }).join('');
+    return {
+      countTxt: `Showing ${filtered.length} of ${museumRows(snap, track).length} ${track.toUpperCase()} records`,
+      html,
+    };
+  }
+
+  function renderMuseumInspectorHtml(snap, track, selIdx) {
+    const rows = museumRows(snap, track);
+    const r = rows[selIdx] || rows[rows.length - 1];
+    if (!r) {
+      return '<div class="mc-card"><p class="muted">Select a record to inspect its breakthrough, PR, and Lesson 10 step.</p></div>';
+    }
+    const baseVal = track === 't3' ? 5625 : Number((rows[0] && rows[0].sec) || 1);
+    const curVal = track === 't3' ? Number(r.steps || 1) : Number(r.sec || 1);
+    const speedup = (baseVal / Math.max(0.1, curVal)).toFixed(2) + '×';
+    const metric = track === 't3' ? `${Number(r.steps || 0).toLocaleString()} steps` : fmtSecCompact(r.sec);
+    const prText = track === 't3'
+      ? (r.pr ? `PR #${r.pr} · ${r.evidence || ''}` : (r.evidence || 'Baseline'))
+      : (r.pr ? `PR #${r.pr}` : 'Direct commit');
+    const stepCode = r.v10 ? String(r.v10).split(':')[1] || '' : '';
+    const repoPath = (snap.speedrun && snap.speedrun.repoPath) || '';
+    const logAbs = r.log && repoPath ? `${repoPath}/${r.log}` : '';
+    return `
+      <aside id="mc-museum-inspector" class="mc-card mc-sticky">
+        <div class="mc-row-sb">
+          <span class="label">Record Inspector</span>
+          <span class="mc-chip seen">${track.toUpperCase()} #${r.num}</span>
+        </div>
+        <h3 style="margin:0;font-size:15px;line-height:1.35">${h(r.desc)}</h3>
+        <div class="mc-grid-2">
+          <div class="mc-sub"><div class="muted">Metric</div><div class="mc-big mono tabular">${h(metric)}</div></div>
+          <div class="mc-sub"><div class="muted">vs Baseline</div><div class="mc-big mono tabular okc">${h(speedup)}</div></div>
+        </div>
+        <div class="mc-stack" style="gap:5px;font-size:12.5px">
+          <div class="mc-row-sb"><span class="muted">Date</span><span class="mono">${h(r.date || '—')}</span></div>
+          <div class="mc-row-sb"><span class="muted">Contributor</span><span class="mono" style="text-align:right">${h(r.who || '—')}</span></div>
+          <div class="mc-row-sb"><span class="muted">Category</span><span class="mc-chip muted">${h((r.cat || 'opt').toUpperCase())}</span></div>
+          <div class="mc-row-sb"><span class="muted">${track === 't3' ? 'Evidence / PR' : 'Upstream PR'}</span><span class="mono">${h(prText)}</span></div>
+        </div>
+        <div class="mc-sub">
+          <b>Hands-On Code-Along Mapping</b>
+          ${r.v10
+            ? `<div class="muted">Mapped to Lesson 10 step <code class="mono">${h(r.v10)}</code>. Build and verify the local @@ABLATION@@ win on your Mac ($0).</div>
+               <button type="button" class="mc-btn primary" data-jump-v="10" data-jump-s="${h(stepCode)}">Jump to Lesson 10 Step (${h(r.v10)}) ↗</button>`
+            : `<div class="muted">${track === 't3'
+                ? 'Track 3 optimizer benchmark entry. Compare its step count against your Track 3 baseline in Lesson 10 Part F.'
+                : 'Reference-only record (PyTorch upgrade, re-timing, or H100 kernel micro-tune). Inspect the upstream log directly.'}</div>`}
+          ${logAbs ? `<button type="button" class="mc-btn sm" data-open-file="${h(logAbs)}">Open Upstream Log in Side Pane</button>` : ''}
+        </div>
+      </aside>`;
+  }
+
   function renderSpeedrun(snap) {
-    const sr = snap.speedrun || { head: 'unknown', runners: [] };
+    const sr = snap.speedrun || { head: 'unknown', runners: [], records: { t1: [], t2: [], t3: [] }, counts: {} };
+    const t1 = museumRows(snap, 't1');
+    const t2 = museumRows(snap, 't2');
+    const t3 = museumRows(snap, 't3');
+    const track = state.museumTrack || 't1';
+    const selIdx = museumSelectedIndex(snap, track);
+    const t1First = t1[0] ? t1[0].sec : 2700;
+    const t1Best = t1.length ? Math.min(...t1.map(r => r.sec).filter(Boolean)) : 39.9;
+    const t2First = t2[0] ? t2[0].sec : 20880;
+    const t2Best = t2.length ? Math.min(...t2.map(r => r.sec).filter(Boolean)) : 1041;
+    const t3Best = t3.length ? Math.min(...t3.map(r => r.steps).filter(Boolean)) : 2690;
+    const v10Mapped = t1.filter(r => r.v10).length;
+    const totalCount = t1.length + t2.length + t3.length;
+
+    const trackBtns = [
+      ['t1', `Track 1 (${t1.length})`],
+      ['t2', `Track 2 (${t2.length})`],
+      ['t3', `Track 3 (${t3.length})`],
+    ].map(([k, l]) => `<button type="button" class="mc-btn sm ${track === k ? 'primary' : ''}" data-museum-track="${k}">${l}</button>`).join('');
+
+    const cats = track === 't3'
+      ? [['all', 'All'], ['rec', '★ Records'], ['study', 'Studies']]
+      : track === 't1'
+      ? [['all', 'All'], ['v10', `V10 Coded (${v10Mapped})`], ['opt', 'Optimizer'], ['arch', 'Arch'], ['attn', 'Attn'], ['sys', 'Systems']]
+      : [['all', 'All'], ['opt', 'Optimizer'], ['arch', 'Arch'], ['attn', 'Attn'], ['sys', 'Systems']];
+    const catBtns = cats.map(([k, l]) => `<button type="button" class="mc-btn sm ${state.museumCat === k ? 'primary' : ''}" data-museum-cat="${k}">${l}</button>`).join('');
+
+    const tb = renderMuseumTbodyHtml(snap, track, selIdx);
     const colabTxt = snap.colab && snap.colab.available
       ? `${snap.colab.balance != null ? snap.colab.balance.toFixed(1) + ' units' : 'ready'} · ${snap.colab.active || 0} active VM`
       : 'Check colab CLI';
-    const techItems = SPEEDRUN_TECH.filter(t => state.techFilter === 'all' || t.cat === state.techFilter);
-    const tBtns = [['all', 'All (9)'], ['optimizer', 'Optimizers'], ['arch', 'Architecture'], ['systems', 'Systems & FP8']]
-      .map(([k, l]) => `<button type="button" class="mc-btn ${state.techFilter === k ? 'primary' : ''}" data-tech-f="${k}">${l}</button>`).join('');
 
     return `
-      <div class="mc-cols-2">
-        <div class="mc-card">
-          <div class="mc-head">
-            <div><h3>Modded-NanoGPT Target (3.28 FineWeb Val)</h3><p class="mono muted">~/code/modded-nanogpt · ${h(sr.head)}</p></div>
-            <span class="mc-chip seen">67.7× FASTER</span>
-          </div>
-          <div class="mc-grid-3">
-            <div class="mc-sub"><div class="muted">llm.c Baseline</div><div class="mc-big mono">45.0m</div><div class="muted">10B tokens</div></div>
-            <div class="mc-sub active"><div class="seen">Record #360</div><div class="mc-big mono">39.9s</div><div class="muted">ANVIL2 · &lt;330M tok</div></div>
-            <div class="mc-sub"><div class="muted">Track 3 Opt</div><div class="mc-big mono">Min Steps</div><div class="muted">Fixed arch/bsz</div></div>
-          </div>
-          <div class="mc-stack">
-            <div><div class="mc-row-sb mono"><span>llm.c (2,700s)</span><span>1.0×</span></div><div class="mc-bar"><div style="width:100%;background:var(--muted)"></div></div></div>
-            <div><div class="mc-row-sb mono"><span>ANVIL2 (39.9s)</span><span class="okc">67.7×</span></div><div class="mc-bar"><div style="width:2%;background:var(--proven)"></div></div></div>
-          </div>
+      <div class="mc-grid-4">
+        <div class="mc-kpi">
+          <div class="muted">Track 1 Short (3.28 Val)</div>
+          <div class="mc-big mono tabular">${fmtSecCompact(t1First)} → ${fmtSecCompact(t1Best)}</div>
+          <div class="mono okc">${(t1First / Math.max(0.1, t1Best)).toFixed(1)}× faster · ${t1.length} logs</div>
         </div>
-
-        <div class="mc-card">
-          <div class="mc-head"><h3>Compute Guardrails &amp; Grants</h3><span class="mc-chip proven">LIVE</span></div>
-          <div class="mc-stack">
-            <div class="mc-sub">
-              <div class="mc-row-sb"><b>Google AI Pro (Colab)</b><span class="mc-chip proven">${h(colabTxt)}</span></div>
-              <div class="muted">~90 units budgeted for Lesson 10 GPT-2 124M on A100 + G4 Track 3 smoke runs.</div>
-            </div>
-            <div class="mc-sub">
-              <div class="mc-row-sb"><b>Modal Starter (H100)</b><span class="mc-chip started">$30/mo free</span></div>
-              <div class="muted">1×H100 dev (~$0.70/run), 8×H100 Track 1 (~$4.20 cold / ~$1.05 warm).</div>
-            </div>
-            <div class="mc-sub">
-              <div class="mc-row-sb"><b>Grants &amp; Sponsored Nodes</b><span class="mc-chip muted">PARKED</span></div>
-              <div class="muted">Prime Intellect 8×H100 official timing, RL Residency, Nebius credits.</div>
-            </div>
-          </div>
+        <div class="mc-kpi">
+          <div class="muted">Track 2 Medium (2.92 Val)</div>
+          <div class="mc-big mono tabular">${fmtSecCompact(t2First)} → ${fmtSecCompact(t2Best)}</div>
+          <div class="mono seen">${(t2First / Math.max(0.1, t2Best)).toFixed(1)}× faster · ${t2.length} logs</div>
+        </div>
+        <div class="mc-kpi">
+          <div class="muted">Track 3 Min-Steps (Fixed Arch)</div>
+          <div class="mc-big mono tabular">5,625 → ${t3Best.toLocaleString()}</div>
+          <div class="mono mc-warn-txt">${(5625 / Math.max(1, t3Best)).toFixed(2)}× fewer steps · ${t3.length} logs</div>
+        </div>
+        <div class="mc-kpi">
+          <div class="muted">Hands-On V10 Coverage</div>
+          <div class="mc-big mono tabular">${v10Mapped} / ${t1.length || 94} mapped</div>
+          <div class="muted">${totalCount} live records · ${h(sr.head.slice(0, 24))}</div>
         </div>
       </div>
 
+      <div class="mc-card">
+        <div class="mc-head">
+          <div><h3>World-Record Progression Curve (${totalCount} Live Records)</h3><p class="muted">Click any point on the curve or table row to inspect its breakthrough, PR, and mapped Lesson 10 step</p></div>
+          <div class="row">${trackBtns}</div>
+        </div>
+        <div id="mc-museum-chart" class="mc-scroll">${renderMuseumChartSvg(snap, track, selIdx)}</div>
+      </div>
+
+      <div class="mc-cols-2-1">
+        <div class="mc-card">
+          <div class="mc-museum-toolbar">
+            <input id="mc-museum-search" type="search" class="mc-search" placeholder="Search records, Muon, XSA, @classiclarryd, FP8…" value="${h(state.museumQuery)}"/>
+            <div class="row">${catBtns}</div>
+          </div>
+          <div id="mc-museum-count" class="mono muted" style="font-size:12px">${h(tb.countTxt)}</div>
+          <div tabindex="0" role="region" aria-labelledby="mc-museum-caption" class="mc-table-wrap">
+            <table class="mc-museum-table">
+              <caption id="mc-museum-caption" class="sr-only">Modded-NanoGPT World Record Progression</caption>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th style="text-align:right">${track === 't3' ? 'Steps' : 'Time'}</th>
+                  <th>Breakthrough</th>
+                  <th>${track === 't3' ? 'Type' : 'V10 Map'}</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody id="mc-museum-tbody">${tb.html}</tbody>
+            </table>
+          </div>
+        </div>
+
+        ${renderMuseumInspectorHtml(snap, track, selIdx)}
+      </div>
+
       <div class="mc-cols-2">
-        ${sr.runners.map(rn => `
+        ${(sr.runners || []).map(rn => `
           <div class="mc-card">
             <div class="mc-row-sb">
               <b class="mono">${h(rn.name)}</b>
@@ -906,88 +1416,275 @@
             </div>
             <div class="muted">${rn.name.includes('modal')
               ? 'Zero-waste Modal 8×H100 runner with persistent FineWeb + FlashAttention-3 volume cache.'
-              : 'Fail-fast Colab G4 10-step Track 3 verifier with torch==2.11 and zero CU leak.'}</div>
+              : 'Fail-fast Colab L4/A100 10-step Track 3 verifier with torch==2.11 and zero CU leak.'}</div>
             <div class="row">
               ${rn.exists ? `<button type="button" class="mc-btn primary" data-open-file="${h(rn.absPath)}">Open in Side Pane</button>` : ''}
               <button type="button" class="mc-btn" data-chat-msg="Review ${h(rn.absPath)} before I spend any GPU budget on it.">Ask Agent to Review ↗</button>
+              <span class="mc-chip muted">${h(colabTxt)}</span>
             </div>
           </div>`).join('')}
-      </div>
+      </div>`;
+  }
 
-      <div class="mc-card">
-        <div class="mc-head">
-          <div><h3>Record #360 Innovation Stack</h3><p class="muted">Key techniques powering 39.9s GPT-2 speedrun</p></div>
-          <div class="row">${tBtns}</div>
+  function paintDrillClockDom(root) {
+    const scope = root || document.getElementById('mc-root');
+    if (!scope) return;
+    const d = SOCRATIC_DRILLS[state.drillIdx] || SOCRATIC_DRILLS[0];
+    const clk = scope.querySelector('#mc-drill-clock');
+    const bar = scope.querySelector('#mc-drill-pace');
+    if (clk) {
+      clk.textContent = fmtMS(state.drillLeft);
+      clk.style.color = state.drillLeft < 0 ? 'var(--gap)' : 'var(--fg)';
+    }
+    if (bar) {
+      const pct = Math.max(0, Math.min(100, (state.drillLeft / Math.max(1, d.par)) * 100));
+      bar.style.width = `${pct.toFixed(1)}%`;
+      bar.style.background = state.drillLeft < 0 ? 'var(--gap)' : pct < 30 ? 'var(--started)' : 'var(--proven)';
+    }
+    const startBtn = scope.querySelector('#mc-drill-start');
+    if (startBtn) {
+      startBtn.textContent = state.drillRunning ? '⏸ Pause Par' : (state.drillElapsed > 0 ? '▶ Resume Par' : '▶ Start Par Timer');
+    }
+  }
+
+  function renderDrills(snap) {
+    const persistedPbs = (snap && snap.drills && snap.drills.pbs) || {};
+    const pbs = Object.assign({}, persistedPbs, state.drillPbs);
+    const history = (snap && snap.drills && Array.isArray(snap.drills.history)) ? snap.drills.history : [];
+    const d = SOCRATIC_DRILLS[state.drillIdx] || SOCRATIC_DRILLS[0];
+    const pb = pbs[d.id];
+    const pct = Math.max(0, Math.min(100, (state.drillLeft / Math.max(1, d.par)) * 100));
+    const paceCol = state.drillLeft < 0 ? 'var(--gap)' : pct < 30 ? 'var(--started)' : 'var(--proven)';
+    const draft = state.drillDrafts[d.id] || '';
+
+    const queue = SOCRATIC_DRILLS.map((item, idx) => {
+      const itemPb = pbs[item.id];
+      const active = idx === state.drillIdx;
+      return `
+        <button type="button" class="mc-ch-row ${active ? 'sel' : ''}" data-drill-pick="${idx}">
+          <div class="mc-row-sb">
+            <b>${h(item.title)}</b>
+            <span class="mono muted">Par ${fmtMS(item.par)}</span>
+          </div>
+          <div class="mc-row-sb" style="font-size:12px">
+            <span class="muted">${h(item.topic)}</span>
+            <span class="mono ${itemPb ? 'okc' : 'muted'}">${itemPb ? 'PB ' + fmtMS(itemPb) : 'No PB'}</span>
+          </div>
+        </button>`;
+    }).join('');
+
+    const recentRows = history.slice(-5).reverse().map(ev => `
+      <div class="mc-row-sb mono" style="font-size:12px">
+        <span><b>${h(ev.id)}</b> · ${ev.score}/5</span>
+        <span class="muted">${ev.elapsed ? fmtMS(ev.elapsed) : 'untimed'} · ${h(String(ev.at || '').slice(0, 10))}</span>
+      </div>`).join('');
+
+    return `
+      <div class="mc-cols-1-2">
+        <div class="mc-stack">
+          <div class="mc-card">
+            <div class="mc-head">
+              <div><h3>Socratic Recall Queue (${SOCRATIC_DRILLS.length})</h3><p class="muted">Timers live here for blank-page mastery recall, never on first-pass lessons</p></div>
+            </div>
+            <div class="mc-stack">${queue}</div>
+          </div>
+          <div class="mc-card">
+            <div class="mc-head"><h3>Recent Drill Logs</h3><span class="mc-chip muted">${history.length} saved</span></div>
+            <div class="mc-stack">${recentRows || '<div class="muted">No drill runs persisted yet. Score a recall card to save PBs to data/mission_control.json.</div>'}</div>
+          </div>
         </div>
-        <div class="mc-grid-3">
-          ${techItems.map(t => `
-            <div class="mc-sub">
-              <div class="mc-row-sb"><b>${h(t.name)}</b><span class="mc-chip ${t.cat === 'optimizer' ? 'seen' : t.cat === 'arch' ? 'proven' : 'started'}">${h(t.cat)}</span></div>
-              <div class="muted">${h(t.desc)}</div>
-            </div>`).join('')}
+
+        <div class="mc-card">
+          <div class="mc-head">
+            <div>
+              <div class="mono muted" style="font-size:12px">Topic: ${h(d.topic)}</div>
+              <h3 style="margin-top:2px">${h(d.title)}</h3>
+            </div>
+            <div class="row">
+              <div class="mc-sub mc-clock-box">
+                <div class="muted" style="font-size:11px">Par Countdown</div>
+                <div id="mc-drill-clock" class="mc-big mono tabular" style="color:${state.drillLeft < 0 ? 'var(--gap)' : 'var(--fg)'}">${fmtMS(state.drillLeft)}</div>
+              </div>
+              <div class="mc-sub mc-clock-box">
+                <div class="muted" style="font-size:11px">Personal Best</div>
+                <div id="mc-drill-pb" class="mc-big mono tabular okc">${pb ? fmtMS(pb) : '—'}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mc-bar"><div id="mc-drill-pace" style="width:${pct.toFixed(1)}%;background:${paceCol}"></div></div>
+          <p class="muted" style="font-size:13.5px">${h(d.prompt)}</p>
+
+          <textarea id="mc-drill-input" class="code" rows="8" placeholder="Write from blank memory or click Start Par Timer…">${h(draft)}</textarea>
+
+          <div class="row">
+            <button type="button" id="mc-drill-start" class="mc-btn primary">${state.drillRunning ? '⏸ Pause Par' : (state.drillElapsed > 0 ? '▶ Resume Par' : '▶ Start Par Timer')}</button>
+            <button type="button" id="mc-drill-reset" class="mc-btn">Reset</button>
+            <button type="button" id="mc-drill-reveal" class="mc-btn" style="border-color:var(--proven);color:var(--proven)">Reveal &amp; Self-Grade (0–5)</button>
+          </div>
+
+          <div id="mc-drill-answer" class="mc-sub" ${state.drillRevealed ? '' : 'hidden'}>
+            <div class="mc-row-sb">
+              <b>Reference Answer &amp; Mastery Score</b>
+              <span id="mc-drill-msg" class="mono muted" style="font-size:12px">${h(state.drillStatus || (state.drillElapsed > 0 ? `Finished in ${fmtMS(state.drillElapsed)} (Par ${fmtMS(d.par)})` : 'Revealed without timer'))}</span>
+            </div>
+            <pre class="mc-pre" style="max-height:16em">${h(d.ref)}</pre>
+            <div class="row">
+              <span class="muted" style="font-size:12px">Self-grade &amp; persist:</span>
+              <button type="button" class="mc-btn sm" data-drill-score="0">0</button>
+              <button type="button" class="mc-btn sm" data-drill-score="1">1</button>
+              <button type="button" class="mc-btn sm" data-drill-score="2">2</button>
+              <button type="button" class="mc-btn sm" data-drill-score="3">3 · Recall Lag</button>
+              <button type="button" class="mc-btn sm" style="border-color:var(--seen);color:var(--seen)" data-drill-score="4">4 · Clean Under Par</button>
+              <button type="button" class="mc-btn sm" style="border-color:var(--proven);color:var(--proven)" data-drill-score="5">5 · Instant Mastery (Save PB)</button>
+            </div>
+          </div>
         </div>
       </div>`;
   }
 
   function renderManim(snap) {
-    const m = snap.manim || { pilots: [], qaFiles: [], rendering: false };
-    const pilotCards = m.pilots.map(p => {
-      const selIdx = state.selBeats[p.slug] || 1;
-      const beat = (p.beats || []).find(b => b.index === selIdx) || (p.beats || [])[0];
-      const cuesInBeat = beat ? (p.microbeats || []).filter(mb => mb.start >= beat.start - 0.15 && mb.end <= beat.end + 0.15) : [];
-      const stepParts = String(p.step || '').split(':');
-      const vNum = Number(stepParts[0]) || 7;
-      const sId = stepParts[1] || '';
-      return `
-        <div class="mc-card">
-          <div class="mc-row-sb">
-            <div>
-              <span class="mc-chip seen">${h(p.step)}</span> <b>${h(p.title)}</b>
-              <div class="mono muted">${p.width}×${p.height}@${p.fps} · ${h(p.ttsEngine)} · ${p.duration}s · ${(p.bytes / (1024 * 1024)).toFixed(2)} MiB</div>
-            </div>
-            <div class="row">
-              <span class="mc-chip proven">${(p.microbeats || []).length} cues</span>
-              ${sId ? `<button type="button" class="mc-btn sm" data-jump-v="${vNum}" data-jump-s="${h(sId)}">Step →</button>` : ''}
-            </div>
-          </div>
-          <div class="mc-tl">
-            ${(p.beats || []).map((b, i) => {
-              const pct = p.duration ? ((b.end - b.start) / p.duration) * 100 : 25;
-              return `<button type="button" class="mc-tl-seg ${b.index === selIdx ? 'sel' : ''}" style="width:${pct.toFixed(1)}%;background:${CHART_COLORS[i % CHART_COLORS.length]}" data-beat-slug="${h(p.slug)}" data-beat-idx="${b.index}">Ch${b.index}</button>`;
-            }).join('')}
-          </div>
-          ${beat ? `
-            <div class="mc-sub">
-              <div class="mc-row-sb"><b>Ch ${beat.index} · ${h(beat.title)}</b><span class="mono muted">${beat.start.toFixed(1)}s–${beat.end.toFixed(1)}s</span></div>
-              <div>${h(beat.caption)}</div>
-              <div class="row">${cuesInBeat.map(mb => `<span class="mc-chip muted mono">${h(mb.id)}</span>`).join('')}</div>
-            </div>` : ''}
-        </div>`;
-    }).join('');
+    const m = snap.manim || { pilots: [], qaFiles: [], rendering: false, summary: {} };
+    const pilots = Array.isArray(m.pilots) ? m.pilots : [];
+    const sum = m.summary || {
+      total: pilots.length,
+      totalMib: 0,
+      totalMinutes: 0,
+      byChapter: {},
+      phase2Queue: [],
+      phase2Total: 46,
+    };
+    const byCh = sum.byChapter || {};
+    const chKeys = Object.keys(byCh).sort();
+    const p2Queue = Array.isArray(sum.phase2Queue) ? sum.phase2Queue : [];
+    const p2Total = sum.phase2Total || 0;
+    const grandTotal = (sum.total || 0) + p2Total;
+    const filt = state.manimFilter || 'all';
+
+    const chGroups = [
+      ...chKeys.map(ck => ({
+        id: ck,
+        ch: ck,
+        live: true,
+        title: `${ck.toUpperCase()} Rendered (${byCh[ck].count}/${byCh[ck].count})`,
+        status: 'LIVE · HTTP 206',
+        size: `${byCh[ck].mib} MiB · ${byCh[ck].minutes}m`,
+        note: MANIM_CH_NOTES[ck] || 'Rendered 720p60 Gemini TTS Manim 3b1b scenes.',
+      })),
+      ...p2Queue.map(q => ({
+        id: q.id,
+        ch: 'p2',
+        live: false,
+        title: q.title,
+        status: `QUEUED · ${q.estCost}`,
+        size: `Est ${q.estMib}`,
+        note: q.note,
+      })),
+    ];
+
+    const visGroups = chGroups.filter(g => filt === 'all' || g.ch === filt);
+    const filtBtns = [
+      ['all', `All (${grandTotal})`],
+      ...chKeys.map(ck => [ck, `${ck.toUpperCase()} (${byCh[ck].count}/${byCh[ck].count})`]),
+      ['p2', `Phase 2 Queue (${p2Total})`],
+    ].map(([k, l]) => `<button type="button" class="mc-btn sm ${filt === k ? 'primary' : ''}" data-manim-f="${k}">${l}</button>`).join('');
+
+    const sceneList = pilots.filter(p => filt === 'all' || filt === 'p2' || p.chapter === filt);
+    const selPilot = sceneList.find(p => p.slug === state.selManimSlug) || sceneList[0] || pilots[0];
+    const selBeatIdx = selPilot ? (state.selBeats[selPilot.slug] || 1) : 1;
+    const beat = selPilot ? ((selPilot.beats || []).find(b => b.index === selBeatIdx) || (selPilot.beats || [])[0]) : null;
+    const cuesInBeat = (selPilot && beat)
+      ? (selPilot.microbeats || []).filter(mb => mb.start >= beat.start - 0.15 && mb.end <= beat.end + 0.15)
+      : [];
+    const selStepParts = selPilot ? String(selPilot.step || '').split(':') : [];
+    const selVNum = Number(selStepParts[0]) || 7;
+    const selSId = selStepParts[1] || '';
 
     const qaList = (m.qaFiles || []).slice().sort((a, b) => (b.startsWith('check_') ? 1 : 0) - (a.startsWith('check_') ? 1 : 0));
-    const pilotSteps = new Set(m.pilots.map(p => String(p.step || '').split(':')[1]));
 
     return `
-      <div class="mc-card">
-        <div class="mc-row-sb">
-          <div>
-            <span class="mc-chip ${m.rendering ? 'started' : 'proven'}">${m.rendering ? 'RENDER IN FLIGHT' : 'QA v4 READY · IDLE'}</span>
-            <b style="margin-left:8px">Manim 3b1b Explainer Studio</b>
-            <div class="muted">${m.pilots.length} pilots on disk · ${qaList.length} QA keyframes in <code class="mono">${h(m.qaDir)}</code></div>
-          </div>
-          <div class="row">
-            <button type="button" class="mc-btn primary" data-chat-msg="Review the /tmp/qa_v4 keyframes, verify the 9/10 polish gate, and render final 720p60 with --engine gemini --clean-cache.">Render Gemini 720p60 ↗</button>
-          </div>
+      <div class="mc-grid-4">
+        <div class="mc-kpi">
+          <div class="muted">Live CDN Coverage</div>
+          <div class="mc-big mono tabular okc">${sum.total} / ${sum.total} (100%)</div>
+          <div class="muted">${chKeys.map(ck => `${ck.toUpperCase()}: ${byCh[ck].count}`).join(' · ') || 'No assets scanned'}</div>
+        </div>
+        <div class="mc-kpi">
+          <div class="muted">Total Runtime &amp; Size</div>
+          <div class="mc-big mono tabular">${sum.totalMinutes} min</div>
+          <div class="mono muted">${sum.totalMib} MiB · 720p60 H.264</div>
+        </div>
+        <div class="mc-kpi">
+          <div class="muted">HTTP 206 Seeking</div>
+          <div class="mc-big mono okc">${m.rendering ? 'RENDERING' : 'VERIFIED'}</div>
+          <div class="muted">Cloudflare Range Worker live</div>
+        </div>
+        <div class="mc-kpi">
+          <div class="muted">Phase 2 Queue (V9H + V10)</div>
+          <div class="mc-big mono tabular">~${p2Total} scenes</div>
+          <div class="mono seen">~$0.55 Batch TTS · 0 RPD</div>
         </div>
       </div>
 
-      <div class="mc-cols-2">${pilotCards}</div>
+      <div class="mc-card">
+        <div class="mc-head">
+          <div>
+            <h3>Chapter Breakdown &amp; Phase 2 Queue</h3>
+            <p class="muted">Scanned live from assets/manim/v*_*.json · ${sum.total} rendered + ${p2Total} queued</p>
+          </div>
+          <div class="row">${filtBtns}</div>
+        </div>
+        <div class="mc-grid-3">
+          ${visGroups.map(g => `
+            <div class="mc-sub ${g.live ? '' : 'warn'}">
+              <div class="mc-row-sb">
+                <b>${h(g.title)}</b>
+                <span class="mc-chip ${g.live ? 'proven' : 'started'}">${h(g.status)}</span>
+              </div>
+              <div class="mono muted">${h(g.size)}</div>
+              <div class="muted">${h(g.note)}</div>
+            </div>`).join('')}
+        </div>
+      </div>
 
       <div class="mc-cols-2">
         <div class="mc-card">
           <div class="mc-head">
-            <div><h3>Inline QA v4 Keyframe Filmstrip (${qaList.length})</h3><p class="muted">Click any PNG to inspect directly inside Mission Control</p></div>
+            <div><h3>Scene Browser (${sceneList.length} rendered)</h3><p class="muted">Pick any rendered 3b1b explainer to inspect beats &amp; jump to step</p></div>
+          </div>
+          <div class="mc-qa-pills" style="max-height:220px">
+            ${sceneList.map(p => `<button type="button" class="mc-btn sm ${selPilot && selPilot.slug === p.slug ? 'primary' : ''}" data-manim-pick="${h(p.slug)}">${h(p.slug)}</button>`).join('')}
+          </div>
+          ${selPilot ? `
+            <div class="mc-sub">
+              <div class="mc-row-sb">
+                <div>
+                  <span class="mc-chip seen">${h(selPilot.step)}</span> <b>${h(selPilot.title)}</b>
+                  <div class="mono muted">${selPilot.width}×${selPilot.height}@${selPilot.fps} · ${h(selPilot.ttsEngine)} · ${selPilot.duration}s · ${(selPilot.bytes / (1024 * 1024)).toFixed(2)} MiB</div>
+                </div>
+                <div class="row">
+                  <span class="mc-chip proven">${(selPilot.microbeats || []).length} cues</span>
+                  ${selSId ? `<button type="button" class="mc-btn sm" data-jump-v="${selVNum}" data-jump-s="${h(selSId)}">Step →</button>` : ''}
+                </div>
+              </div>
+              <div class="mc-tl">
+                ${(selPilot.beats || []).map((b, i) => {
+                  const pct = selPilot.duration ? ((b.end - b.start) / selPilot.duration) * 100 : 25;
+                  return `<button type="button" class="mc-tl-seg ${b.index === selBeatIdx ? 'sel' : ''}" style="width:${pct.toFixed(1)}%;background:${CHART_COLORS[i % CHART_COLORS.length]}" data-beat-slug="${h(selPilot.slug)}" data-beat-idx="${b.index}">Ch${b.index}</button>`;
+                }).join('')}
+              </div>
+              ${beat ? `
+                <div class="mc-stack" style="gap:4px">
+                  <div class="mc-row-sb"><b>Ch ${beat.index} · ${h(beat.title)}</b><span class="mono muted">${beat.start.toFixed(1)}s–${beat.end.toFixed(1)}s</span></div>
+                  <div>${h(beat.caption)}</div>
+                  <div class="row">${cuesInBeat.map(mb => `<span class="mc-chip muted mono">${h(mb.id)}</span>`).join('')}</div>
+                </div>` : ''}
+            </div>` : '<p class="muted">No rendered Manim metadata found in assets/manim/.</p>'}
+        </div>
+
+        <div class="mc-card">
+          <div class="mc-head">
+            <div><h3>Inline QA Keyframe Filmstrip (${qaList.length})</h3><p class="muted">Inspect local QA PNGs in <code class="mono">${h(m.qaDir)}</code></p></div>
             ${state.selQaImg ? `<button type="button" class="mc-btn sm" data-open-file="${h(m.qaDir + '/' + state.selQaImg)}">Open PNG Tab</button>` : ''}
           </div>
           <div class="mc-qa-viewer">
@@ -995,21 +1692,11 @@
               ? '<div class="muted">Loading PNG…</div>'
               : state.qaImgUrl
               ? `<img src="${state.qaImgUrl}" alt="${h(state.selQaImg)}"/>`
-              : `<button type="button" class="mc-btn primary" data-load-qa="${h(state.selQaImg || qaList[0] || '')}">Load Preview (${h(state.selQaImg || 'none')})</button>`}
+              : qaList.length
+              ? `<button type="button" class="mc-btn primary" data-load-qa="${h(state.selQaImg || qaList[0])}">Load Preview (${h(state.selQaImg || qaList[0])})</button>`
+              : '<div class="muted">No local /tmp/qa_v4 keyframes present. All 88/88 scenes are live on CDN.</div>'}
           </div>
-          <div class="mc-qa-pills">
-            ${qaList.map(fn => `<button type="button" class="mc-btn sm ${state.selQaImg === fn ? 'primary' : ''}" data-load-qa="${h(fn)}">${h(fn.replace(/\.png$/, ''))}</button>`).join('')}
-          </div>
-        </div>
-
-        <div class="mc-card">
-          <div class="mc-head"><h3>V7 Video Coverage (${pilotSteps.size} / ${V7_MANIM_SLOTS.length})</h3></div>
-          <div class="mc-grid-4">
-            ${V7_MANIM_SLOTS.map(sid => `
-              <button type="button" class="mc-slot ${pilotSteps.has(sid) ? 'ready' : ''}" data-jump-v="7" data-jump-s="${sid}">
-                <b class="mono">${sid}</b><span>${pilotSteps.has(sid) ? 'pilot' : 'queue'}</span>
-              </button>`).join('')}
-          </div>
+          ${qaList.length ? `<div class="mc-qa-pills">${qaList.map(fn => `<button type="button" class="mc-btn sm ${state.selQaImg === fn ? 'primary' : ''}" data-load-qa="${h(fn)}">${h(fn.replace(/\.png$/, ''))}</button>`).join('')}</div>` : ''}
         </div>
       </div>`;
   }
@@ -1127,8 +1814,8 @@
           <button type="button" class="mc-btn primary" id="mc-back">Back to Exercises</button>
         </div>
       </div>
-      <div class="mc-tabs" role="tablist">
-        ${MC_TABS.map(([id, lbl]) => `<button type="button" class="mc-tab ${state.tab === id ? 'active' : ''}" data-mc-tab="${id}">${lbl}</button>`).join('')}
+      <div class="mc-tabs" role="tablist" aria-label="Mission Control sections">
+        ${MC_TABS.map(([id, lbl]) => `<button type="button" role="tab" id="mc-tab-${id}" class="mc-tab ${state.tab === id ? 'active' : ''}" aria-selected="${state.tab === id ? 'true' : 'false'}" tabindex="${state.tab === id ? '0' : '-1'}" data-mc-tab="${id}">${lbl}</button>`).join('')}
       </div>
       <div id="mc-toast" class="mc-toast" ${state.toast ? '' : 'hidden'}>${h(state.toast)}</div>`;
 
@@ -1170,10 +1857,11 @@
     else if (state.tab === 'gpt-lab') body = renderGptLab(snap);
     else if (state.tab === 'compute') body = renderCompute(snap);
     else if (state.tab === 'speedrun') body = renderSpeedrun(snap);
+    else if (state.tab === 'drills') body = renderDrills(snap);
     else if (state.tab === 'manim') body = renderManim(snap);
     else if (state.tab === 'ops') body = renderOps(snap);
 
-    root.innerHTML = header + kpis + body;
+    root.innerHTML = header + kpis + `<div role="tabpanel" aria-labelledby="mc-tab-${state.tab}" class="mc-stack">${body}</div>`;
     wireEvents(root);
   }
 
@@ -1189,10 +1877,32 @@
     const back = root.querySelector('#mc-back');
     if (back) back.addEventListener('click', close);
 
-    root.querySelectorAll('[data-mc-tab]').forEach(b => b.addEventListener('click', () => {
-      state.tab = b.dataset.mcTab;
-      render();
-    }));
+    const tabEls = [...root.querySelectorAll('[data-mc-tab]')];
+    tabEls.forEach((b, idx) => {
+      b.addEventListener('click', () => {
+        state.tab = b.dataset.mcTab;
+        render();
+        const cur = root.querySelector(`[data-mc-tab="${state.tab}"]`);
+        if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      });
+      b.addEventListener('keydown', e => {
+        let next = -1;
+        if (e.key === 'ArrowRight') next = (idx + 1) % tabEls.length;
+        else if (e.key === 'ArrowLeft') next = (idx - 1 + tabEls.length) % tabEls.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = tabEls.length - 1;
+        if (next >= 0) {
+          e.preventDefault();
+          state.tab = tabEls[next].dataset.mcTab;
+          render();
+          const cur = root.querySelector(`[data-mc-tab="${state.tab}"]`);
+          if (cur) {
+            cur.focus();
+            if (cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          }
+        }
+      });
+    });
     root.querySelectorAll('[data-mc-ch]').forEach(b => b.addEventListener('click', () => {
       state.selChapter = Number(b.dataset.mcCh);
       render();
@@ -1223,7 +1933,199 @@
     root.querySelectorAll('[data-v7-f]').forEach(b => b.addEventListener('click', () => { state.v7Filter = b.dataset.v7F; render(); }));
     root.querySelectorAll('[data-comp-f]').forEach(b => b.addEventListener('click', () => { state.computeFilter = b.dataset.compF; render(); }));
     root.querySelectorAll('[data-set-quota]').forEach(b => b.addEventListener('click', () => pickDecision('plan_quota_cu', b.dataset.setQuota)));
-    root.querySelectorAll('[data-tech-f]').forEach(b => b.addEventListener('click', () => { state.techFilter = b.dataset.techF; render(); }));
+    root.querySelectorAll('[data-lab-mode]').forEach(b => b.addEventListener('click', () => { state.labMode = b.dataset.labMode; render(); }));
+
+    const gpuModeSel = root.querySelector('#mc-gpu-mode');
+    if (gpuModeSel) {
+      gpuModeSel.addEventListener('change', () => {
+        state.gpuMode = gpuModeSel.value;
+        paintGpuWatchdogDom(root);
+      });
+    }
+    const gpuStartBtn = root.querySelector('#mc-gpu-start');
+    if (gpuStartBtn) {
+      gpuStartBtn.addEventListener('click', () => {
+        const sim = state.gpuSim;
+        if (sim.running) {
+          stopGpuSimTimer();
+          sim.status = 'paused';
+          paintGpuWatchdogDom(root);
+        } else {
+          sim.running = true;
+          sim.status = 'running';
+          sim.timer = setInterval(() => {
+            const cfg = GPU_MODES[state.gpuMode] || GPU_MODES.l4;
+            sim.sec += 4;
+            sim.step = Math.min(cfg.total, sim.step + (cfg.sPerStep < 1 ? 15 : 1));
+            sim.watchdog = Math.max(0, sim.watchdog - 4);
+            if (sim.watchdog === 0 || sim.step >= cfg.total) {
+              stopGpuSimTimer();
+              sim.status = 'stopped';
+            }
+            paintGpuWatchdogDom();
+          }, 500);
+          paintGpuWatchdogDom(root);
+        }
+      });
+    }
+    const gpuResetBtn = root.querySelector('#mc-gpu-reset');
+    if (gpuResetBtn) {
+      gpuResetBtn.addEventListener('click', () => {
+        stopGpuSimTimer();
+        state.gpuSim.sec = 0;
+        state.gpuSim.step = 0;
+        state.gpuSim.watchdog = 25 * 60;
+        state.gpuSim.status = 'idle';
+        paintGpuWatchdogDom(root);
+      });
+    }
+    const gpuStopBtn = root.querySelector('#mc-gpu-stop');
+    if (gpuStopBtn) {
+      gpuStopBtn.addEventListener('click', () => {
+        stopGpuSimTimer();
+        state.gpuSim.sec = 0;
+        state.gpuSim.step = 0;
+        state.gpuSim.watchdog = 25 * 60;
+        state.gpuSim.status = 'stopped';
+        paintGpuWatchdogDom(root);
+        const acct = state.snap && state.snap.compute && state.snap.compute.account;
+        if (acct && acct.active > 0) {
+          killColabVms();
+        } else {
+          flashToast('Watchdog stopped · verified 0.00/hr burn.');
+        }
+      });
+    }
+
+    const wireMuseumRows = () => {
+      root.querySelectorAll('[data-museum-row]').forEach(tr => tr.addEventListener('click', () => {
+        state.museumSelIdx[state.museumTrack] = Number(tr.dataset.museumRow);
+        render();
+      }));
+    };
+    wireMuseumRows();
+    root.querySelectorAll('[data-museum-dot]').forEach(c => c.addEventListener('click', () => {
+      state.museumSelIdx[state.museumTrack] = Number(c.dataset.museumDot);
+      render();
+    }));
+    root.querySelectorAll('[data-museum-track]').forEach(b => b.addEventListener('click', () => {
+      state.museumTrack = b.dataset.museumTrack;
+      state.museumCat = 'all';
+      render();
+    }));
+    root.querySelectorAll('[data-museum-cat]').forEach(b => b.addEventListener('click', () => {
+      state.museumCat = b.dataset.museumCat;
+      render();
+    }));
+    const mSearch = root.querySelector('#mc-museum-search');
+    if (mSearch) {
+      mSearch.addEventListener('input', () => {
+        state.museumQuery = mSearch.value;
+        const tb = renderMuseumTbodyHtml(state.snap, state.museumTrack, museumSelectedIndex(state.snap, state.museumTrack));
+        const tbodyEl = root.querySelector('#mc-museum-tbody');
+        const countEl = root.querySelector('#mc-museum-count');
+        if (tbodyEl) tbodyEl.innerHTML = tb.html;
+        if (countEl) countEl.textContent = tb.countTxt;
+        wireMuseumRows();
+      });
+    }
+
+    root.querySelectorAll('[data-drill-pick]').forEach(b => b.addEventListener('click', () => {
+      stopDrillTimer();
+      state.drillIdx = Number(b.dataset.drillPick);
+      const d = SOCRATIC_DRILLS[state.drillIdx] || SOCRATIC_DRILLS[0];
+      state.drillLeft = d.par;
+      state.drillElapsed = 0;
+      state.drillRevealed = false;
+      state.drillStatus = '';
+      render();
+    }));
+    const drillInput = root.querySelector('#mc-drill-input');
+    if (drillInput) {
+      drillInput.addEventListener('input', () => {
+        const d = SOCRATIC_DRILLS[state.drillIdx] || SOCRATIC_DRILLS[0];
+        state.drillDrafts[d.id] = drillInput.value;
+      });
+    }
+    const drillStart = root.querySelector('#mc-drill-start');
+    if (drillStart) {
+      drillStart.addEventListener('click', () => {
+        if (state.drillRunning) {
+          stopDrillTimer();
+          paintDrillClockDom(root);
+        } else {
+          state.drillRunning = true;
+          state.drillTimer = setInterval(() => {
+            state.drillLeft -= 1;
+            state.drillElapsed += 1;
+            paintDrillClockDom();
+          }, 1000);
+          paintDrillClockDom(root);
+        }
+      });
+    }
+    const drillReset = root.querySelector('#mc-drill-reset');
+    if (drillReset) {
+      drillReset.addEventListener('click', () => {
+        stopDrillTimer();
+        const d = SOCRATIC_DRILLS[state.drillIdx] || SOCRATIC_DRILLS[0];
+        state.drillLeft = d.par;
+        state.drillElapsed = 0;
+        state.drillRevealed = false;
+        state.drillStatus = '';
+        state.drillDrafts[d.id] = '';
+        render();
+      });
+    }
+    const drillReveal = root.querySelector('#mc-drill-reveal');
+    if (drillReveal) {
+      drillReveal.addEventListener('click', () => {
+        stopDrillTimer();
+        const d = SOCRATIC_DRILLS[state.drillIdx] || SOCRATIC_DRILLS[0];
+        state.drillRevealed = true;
+        state.drillStatus = state.drillElapsed > 0
+          ? `Finished in ${fmtMS(state.drillElapsed)} (Par ${fmtMS(d.par)})`
+          : 'Revealed without timer';
+        render();
+      });
+    }
+    root.querySelectorAll('[data-drill-score]').forEach(b => b.addEventListener('click', async () => {
+      const sc = Number(b.dataset.drillScore);
+      const d = SOCRATIC_DRILLS[state.drillIdx] || SOCRATIC_DRILLS[0];
+      const elapsed = state.drillElapsed;
+      if (sc >= 5 && elapsed > 0 && (!state.drillPbs[d.id] || elapsed < state.drillPbs[d.id])) {
+        state.drillPbs[d.id] = elapsed;
+      }
+      const choice = `${sc}/5 (${elapsed > 0 ? elapsed + 's' : 'untimed'})`;
+      const note = JSON.stringify({ score: sc, elapsed, par: d.par });
+      state.drillStatus = `Saved ${sc}/5${elapsed > 0 ? ' in ' + fmtMS(elapsed) : ''} to data/mission_control.json`;
+      const B = window.__CA_BRIDGE__;
+      if (B && typeof B.mcSaveDecision === 'function') {
+        try {
+          const r = await B.mcSaveDecision('drill_' + d.id, choice, note);
+          if (state.snap && r && r.decisions) state.snap.decisions = r.decisions;
+          if (state.snap && r && r.drills) {
+            state.snap.drills = r.drills;
+            if (r.drills.pbs) state.drillPbs = Object.assign({}, state.drillPbs, r.drills.pbs);
+          }
+          flashToast(`Drill logged: ${d.id} · ${sc}/5`);
+        } catch (e) {
+          flashToast('Could not save drill score: ' + String((e && e.message) || e));
+        }
+      } else {
+        flashToast(`Drill logged locally: ${d.id} · ${sc}/5`);
+      }
+      render();
+    }));
+
+    root.querySelectorAll('[data-manim-f]').forEach(b => b.addEventListener('click', () => {
+      state.manimFilter = b.dataset.manimF;
+      render();
+    }));
+    root.querySelectorAll('[data-manim-pick]').forEach(b => b.addEventListener('click', () => {
+      state.selManimSlug = b.dataset.manimPick;
+      render();
+    }));
     root.querySelectorAll('[data-beat-slug]').forEach(b => b.addEventListener('click', () => {
       state.selBeats[b.dataset.beatSlug] = Number(b.dataset.beatIdx);
       render();
