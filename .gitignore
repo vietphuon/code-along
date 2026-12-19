@@ -4,6 +4,7 @@ dist/app.html
 dist/bridge.js
 dist/cdn/
 assets/manim/*.mp4
+memes/*.gif
 .cloudflare/
 .manim_cache/
 __pycache__/
