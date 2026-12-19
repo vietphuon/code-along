@@ -1,0 +1,132 @@
+{
+  "step": "9:h3",
+  "title": "Validation loss evaluation loop with DDP all_reduce",
+  "duration": 122.3667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_setup",
+      "title": "Entering Clean Evaluation Mode",
+      "caption": "Switch to model.eval(), rewind val_loader.reset(), and disable autograd with torch.no_grad().",
+      "start": 0.0,
+      "end": 30.7667
+    },
+    {
+      "index": 2,
+      "id": "ch2_accum",
+      "title": "Fixed-Step Loss Accumulation",
+      "caption": "Divide each batch loss by val_loss_steps and accumulate loss.detach() into val_loss_accum.",
+      "start": 30.7667,
+      "end": 58.7
+    },
+    {
+      "index": 3,
+      "id": "ch3_ddp",
+      "title": "Averaging Across DDP Ranks",
+      "caption": "dist.all_reduce(..., op=ReduceOp.AVG) synchronizes one global validation loss across GPUs.",
+      "start": 58.7,
+      "end": 89.3667
+    },
+    {
+      "index": 4,
+      "id": "ch4_summary",
+      "title": "Returning to Training Safely",
+      "caption": "Log the global val_loss on rank 0, verify all four eval invariants, and resume model.train().",
+      "start": 89.3667,
+      "end": 122.3667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "h3_1a_why",
+      "start": 0.0,
+      "end": 10.0667,
+      "target": 10.07
+    },
+    {
+      "index": 2,
+      "id": "h3_1b_eval",
+      "start": 10.0667,
+      "end": 21.0667,
+      "target": 11.01
+    },
+    {
+      "index": 3,
+      "id": "h3_1c_nograd",
+      "start": 21.0667,
+      "end": 30.7667,
+      "target": 9.69
+    },
+    {
+      "index": 4,
+      "id": "h3_2a_loop",
+      "start": 30.7667,
+      "end": 40.1333,
+      "target": 9.37
+    },
+    {
+      "index": 5,
+      "id": "h3_2b_divide",
+      "start": 40.1333,
+      "end": 50.8167,
+      "target": 10.68
+    },
+    {
+      "index": 6,
+      "id": "h3_2c_detach",
+      "start": 50.8167,
+      "end": 58.7,
+      "target": 7.88
+    },
+    {
+      "index": 7,
+      "id": "h3_3a_ranks",
+      "start": 58.7,
+      "end": 69.2,
+      "target": 10.5
+    },
+    {
+      "index": 8,
+      "id": "h3_3b_allreduce",
+      "start": 69.2,
+      "end": 80.1667,
+      "target": 10.97
+    },
+    {
+      "index": 9,
+      "id": "h3_3c_single",
+      "start": 80.1667,
+      "end": 89.3667,
+      "target": 9.2
+    },
+    {
+      "index": 10,
+      "id": "h3_4a_log",
+      "start": 89.3667,
+      "end": 100.65,
+      "target": 11.29
+    },
+    {
+      "index": 11,
+      "id": "h3_4b_checklist",
+      "start": 100.65,
+      "end": 112.8,
+      "target": 12.14
+    },
+    {
+      "index": 12,
+      "id": "h3_4c_resume",
+      "start": 112.8,
+      "end": 122.3667,
+      "target": 9.13
+    }
+  ],
+  "video": "v09_h3.mp4",
+  "bytes": 3929742,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

@@ -1,0 +1,132 @@
+{
+  "step": "10:d1",
+  "title": "Partial Key Offset",
+  "duration": 129.5833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_blindness",
+      "title": "Single-Token Key Blindness",
+      "caption": "Standard keys encode only token t, so splitting channels prepares a 2-token key.",
+      "start": 0.0,
+      "end": 33.65
+    },
+    {
+      "index": 2,
+      "id": "ch2_causal_shift",
+      "title": "Causal Right-Shift on Half the Channels",
+      "caption": "Right-shifting k[..., D/2:] by 1 with zero padding at t=0 preserves strict causality.",
+      "start": 33.65,
+      "end": 62.1
+    },
+    {
+      "index": 3,
+      "id": "ch3_phrase_match",
+      "title": "Two-Token Phrase Matching",
+      "caption": "One dot product matches both current token (first half) and previous token (second half).",
+      "start": 62.1,
+      "end": 95.5667
+    },
+    {
+      "index": 4,
+      "id": "ch4_code_record",
+      "title": "Four-Line Slice and Record #49",
+      "caption": "Four lines of pure tensor slicing cut GPT-2 speedrun time from 2.170m to 2.146m.",
+      "start": 95.5667,
+      "end": 129.5833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d1_1a_problem",
+      "start": 0.0,
+      "end": 12.4167,
+      "target": 12.43
+    },
+    {
+      "index": 2,
+      "id": "d1_1b_split",
+      "start": 12.4167,
+      "end": 22.7667,
+      "target": 10.35
+    },
+    {
+      "index": 3,
+      "id": "d1_1c_idea",
+      "start": 22.7667,
+      "end": 33.65,
+      "target": 10.88
+    },
+    {
+      "index": 4,
+      "id": "d1_2a_grid",
+      "start": 33.65,
+      "end": 43.0,
+      "target": 9.34
+    },
+    {
+      "index": 5,
+      "id": "d1_2b_slide",
+      "start": 43.0,
+      "end": 52.5667,
+      "target": 9.58
+    },
+    {
+      "index": 6,
+      "id": "d1_2c_causal",
+      "start": 52.5667,
+      "end": 62.1,
+      "target": 9.52
+    },
+    {
+      "index": 7,
+      "id": "d1_3a_query",
+      "start": 62.1,
+      "end": 72.6667,
+      "target": 10.58
+    },
+    {
+      "index": 8,
+      "id": "d1_3b_dot",
+      "start": 72.6667,
+      "end": 84.1167,
+      "target": 11.44
+    },
+    {
+      "index": 9,
+      "id": "d1_3c_free",
+      "start": 84.1167,
+      "end": 95.5667,
+      "target": 11.45
+    },
+    {
+      "index": 10,
+      "id": "d1_4a_code",
+      "start": 95.5667,
+      "end": 106.4,
+      "target": 10.84
+    },
+    {
+      "index": 11,
+      "id": "d1_4b_shape",
+      "start": 106.4,
+      "end": 118.8667,
+      "target": 12.47
+    },
+    {
+      "index": 12,
+      "id": "d1_4c_record",
+      "start": 118.8667,
+      "end": 129.5833,
+      "target": 10.31
+    }
+  ],
+  "video": "v10_d1.mp4",
+  "bytes": 4180697,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

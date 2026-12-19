@@ -1,0 +1,132 @@
+{
+  "step": "9:h2",
+  "title": "Sharded FineWeb-Edu DataLoaderLite with multi-rank stride",
+  "duration": 125.6,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_uint16",
+      "title": "Unsigned 16-Bit Token Shards",
+      "caption": "Cast uint16 .npy shards via np.int32 to torch.long so token IDs above 32,767 stay unsigned.",
+      "start": 0.0,
+      "end": 33.45
+    },
+    {
+      "index": 2,
+      "id": "ch2_ranks",
+      "title": "Disjoint Multi-Rank Windows",
+      "caption": "Rank r starts at B * T * r so GPUs never process duplicate tokens.",
+      "start": 33.45,
+      "end": 66.9667
+    },
+    {
+      "index": 3,
+      "id": "ch3_stride",
+      "title": "Striding Across the Shard",
+      "caption": "Every rank advances by B * T * num_processes and checks bounds before the next step.",
+      "start": 66.9667,
+      "end": 96.15
+    },
+    {
+      "index": 4,
+      "id": "ch4_rollover",
+      "title": "Shard Rollover and Wrap-Around",
+      "caption": "Modulo rollover loads the next shard and resets every rank to B * T * process_rank.",
+      "start": 96.15,
+      "end": 125.6
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "h2_1a_shards",
+      "start": 0.0,
+      "end": 11.3,
+      "target": 11.3
+    },
+    {
+      "index": 2,
+      "id": "h2_1b_overflow",
+      "start": 11.3,
+      "end": 22.5333,
+      "target": 11.24
+    },
+    {
+      "index": 3,
+      "id": "h2_1c_cast",
+      "start": 22.5333,
+      "end": 33.45,
+      "target": 10.91
+    },
+    {
+      "index": 4,
+      "id": "h2_2a_tape",
+      "start": 33.45,
+      "end": 44.3667,
+      "target": 10.93
+    },
+    {
+      "index": 5,
+      "id": "h2_2b_offset",
+      "start": 44.3667,
+      "end": 55.15,
+      "target": 10.78
+    },
+    {
+      "index": 6,
+      "id": "h2_2c_xy",
+      "start": 55.15,
+      "end": 66.9667,
+      "target": 11.81
+    },
+    {
+      "index": 7,
+      "id": "h2_3a_jump",
+      "start": 66.9667,
+      "end": 77.3333,
+      "target": 10.37
+    },
+    {
+      "index": 8,
+      "id": "h2_3b_disjoint",
+      "start": 77.3333,
+      "end": 86.6167,
+      "target": 9.28
+    },
+    {
+      "index": 9,
+      "id": "h2_3c_bound",
+      "start": 86.6167,
+      "end": 96.15,
+      "target": 9.53
+    },
+    {
+      "index": 10,
+      "id": "h2_4a_advance",
+      "start": 96.15,
+      "end": 105.3667,
+      "target": 9.23
+    },
+    {
+      "index": 11,
+      "id": "h2_4b_reset",
+      "start": 105.3667,
+      "end": 114.85,
+      "target": 9.48
+    },
+    {
+      "index": 12,
+      "id": "h2_4c_wrap",
+      "start": 114.85,
+      "end": 125.6,
+      "target": 10.3
+    }
+  ],
+  "video": "v09_h2.mp4",
+  "bytes": 3880563,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

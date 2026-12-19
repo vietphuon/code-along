@@ -425,7 +425,16 @@ def _read_manim() -> dict[str, Any]:
 
     rc, out = _run_cmd(['pgrep', '-fl', 'manim_scenes/render.py|manim render'], timeout=1.5)
     procs = [ln for ln in out.splitlines() if ln.strip() and 'pgrep' not in ln] if rc == 0 else []
-    phase2_total = sum(int(item['count']) for item in MANIM_PHASE2_QUEUE)
+    v9_cnt = by_chapter.get('v09', {}).get('count', 0)
+    v10_cnt = by_chapter.get('v10', {}).get('count', 0)
+    remaining_p2 = [
+        item for item in MANIM_PHASE2_QUEUE
+        if not (
+            (item.get('id') == 'v09_final' and v9_cnt >= 35)
+            or (str(item.get('id', '')).startswith('v10_') and v10_cnt >= 35)
+        )
+    ]
+    phase2_total = sum(int(item['count']) for item in remaining_p2)
     return {
         'rendering': bool(procs),
         'activeProcs': procs[:4],
@@ -437,7 +446,7 @@ def _read_manim() -> dict[str, Any]:
             'totalDurationSec': round(total_dur, 1),
             'totalMinutes': round(total_dur / 60.0, 1),
             'byChapter': by_chapter,
-            'phase2Queue': MANIM_PHASE2_QUEUE,
+            'phase2Queue': remaining_p2,
             'phase2Total': phase2_total,
         },
         'qaDir': str(QA_DIR),

@@ -1,0 +1,132 @@
+{
+  "step": "10:a3",
+  "title": "Logit Softcapping (15 * tanh(logits / 15))",
+  "duration": 131.35,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_runaway_logits",
+      "title": "The Runaway Logit Problem",
+      "caption": "Unbounded wrong-token logits cause massive cross-entropy loss and gradient shocks.",
+      "start": 0.0,
+      "end": 28.2667
+    },
+    {
+      "index": 2,
+      "id": "ch2_tanh_curve",
+      "title": "Geometry of 15 * tanh(z / 15)",
+      "caption": "Near-identity for small logits and smooth saturation inside (-15, +15).",
+      "start": 28.2667,
+      "end": 64.55
+    },
+    {
+      "index": 3,
+      "id": "ch3_grad_damping",
+      "title": "Smooth Gradient Damping",
+      "caption": "Chain rule scales gradients by sech^2(z/15): 1.0 near zero, vanishing for huge outliers.",
+      "start": 64.55,
+      "end": 97.45
+    },
+    {
+      "index": 4,
+      "id": "ch4_cap30_to_15",
+      "title": "Tightening Cap 30 to 15",
+      "caption": "Lowering the ceiling from 30 to 15 cuts 100 steps and speeds up training by 7%.",
+      "start": 97.45,
+      "end": 131.35
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a3_1a_unbounded",
+      "start": 0.0,
+      "end": 9.05,
+      "target": 9.05
+    },
+    {
+      "index": 2,
+      "id": "a3_1b_outlier",
+      "start": 9.05,
+      "end": 19.5,
+      "target": 10.46
+    },
+    {
+      "index": 3,
+      "id": "a3_1c_shock",
+      "start": 19.5,
+      "end": 28.2667,
+      "target": 8.77
+    },
+    {
+      "index": 4,
+      "id": "a3_2a_axes",
+      "start": 28.2667,
+      "end": 41.85,
+      "target": 13.57
+    },
+    {
+      "index": 5,
+      "id": "a3_2b_identity",
+      "start": 41.85,
+      "end": 52.4,
+      "target": 10.56
+    },
+    {
+      "index": 6,
+      "id": "a3_2c_asymptote",
+      "start": 52.4,
+      "end": 64.55,
+      "target": 12.14
+    },
+    {
+      "index": 7,
+      "id": "a3_3a_deriv",
+      "start": 64.55,
+      "end": 73.6167,
+      "target": 9.08
+    },
+    {
+      "index": 8,
+      "id": "a3_3b_damp",
+      "start": 73.6167,
+      "end": 84.8,
+      "target": 11.17
+    },
+    {
+      "index": 9,
+      "id": "a3_3c_ablation",
+      "start": 84.8,
+      "end": 97.45,
+      "target": 12.65
+    },
+    {
+      "index": 10,
+      "id": "a3_4a_tighten",
+      "start": 97.45,
+      "end": 109.3167,
+      "target": 11.88
+    },
+    {
+      "index": 11,
+      "id": "a3_4b_code",
+      "start": 109.3167,
+      "end": 120.7,
+      "target": 11.37
+    },
+    {
+      "index": 12,
+      "id": "a3_4c_summary",
+      "start": 120.7,
+      "end": 131.35,
+      "target": 10.26
+    }
+  ],
+  "video": "v10_a3.mp4",
+  "bytes": 3926222,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

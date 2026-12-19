@@ -1,0 +1,132 @@
+{
+  "step": "10:a6",
+  "title": "U-Net Residual Skip Connections",
+  "duration": 138.05,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_unet_fold",
+      "title": "From Plain Stack to Symmetric U-Net",
+      "caption": "Folding 6 sequential blocks into 3 encoder + 3 decoder layers aligns mirror-image pairs.",
+      "start": 0.0,
+      "end": 36.4333
+    },
+    {
+      "index": 2,
+      "id": "ch2_push_skips",
+      "title": "Pushing onto the LIFO skips Stack",
+      "caption": "Encoder blocks 0, 1, 2 append post-block outputs onto stack skips = [h0, h1, h2].",
+      "start": 36.4333,
+      "end": 70.3167
+    },
+    {
+      "index": 3,
+      "id": "ch3_pop_merge",
+      "title": "Weighted Pop and Merge in the Decoder",
+      "caption": "Decoder layers pop in reverse order and add skip_weights[i - n_enc] * skips.pop() before blk(x).",
+      "start": 70.3167,
+      "end": 106.1167
+    },
+    {
+      "index": 4,
+      "id": "ch4_grad_highway",
+      "title": "The Gradient Highway and Record #11",
+      "caption": "Outer skip bridges route gradients directly to layer 0, allowing 2x learning rate.",
+      "start": 106.1167,
+      "end": 138.05
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a6_1a_plain",
+      "start": 0.0,
+      "end": 11.1333,
+      "target": 11.14
+    },
+    {
+      "index": 2,
+      "id": "a6_1b_fold",
+      "start": 11.1333,
+      "end": 23.35,
+      "target": 12.22
+    },
+    {
+      "index": 3,
+      "id": "a6_1c_arch",
+      "start": 23.35,
+      "end": 36.4333,
+      "target": 13.08
+    },
+    {
+      "index": 4,
+      "id": "a6_2a_enc0",
+      "start": 36.4333,
+      "end": 48.7167,
+      "target": 12.29
+    },
+    {
+      "index": 5,
+      "id": "a6_2b_enc12",
+      "start": 48.7167,
+      "end": 60.0667,
+      "target": 11.34
+    },
+    {
+      "index": 6,
+      "id": "a6_2c_stack",
+      "start": 60.0667,
+      "end": 70.3167,
+      "target": 10.26
+    },
+    {
+      "index": 7,
+      "id": "a6_3a_pop2",
+      "start": 70.3167,
+      "end": 82.3333,
+      "target": 12.01
+    },
+    {
+      "index": 8,
+      "id": "a6_3b_pop10",
+      "start": 82.3333,
+      "end": 95.1167,
+      "target": 12.79
+    },
+    {
+      "index": 9,
+      "id": "a6_3c_zero_case",
+      "start": 95.1167,
+      "end": 106.1167,
+      "target": 10.99
+    },
+    {
+      "index": 10,
+      "id": "a6_4a_backprop",
+      "start": 106.1167,
+      "end": 117.9667,
+      "target": 11.85
+    },
+    {
+      "index": 11,
+      "id": "a6_4b_ablation",
+      "start": 117.9667,
+      "end": 127.0,
+      "target": 9.04
+    },
+    {
+      "index": 12,
+      "id": "a6_4c_summary",
+      "start": 127.0,
+      "end": 138.05,
+      "target": 10.65
+    }
+  ],
+  "video": "v10_a6.mp4",
+  "bytes": 4408390,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

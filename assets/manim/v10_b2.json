@@ -1,0 +1,132 @@
+{
+  "step": "10:b2",
+  "title": "Attention Window Warmup Schedule (128 -> 1792)",
+  "duration": 145.6833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_local",
+      "title": "Local Context Early",
+      "caption": "Early steps learn short-range syntax; distant tiles waste FLOPs.",
+      "start": 0.0,
+      "end": 36.9833
+    },
+    {
+      "index": 2,
+      "id": "ch2_ramp",
+      "title": "Linear Window Ramp",
+      "caption": "raw = 128 + frac * (1792 - 128) sweeps smoothly across training.",
+      "start": 36.9833,
+      "end": 71.4167
+    },
+    {
+      "index": 3,
+      "id": "ch3_snap",
+      "title": "128-Token Block Snapping",
+      "caption": "blocks = max(1, round(raw / 128)); W = clamp(blocks * 128, 128, 1792).",
+      "start": 71.4167,
+      "end": 106.6
+    },
+    {
+      "index": 4,
+      "id": "ch4_band",
+      "title": "Growing Band & Record #13",
+      "caption": "Warming 1 -> 14 tiles saves ~46% attention FLOPs (5.03m -> 4.66m).",
+      "start": 106.6,
+      "end": 145.6833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b2_1a_early",
+      "start": 0.0,
+      "end": 11.5167,
+      "target": 11.53
+    },
+    {
+      "index": 2,
+      "id": "b2_1b_waste",
+      "start": 11.5167,
+      "end": 26.6167,
+      "target": 15.09
+    },
+    {
+      "index": 3,
+      "id": "b2_1c_idea",
+      "start": 26.6167,
+      "end": 36.9833,
+      "target": 10.37
+    },
+    {
+      "index": 4,
+      "id": "b2_2a_axes",
+      "start": 36.9833,
+      "end": 50.8333,
+      "target": 13.85
+    },
+    {
+      "index": 5,
+      "id": "b2_2b_ramp",
+      "start": 50.8333,
+      "end": 60.3167,
+      "target": 9.49
+    },
+    {
+      "index": 6,
+      "id": "b2_2c_midpoint",
+      "start": 60.3167,
+      "end": 71.4167,
+      "target": 11.1
+    },
+    {
+      "index": 7,
+      "id": "b2_3a_grid",
+      "start": 71.4167,
+      "end": 83.2667,
+      "target": 11.84
+    },
+    {
+      "index": 8,
+      "id": "b2_3b_staircase",
+      "start": 83.2667,
+      "end": 95.1667,
+      "target": 11.91
+    },
+    {
+      "index": 9,
+      "id": "b2_3c_clamp",
+      "start": 95.1667,
+      "end": 106.6,
+      "target": 11.43
+    },
+    {
+      "index": 10,
+      "id": "b2_4a_sweep",
+      "start": 106.6,
+      "end": 120.1167,
+      "target": 13.51
+    },
+    {
+      "index": 11,
+      "id": "b2_4b_flops",
+      "start": 120.1167,
+      "end": 131.5167,
+      "target": 11.41
+    },
+    {
+      "index": 12,
+      "id": "b2_4c_record",
+      "start": 131.5167,
+      "end": 145.6833,
+      "target": 13.67
+    }
+  ],
+  "video": "v10_b2.mp4",
+  "bytes": 4508556,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

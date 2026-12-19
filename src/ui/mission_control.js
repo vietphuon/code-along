@@ -106,16 +106,16 @@ p.add_(u, alpha=-lr)
     {
       id: 'manim_qa_v4',
       title: 'Manim QA v4 Gate (Step7C4 & Step7D1)',
-      desc: 'All 88/88 V07–V09 Manim 3b1b 720p60 Gemini TTS videos are rendered and deployed.',
-      options: ['Done (88/88 Rendered)', 'Needs Tweaks'],
+      desc: 'All 129/129 V07–V10 Manim 3b1b 720p60 Gemini TTS videos are rendered and deployed.',
+      options: ['Done (129/129 Rendered)', 'Needs Tweaks'],
       chatPrompt: c => c.startsWith('Done')
-        ? 'Manim QA v4 is complete (88/88 V07–V09 720p60 Gemini TTS MP4s rendered).'
+        ? 'Manim QA v4 is complete (129/129 V07–V10 720p60 Gemini TTS MP4s rendered).'
         : 'Manim QA v4 needs tweaks. Help me inspect the scenes.',
     },
     {
       id: 'cdn_deploy',
       title: 'Cloudflare Workers CDN Deploy',
-      desc: 'Live CDN at code-along-assets.vietphuon.workers.dev serves 88/88 V07–V09 Manim MP4s with HTTP 206 Range.',
+      desc: 'Live CDN at code-along-assets.vietphuon.workers.dev serves 129/129 V07–V10 Manim MP4s with HTTP 206 Range.',
       options: ['Synced (Live)', 'Deploy Now', 'Hold'],
       chatPrompt: c => c === 'Deploy Now'
         ? 'Run npm run build, python3 tests/test_all.py, and python3 src/deploy_cdn.py to sync the live Cloudflare CDN.'
@@ -1694,7 +1694,7 @@ p.add_(u, alpha=-lr)
               ? `<img src="${state.qaImgUrl}" alt="${h(state.selQaImg)}"/>`
               : qaList.length
               ? `<button type="button" class="mc-btn primary" data-load-qa="${h(state.selQaImg || qaList[0])}">Load Preview (${h(state.selQaImg || qaList[0])})</button>`
-              : '<div class="muted">No local /tmp/qa_v4 keyframes present. All 88/88 scenes are live on CDN.</div>'}
+              : '<div class="muted">No local /tmp/qa_v4 keyframes present. All 129/129 V07–V10 scenes are live on CDN.</div>'}
           </div>
           ${qaList.length ? `<div class="mc-qa-pills">${qaList.map(fn => `<button type="button" class="mc-btn sm ${state.selQaImg === fn ? 'primary' : ''}" data-load-qa="${h(fn)}">${h(fn.replace(/\.png$/, ''))}</button>`).join('')}</div>` : ''}
         </div>

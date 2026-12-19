@@ -1,0 +1,132 @@
+{
+  "step": "9:h1",
+  "title": "GPT.from_pretrained: transpose Conv1D weights and copy HF state_dict",
+  "duration": 128.0833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_layouts",
+      "title": "Two Weight Layouts",
+      "caption": "HuggingFace GPT-2 stores 4 Conv1D weight matrices transposed compared to PyTorch nn.Linear.",
+      "start": 0.0,
+      "end": 38.6667
+    },
+    {
+      "index": 2,
+      "id": "ch2_transpose",
+      "title": "The Transpose Flip",
+      "caption": "Transposing (in, out) to (out, in) makes Conv1D and nn.Linear produce identical projections.",
+      "start": 38.6667,
+      "end": 70.3833
+    },
+    {
+      "index": 3,
+      "id": "ch3_loop",
+      "title": "Shape Assertions and In-Place Copy",
+      "caption": "Check reversed or exact shapes, then call sd[k].copy_(...) inside torch.no_grad().",
+      "start": 70.3833,
+      "end": 99.8167
+    },
+    {
+      "index": 4,
+      "id": "ch4_verify",
+      "title": "Bit-Exact Logit Verification",
+      "caption": "Loaded PyTorch GPT logits match the HuggingFace Conv1D reference within 1e-5.",
+      "start": 99.8167,
+      "end": 128.0833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "h1_1a_match",
+      "start": 0.0,
+      "end": 9.7,
+      "target": 9.7
+    },
+    {
+      "index": 2,
+      "id": "h1_1b_conv1d",
+      "start": 9.7,
+      "end": 22.4667,
+      "target": 12.78
+    },
+    {
+      "index": 3,
+      "id": "h1_1c_four_keys",
+      "start": 22.4667,
+      "end": 38.6667,
+      "target": 16.19
+    },
+    {
+      "index": 4,
+      "id": "h1_2a_grid",
+      "start": 38.6667,
+      "end": 48.6,
+      "target": 9.93
+    },
+    {
+      "index": 5,
+      "id": "h1_2b_flip",
+      "start": 48.6,
+      "end": 58.9167,
+      "target": 10.32
+    },
+    {
+      "index": 6,
+      "id": "h1_2c_equiv",
+      "start": 58.9167,
+      "end": 70.3833,
+      "target": 11.47
+    },
+    {
+      "index": 7,
+      "id": "h1_3a_branch",
+      "start": 70.3833,
+      "end": 80.2667,
+      "target": 9.882
+    },
+    {
+      "index": 8,
+      "id": "h1_3b_assert",
+      "start": 80.2667,
+      "end": 89.8667,
+      "target": 9.6
+    },
+    {
+      "index": 9,
+      "id": "h1_3c_nograd",
+      "start": 89.8667,
+      "end": 99.8167,
+      "target": 9.95
+    },
+    {
+      "index": 10,
+      "id": "h1_4a_forward",
+      "start": 99.8167,
+      "end": 108.9167,
+      "target": 9.11
+    },
+    {
+      "index": 11,
+      "id": "h1_4b_spectrum",
+      "start": 108.9167,
+      "end": 117.65,
+      "target": 8.73
+    },
+    {
+      "index": 12,
+      "id": "h1_4c_summary",
+      "start": 117.65,
+      "end": 128.0833,
+      "target": 9.98
+    }
+  ],
+  "video": "v09_h1.mp4",
+  "bytes": 4398270,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

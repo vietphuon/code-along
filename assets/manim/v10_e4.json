@@ -1,0 +1,132 @@
+{
+  "step": "10:e4",
+  "title": "Prefix Token Prediction Auxiliary Loss",
+  "duration": 137.4833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_bpe_prefixes",
+      "title": "Free Hierarchical Supervision in BPE",
+      "caption": "Every multi-byte token points to its longest proper prefix; 1-byte tokens map to -1.",
+      "start": 0.0,
+      "end": 34.6167
+    },
+    {
+      "index": 2,
+      "id": "ch2_ancestor_stack",
+      "title": "Building the Prefix Table in O(V log V)",
+      "caption": "Lexicographic byte sorting plus a single ancestor stack computes every longest proper prefix.",
+      "start": 34.6167,
+      "end": 68.6167
+    },
+    {
+      "index": 3,
+      "id": "ch3_dual_ce",
+      "title": "Dual Cross-Entropy With Zero Extra Weights",
+      "caption": "A single gather builds prefix targets, sharing logits via ignore_index=-1.",
+      "start": 68.6167,
+      "end": 102.45
+    },
+    {
+      "index": 4,
+      "id": "ch4_code_impact",
+      "title": "Implementation and Record #88 Impact",
+      "caption": "Fourteen lines of PyTorch add prefix supervision and cut wallclock to 1.243m.",
+      "start": 102.45,
+      "end": 137.4833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "e4_1a_insight",
+      "start": 0.0,
+      "end": 11.3,
+      "target": 11.31
+    },
+    {
+      "index": 2,
+      "id": "e4_1b_mapping",
+      "start": 11.3,
+      "end": 25.1333,
+      "target": 13.83
+    },
+    {
+      "index": 3,
+      "id": "e4_1c_single",
+      "start": 25.1333,
+      "end": 34.6167,
+      "target": 9.48
+    },
+    {
+      "index": 4,
+      "id": "e4_2a_sort",
+      "start": 34.6167,
+      "end": 45.5167,
+      "target": 10.9
+    },
+    {
+      "index": 5,
+      "id": "e4_2b_push",
+      "start": 45.5167,
+      "end": 56.6667,
+      "target": 11.16
+    },
+    {
+      "index": 6,
+      "id": "e4_2c_pop",
+      "start": 56.6667,
+      "end": 68.6167,
+      "target": 11.94
+    },
+    {
+      "index": 7,
+      "id": "e4_3a_lookup",
+      "start": 68.6167,
+      "end": 80.2333,
+      "target": 11.62
+    },
+    {
+      "index": 8,
+      "id": "e4_3b_ignore",
+      "start": 80.2333,
+      "end": 90.3,
+      "target": 10.06
+    },
+    {
+      "index": 9,
+      "id": "e4_3c_combine",
+      "start": 90.3,
+      "end": 102.45,
+      "target": 12.16
+    },
+    {
+      "index": 10,
+      "id": "e4_4a_code",
+      "start": 102.45,
+      "end": 113.1167,
+      "target": 10.66
+    },
+    {
+      "index": 11,
+      "id": "e4_4b_check",
+      "start": 113.1167,
+      "end": 124.45,
+      "target": 11.34
+    },
+    {
+      "index": 12,
+      "id": "e4_4c_impact",
+      "start": 124.45,
+      "end": 137.4833,
+      "target": 12.63
+    }
+  ],
+  "video": "v10_e4.mp4",
+  "bytes": 4525000,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

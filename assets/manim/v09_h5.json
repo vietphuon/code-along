@@ -1,0 +1,132 @@
+{
+  "step": "9:h5",
+  "title": "torchrun DDP environment setup",
+  "duration": 131.1667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_torchrun",
+      "title": "Launching 8 Independent Processes",
+      "caption": "torchrun spawns one Python process per GPU and injects RANK, LOCAL_RANK, and WORLD_SIZE.",
+      "start": 0.0,
+      "end": 32.1333
+    },
+    {
+      "index": 2,
+      "id": "ch2_roles",
+      "title": "Device Pinning and Master Process",
+      "caption": "Pin each rank to cuda:{LOCAL_RANK}, crown Rank 0 as master, and fall back cleanly when RANK is absent.",
+      "start": 32.1333,
+      "end": 64.75
+    },
+    {
+      "index": 3,
+      "id": "ch3_batch",
+      "title": "Splitting the 0.5M Token Batch",
+      "caption": "8 GPUs cut grad_accum_steps from 32 down to 4 while keeping total_batch_size = 524,288.",
+      "start": 64.75,
+      "end": 97.1167
+    },
+    {
+      "index": 4,
+      "id": "ch4_invariance",
+      "title": "Effective Batch Invariance",
+      "caption": "B * T * world_size * grad_accum_steps stays locked at 524,288 across 1 CPU or 8 GPUs.",
+      "start": 97.1167,
+      "end": 131.1667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "h5_1a_cmd",
+      "start": 0.0,
+      "end": 9.3,
+      "target": 9.3
+    },
+    {
+      "index": 2,
+      "id": "h5_1b_env",
+      "start": 9.3,
+      "end": 21.3833,
+      "target": 12.1
+    },
+    {
+      "index": 3,
+      "id": "h5_1c_detect",
+      "start": 21.3833,
+      "end": 32.1333,
+      "target": 10.74
+    },
+    {
+      "index": 4,
+      "id": "h5_2a_device",
+      "start": 32.1333,
+      "end": 42.6,
+      "target": 10.46
+    },
+    {
+      "index": 5,
+      "id": "h5_2b_master",
+      "start": 42.6,
+      "end": 53.95,
+      "target": 11.36
+    },
+    {
+      "index": 6,
+      "id": "h5_2c_fallback",
+      "start": 53.95,
+      "end": 64.75,
+      "target": 10.79
+    },
+    {
+      "index": 7,
+      "id": "h5_3a_target",
+      "start": 64.75,
+      "end": 75.3667,
+      "target": 10.63
+    },
+    {
+      "index": 8,
+      "id": "h5_3b_single_vs_ddp",
+      "start": 75.3667,
+      "end": 87.1667,
+      "target": 11.8
+    },
+    {
+      "index": 9,
+      "id": "h5_3c_divisible",
+      "start": 87.1667,
+      "end": 97.1167,
+      "target": 9.94
+    },
+    {
+      "index": 10,
+      "id": "h5_4a_formula",
+      "start": 97.1167,
+      "end": 107.65,
+      "target": 10.54
+    },
+    {
+      "index": 11,
+      "id": "h5_4b_table",
+      "start": 107.65,
+      "end": 119.4667,
+      "target": 11.81
+    },
+    {
+      "index": 12,
+      "id": "h5_4c_summary",
+      "start": 119.4667,
+      "end": 131.1667,
+      "target": 11.25
+    }
+  ],
+  "video": "v09_h5.mp4",
+  "bytes": 4437656,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

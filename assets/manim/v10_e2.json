@@ -1,0 +1,132 @@
+{
+  "step": "10:e2",
+  "title": "Learnable XSA (Exclusive Self-Attention) and Algebraic Rewrite",
+  "duration": 143.4667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_xsa_redundancy",
+      "title": "The Self-Copying Redundancy Trap",
+      "caption": "Attention output y splits into a redundant component along self-value v and a novel orthogonal piece.",
+      "start": 0.0,
+      "end": 34.0167
+    },
+    {
+      "index": 2,
+      "id": "ch2_learnable_gate",
+      "title": "Learnable Projection Gate via Tanh Alpha",
+      "caption": "Sweeping tanh(alpha) from 0 to 1 interpolates smoothly from identity to strict orthogonality.",
+      "start": 34.0167,
+      "end": 71.35
+    },
+    {
+      "index": 3,
+      "id": "ch3_algebraic_rewrite",
+      "title": "Algebraic Rewrite Without Square Root",
+      "caption": "Factoring out 1/||v|| twice turns unit-vector projection into dot / ||v||^2 with zero sqrt.",
+      "start": 71.35,
+      "end": 106.65
+    },
+    {
+      "index": 4,
+      "id": "ch4_code_speedup",
+      "title": "Side-by-Side PyTorch and Speedrun Gain",
+      "caption": "Three-line rewrite passes all precision checks and pushes Records #82 and #86 to 1.266m.",
+      "start": 106.65,
+      "end": 143.4667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "e2_1a_problem",
+      "start": 0.0,
+      "end": 10.5667,
+      "target": 10.57
+    },
+    {
+      "index": 2,
+      "id": "e2_1b_decompose",
+      "start": 10.5667,
+      "end": 22.6667,
+      "target": 12.11
+    },
+    {
+      "index": 3,
+      "id": "e2_1c_goal",
+      "start": 22.6667,
+      "end": 34.0167,
+      "target": 11.35
+    },
+    {
+      "index": 4,
+      "id": "e2_2a_formula",
+      "start": 34.0167,
+      "end": 48.95,
+      "target": 14.92
+    },
+    {
+      "index": 5,
+      "id": "e2_2b_sweep",
+      "start": 48.95,
+      "end": 59.65,
+      "target": 10.71
+    },
+    {
+      "index": 6,
+      "id": "e2_2c_corners",
+      "start": 59.65,
+      "end": 71.35,
+      "target": 11.7
+    },
+    {
+      "index": 7,
+      "id": "e2_3a_unit",
+      "start": 71.35,
+      "end": 82.6167,
+      "target": 11.27
+    },
+    {
+      "index": 8,
+      "id": "e2_3b_cancel",
+      "start": 82.6167,
+      "end": 93.2,
+      "target": 10.57
+    },
+    {
+      "index": 9,
+      "id": "e2_3c_exact",
+      "start": 93.2,
+      "end": 106.65,
+      "target": 13.46
+    },
+    {
+      "index": 10,
+      "id": "e2_4a_code",
+      "start": 106.65,
+      "end": 118.9167,
+      "target": 12.27
+    },
+    {
+      "index": 11,
+      "id": "e2_4b_verify",
+      "start": 118.9167,
+      "end": 130.4,
+      "target": 11.48
+    },
+    {
+      "index": 12,
+      "id": "e2_4c_impact",
+      "start": 130.4,
+      "end": 143.4667,
+      "target": 12.66
+    }
+  ],
+  "video": "v10_e2.mp4",
+  "bytes": 4518370,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

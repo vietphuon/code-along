@@ -1,0 +1,132 @@
+{
+  "step": "10:e3",
+  "title": "Full-Stack FP8 MLP Forward and Backward Delayed-Scale Simulation",
+  "duration": 149.4667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_fp8_throughput",
+      "title": "Why Full-Stack FP8 Doubles Throughput",
+      "caption": "E4M3 packs 1 sign, 4 exponent, and 3 mantissa bits (max 448) for 2x H100 Tensor Core speed.",
+      "start": 0.0,
+      "end": 37.7167
+    },
+    {
+      "index": 2,
+      "id": "ch2_fp8_forward",
+      "title": "Quantized Forward Pass and Saved Context",
+      "caption": "Forward quantizes x and w, runs FP8 GEMM #1, and caches (x_q, w_q, sdy) for backward.",
+      "start": 37.7167,
+      "end": 77.1833
+    },
+    {
+      "index": 3,
+      "id": "ch3_fp8_backward",
+      "title": "Quantized Backward Pass (3 FP8 GEMMs)",
+      "caption": "Backward quantizes grad_out with sdy and runs both grad_x and grad_w in FP8.",
+      "start": 77.1833,
+      "end": 114.0667
+    },
+    {
+      "index": 4,
+      "id": "ch4_accuracy_impact",
+      "title": "Quantization Accuracy and Speedrun Gain",
+      "caption": "Forward and both backward gradients stay < 1% relative L2 error and drop run time to 1.13m.",
+      "start": 114.0667,
+      "end": 149.4667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "e3_1a_bf16",
+      "start": 0.0,
+      "end": 13.0167,
+      "target": 13.02
+    },
+    {
+      "index": 2,
+      "id": "e3_1b_e4m3",
+      "start": 13.0167,
+      "end": 26.0667,
+      "target": 13.06
+    },
+    {
+      "index": 3,
+      "id": "e3_1c_scale",
+      "start": 26.0667,
+      "end": 37.7167,
+      "target": 11.64
+    },
+    {
+      "index": 4,
+      "id": "e3_2a_quant",
+      "start": 37.7167,
+      "end": 48.6167,
+      "target": 10.9
+    },
+    {
+      "index": 5,
+      "id": "e3_2b_gemm",
+      "start": 48.6167,
+      "end": 60.8667,
+      "target": 12.26
+    },
+    {
+      "index": 6,
+      "id": "e3_2c_ctx",
+      "start": 60.8667,
+      "end": 77.1833,
+      "target": 16.31
+    },
+    {
+      "index": 7,
+      "id": "e3_3a_dy",
+      "start": 77.1833,
+      "end": 88.6,
+      "target": 11.42
+    },
+    {
+      "index": 8,
+      "id": "e3_3b_twogemm",
+      "start": 88.6,
+      "end": 103.6,
+      "target": 15.0
+    },
+    {
+      "index": 9,
+      "id": "e3_3c_none",
+      "start": 103.6,
+      "end": 114.0667,
+      "target": 10.47
+    },
+    {
+      "index": 10,
+      "id": "e3_4a_code",
+      "start": 114.0667,
+      "end": 123.4,
+      "target": 9.32
+    },
+    {
+      "index": 11,
+      "id": "e3_4b_error",
+      "start": 123.4,
+      "end": 135.9167,
+      "target": 12.53
+    },
+    {
+      "index": 12,
+      "id": "e3_4c_impact",
+      "start": 135.9167,
+      "end": 149.4667,
+      "target": 13.15
+    }
+  ],
+  "video": "v10_e3.mp4",
+  "bytes": 4855192,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

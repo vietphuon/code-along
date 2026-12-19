@@ -1,0 +1,132 @@
+{
+  "step": "10:d4",
+  "title": "Paired Head Attention",
+  "duration": 145.6667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_isolated_heads",
+      "title": "Independent Heads vs Paired Heads",
+      "caption": "Reshaping (B, T, H, hd) -> (B, 2*T, H//2, hd) pairs heads (k, k+H//2) in one SDPA call.",
+      "start": 0.0,
+      "end": 36.3167
+    },
+    {
+      "index": 2,
+      "id": "ch2_interleave",
+      "title": "Zero-Copy Sequence Interleaving",
+      "caption": "Contiguous reshape (T, H) -> (2*T, H//2) interleaves (t, h) and (t, h+H//2) with zero copies.",
+      "start": 36.3167,
+      "end": 73.3833
+    },
+    {
+      "index": 3,
+      "id": "ch3_causal_2t",
+      "title": "The 2T x 2T Causal Attention Matrix",
+      "caption": "Head H//2 attends to Head 0 at the same token t while remaining strictly causal across tokens.",
+      "start": 73.3833,
+      "end": 107.0
+    },
+    {
+      "index": 4,
+      "id": "ch4_code_record",
+      "title": "One FlashAttention Call and Record #58",
+      "caption": "Five lines of reshape + SDPA deliver Record #58 (1.878m -> 1.820m).",
+      "start": 107.0,
+      "end": 145.6667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d4_1a_mha",
+      "start": 0.0,
+      "end": 10.7,
+      "target": 10.7
+    },
+    {
+      "index": 2,
+      "id": "d4_1b_pair",
+      "start": 10.7,
+      "end": 22.7333,
+      "target": 12.05
+    },
+    {
+      "index": 3,
+      "id": "d4_1c_reshape",
+      "start": 22.7333,
+      "end": 36.3167,
+      "target": 13.58
+    },
+    {
+      "index": 4,
+      "id": "d4_2a_before",
+      "start": 36.3167,
+      "end": 48.4167,
+      "target": 12.09
+    },
+    {
+      "index": 5,
+      "id": "d4_2b_fold",
+      "start": 48.4167,
+      "end": 60.4833,
+      "target": 12.07
+    },
+    {
+      "index": 6,
+      "id": "d4_2c_slots",
+      "start": 60.4833,
+      "end": 73.3833,
+      "target": 12.9
+    },
+    {
+      "index": 7,
+      "id": "d4_3a_grid",
+      "start": 73.3833,
+      "end": 83.2833,
+      "target": 9.9
+    },
+    {
+      "index": 8,
+      "id": "d4_3b_cross",
+      "start": 83.2833,
+      "end": 95.6667,
+      "target": 12.38
+    },
+    {
+      "index": 9,
+      "id": "d4_3c_causal",
+      "start": 95.6667,
+      "end": 107.0,
+      "target": 11.33
+    },
+    {
+      "index": 10,
+      "id": "d4_4a_code",
+      "start": 107.0,
+      "end": 121.65,
+      "target": 14.65
+    },
+    {
+      "index": 11,
+      "id": "d4_4b_benefit",
+      "start": 121.65,
+      "end": 132.2167,
+      "target": 10.58
+    },
+    {
+      "index": 12,
+      "id": "d4_4c_record",
+      "start": 132.2167,
+      "end": 145.6667,
+      "target": 13.04
+    }
+  ],
+  "video": "v10_d4.mp4",
+  "bytes": 4808818,
+  "audio": true,
+  "ttsEngine": "gemini"
+}
