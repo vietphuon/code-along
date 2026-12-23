@@ -1,132 +1,97 @@
 {
   "step": "10:a1",
-  "title": "Rotary Position Embeddings (RoPE)",
-  "duration": 139.7667,
+  "title": "Depth dial & compute-optimal scaling",
+  "duration": 76.0,
   "width": 1280,
   "height": 720,
   "fps": 60,
   "beats": [
     {
       "index": 1,
-      "id": "ch1_rope_pairs",
-      "title": "Goodbye Absolute Position Tables",
-      "caption": "RoPE removes learned wpe and pairs head dimensions into multi-frequency 2D planes.",
+      "id": "a1_ch1",
+      "title": "Single Complexity Dial",
+      "caption": "base_train.py derives width and heads from --depth.",
       "start": 0.0,
-      "end": 35.5
+      "end": 17.6
     },
     {
       "index": 2,
-      "id": "ch2_2d_rotation",
-      "title": "Rotating Each 2D Pair",
-      "caption": "2D rotation by m*theta transforms (x1, x2) -> (y1, y2) while preserving exact L2 norm.",
-      "start": 35.5,
-      "end": 68.5
+      "id": "a1_ch2",
+      "title": "Depth Presets",
+      "caption": "d12 vs d24 geometry and token budget.",
+      "start": 17.6,
+      "end": 37.8
     },
     {
       "index": 3,
-      "id": "ch3_relative_inv",
-      "title": "Relative-Distance Invariance",
-      "caption": "Shifting both m and n by +s spins both vectors together and leaves <R_m q, R_n k> unchanged.",
-      "start": 68.5,
-      "end": 103.45
+      "id": "a1_ch3",
+      "title": "Time-to-GPT-2 Leaderboard",
+      "caption": "8xH100 wall-clock to beat DCLM CORE 0.2565.",
+      "start": 37.8,
+      "end": 64.5667
     },
     {
       "index": 4,
-      "id": "ch4_code_speedup",
-      "title": "Half-Split Implementation and Speedup",
-      "caption": "Five lines of elementwise PyTorch deliver exact relative geometry and Record #2.",
-      "start": 103.45,
-      "end": 139.7667
+      "id": "a1_ch4",
+      "title": "Base Model Mental Model",
+      "caption": "Stochastic internet document simulator.",
+      "start": 64.5667,
+      "end": 76.0
     }
   ],
   "microbeats": [
     {
       "index": 1,
-      "id": "a1_1a_abs",
+      "id": "a1_1a_dial",
       "start": 0.0,
-      "end": 11.35,
-      "target": 11.35
+      "end": 8.0167,
+      "target": 8.03
     },
     {
       "index": 2,
-      "id": "a1_1b_split",
-      "start": 11.35,
-      "end": 22.8667,
-      "target": 11.53
+      "id": "a1_1b_round",
+      "start": 8.0167,
+      "end": 17.6,
+      "target": 9.58
     },
     {
       "index": 3,
-      "id": "a1_1c_freqs",
-      "start": 22.8667,
-      "end": 35.5,
-      "target": 12.63
+      "id": "a1_2a_examples",
+      "start": 17.6,
+      "end": 29.5167,
+      "target": 11.92
     },
     {
       "index": 4,
-      "id": "a1_2a_plane",
-      "start": 35.5,
-      "end": 44.8333,
-      "target": 9.33
+      "id": "a1_2b_ratio",
+      "start": 29.5167,
+      "end": 37.8,
+      "target": 8.27
     },
     {
       "index": 5,
-      "id": "a1_2b_rotate",
-      "start": 44.8333,
-      "end": 56.9167,
-      "target": 12.09
+      "id": "a1_3a_gpt2",
+      "start": 37.8,
+      "end": 51.4833,
+      "target": 13.69
     },
     {
       "index": 6,
-      "id": "a1_2c_norm",
-      "start": 56.9167,
-      "end": 68.5,
-      "target": 11.58
+      "id": "a1_3b_climb",
+      "start": 51.4833,
+      "end": 64.5667,
+      "target": 13.09
     },
     {
       "index": 7,
-      "id": "a1_3a_pair",
-      "start": 68.5,
-      "end": 78.8167,
-      "target": 10.32
-    },
-    {
-      "index": 8,
-      "id": "a1_3b_shift",
-      "start": 78.8167,
-      "end": 90.7833,
-      "target": 11.96
-    },
-    {
-      "index": 9,
-      "id": "a1_3c_identity",
-      "start": 90.7833,
-      "end": 103.45,
-      "target": 12.67
-    },
-    {
-      "index": 10,
-      "id": "a1_4a_code",
-      "start": 103.45,
-      "end": 115.8667,
-      "target": 12.42
-    },
-    {
-      "index": 11,
-      "id": "a1_4b_concat",
-      "start": 115.8667,
-      "end": 128.9333,
-      "target": 13.06
-    },
-    {
-      "index": 12,
-      "id": "a1_4c_impact",
-      "start": 128.9333,
-      "end": 139.7667,
-      "target": 10.43
+      "id": "a1_4a_sim",
+      "start": 64.5667,
+      "end": 76.0,
+      "target": 10.92
     }
   ],
   "video": "v10_a1.mp4",
-  "bytes": 4459801,
+  "bytes": 2165912,
   "audio": true,
   "ttsEngine": "gemini"
 }

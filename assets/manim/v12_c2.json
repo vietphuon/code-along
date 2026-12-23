@@ -1,0 +1,89 @@
+{
+  "step": "12:c2",
+  "title": "Multi-turn chat_cli token loop & truncation guard",
+  "duration": 72.9333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_cli_tape",
+      "title": "Growing the Conversation Tape",
+      "caption": "chat_cli.py maintains one flat token list beginning with <|bos|>.",
+      "start": 0.0,
+      "end": 20.7167
+    },
+    {
+      "index": 2,
+      "id": "ch2_cli_stream",
+      "title": "Streaming Assistant Tokens",
+      "caption": "Append generated tokens until <|assistant_end|>, then repeat for Turn 2.",
+      "start": 20.7167,
+      "end": 39.75
+    },
+    {
+      "index": 3,
+      "id": "ch3_truncation_guard",
+      "title": "The Truncation Guard",
+      "caption": "Append <|assistant_end|> if max_tokens truncates a reply mid-turn.",
+      "start": 39.75,
+      "end": 72.9333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "f2_1a_bos",
+      "start": 0.0,
+      "end": 9.5167,
+      "target": 9.53
+    },
+    {
+      "index": 2,
+      "id": "f2_1b_user",
+      "start": 9.5167,
+      "end": 20.7167,
+      "target": 11.2
+    },
+    {
+      "index": 3,
+      "id": "f2_2a_stream",
+      "start": 20.7167,
+      "end": 29.75,
+      "target": 9.02
+    },
+    {
+      "index": 4,
+      "id": "f2_2b_turn2",
+      "start": 29.75,
+      "end": 39.75,
+      "target": 10.0
+    },
+    {
+      "index": 5,
+      "id": "f2_3a_hit",
+      "start": 39.75,
+      "end": 50.0,
+      "target": 10.25
+    },
+    {
+      "index": 6,
+      "id": "f2_3b_append",
+      "start": 50.0,
+      "end": 61.1833,
+      "target": 11.19
+    },
+    {
+      "index": 7,
+      "id": "f2_3c_clean",
+      "start": 61.1833,
+      "end": 72.9333,
+      "target": 11.25
+    }
+  ],
+  "video": "v12_c2.mp4",
+  "bytes": 1954534,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

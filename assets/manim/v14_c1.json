@@ -1,0 +1,66 @@
+{
+  "step": "14:c1",
+  "title": "PowerCool LR & Aligned Momentum Cooldown",
+  "duration": 59.3333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1",
+      "title": "PowerCool + Dead Zone",
+      "caption": "MU_COOLDOWN never started before step 2690",
+      "start": 0.45,
+      "end": 59.3333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c1_1_lr",
+      "start": 0.45,
+      "end": 11.1833,
+      "target": 11.19
+    },
+    {
+      "index": 2,
+      "id": "c1_2_mu",
+      "start": 11.1833,
+      "end": 23.6167,
+      "target": 12.43
+    },
+    {
+      "index": 3,
+      "id": "c1_3_bug",
+      "start": 23.6167,
+      "end": 34.1333,
+      "target": 10.52
+    },
+    {
+      "index": 4,
+      "id": "c1_4_dead",
+      "start": 34.1333,
+      "end": 41.9167,
+      "target": 7.78
+    },
+    {
+      "index": 5,
+      "id": "c1_5_fix",
+      "start": 41.9167,
+      "end": 52.8667,
+      "target": 10.96
+    },
+    {
+      "index": 6,
+      "id": "c1_6_end",
+      "start": 52.8667,
+      "end": 59.3333,
+      "target": 5.96
+    }
+  ],
+  "video": "v14_c1.mp4",
+  "bytes": 1590271,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

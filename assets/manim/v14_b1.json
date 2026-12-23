@@ -1,0 +1,74 @@
+{
+  "step": "14:b1",
+  "title": "Aux-beta2 Split & Raw Aux Adam",
+  "duration": 69.8667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1",
+      "title": "Per-Family beta2",
+      "caption": "Zero-FLOP lever worth ~-45 steps",
+      "start": 0.45,
+      "end": 25.8667
+    },
+    {
+      "index": 2,
+      "id": "ch2",
+      "title": "No Bias Correction",
+      "caption": "Step-1 magnitude: 2.0x vs 1.0x",
+      "start": 25.8667,
+      "end": 69.8667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b1_1_intro",
+      "start": 0.45,
+      "end": 11.2,
+      "target": 11.21
+    },
+    {
+      "index": 2,
+      "id": "b1_2_lanes",
+      "start": 11.2,
+      "end": 25.8667,
+      "target": 14.66
+    },
+    {
+      "index": 3,
+      "id": "b1_3_catch",
+      "start": 25.8667,
+      "end": 37.0,
+      "target": 11.13
+    },
+    {
+      "index": 4,
+      "id": "b1_4_step1",
+      "start": 37.0,
+      "end": 52.1667,
+      "target": 15.18
+    },
+    {
+      "index": 5,
+      "id": "b1_5_cmp",
+      "start": 52.1667,
+      "end": 62.15,
+      "target": 9.98
+    },
+    {
+      "index": 6,
+      "id": "b1_6_end",
+      "start": 62.15,
+      "end": 69.8667,
+      "target": 7.21
+    }
+  ],
+  "video": "v14_b1.mp4",
+  "bytes": 1853824,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

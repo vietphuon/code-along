@@ -1,0 +1,74 @@
+{
+  "step": "14:a2",
+  "title": "Track 3 Stat-Sig Gate & Pairwise Test",
+  "duration": 68.8,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1",
+      "title": "Record #46 Seeds",
+      "caption": "Real n=8 seed table at steps 2685 vs 2690",
+      "start": 0.45,
+      "end": 47.4167
+    },
+    {
+      "index": 2,
+      "id": "ch2",
+      "title": "Pairwise Significance",
+      "caption": "0.0045 loss per 100 steps slope",
+      "start": 47.4167,
+      "end": 68.8
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a2_1_eq",
+      "start": 0.45,
+      "end": 15.6667,
+      "target": 15.68
+    },
+    {
+      "index": 2,
+      "id": "a2_2_dots",
+      "start": 15.6667,
+      "end": 23.75,
+      "target": 8.07
+    },
+    {
+      "index": 3,
+      "id": "a2_3_fail",
+      "start": 23.75,
+      "end": 35.25,
+      "target": 11.51
+    },
+    {
+      "index": 4,
+      "id": "a2_4_pass",
+      "start": 35.25,
+      "end": 47.4167,
+      "target": 12.17
+    },
+    {
+      "index": 5,
+      "id": "a2_5_pw",
+      "start": 47.4167,
+      "end": 60.7,
+      "target": 13.27
+    },
+    {
+      "index": 6,
+      "id": "a2_6_end",
+      "start": 60.7,
+      "end": 68.8,
+      "target": 7.6
+    }
+  ],
+  "video": "v14_a2.mp4",
+  "bytes": 1840333,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

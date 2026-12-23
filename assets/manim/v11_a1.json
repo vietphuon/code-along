@@ -1,0 +1,60 @@
+{
+  "step": "11:a1",
+  "title": "Hallucination & knowledge-boundary calibration",
+  "duration": 45.5833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "c1_ch1",
+      "title": "Weights vs Working Memory",
+      "caption": "Vague recall in weights; exact text in context.",
+      "start": 0.0,
+      "end": 22.6167
+    },
+    {
+      "index": 2,
+      "id": "c1_ch2",
+      "title": "Calibrating Abstention",
+      "caption": "High entropy / 'I don't know' -> invoke tool.",
+      "start": 22.6167,
+      "end": 45.5833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c1_1a_mem",
+      "start": 0.0,
+      "end": 10.95,
+      "target": 10.95
+    },
+    {
+      "index": 2,
+      "id": "c1_1b_hallu",
+      "start": 10.95,
+      "end": 22.6167,
+      "target": 11.67
+    },
+    {
+      "index": 3,
+      "id": "c1_2a_cal",
+      "start": 22.6167,
+      "end": 34.5833,
+      "target": 11.97
+    },
+    {
+      "index": 4,
+      "id": "c1_2b_idk",
+      "start": 34.5833,
+      "end": 45.5833,
+      "target": 10.5
+    }
+  ],
+  "video": "v11_a1.mp4",
+  "bytes": 1261293,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

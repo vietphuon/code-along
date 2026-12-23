@@ -1,0 +1,103 @@
+{
+  "step": "12:c4",
+  "title": "Capstone: end-to-end tiny NanoChat (pretrain -> SFT -> RL -> chat)",
+  "duration": 95.55,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_three_stages",
+      "title": "The Three-Stage Textbook Analogy",
+      "caption": "Pretrain (exposition) -> SFT (worked examples) -> RL (practice problems).",
+      "start": 0.0,
+      "end": 30.9
+    },
+    {
+      "index": 2,
+      "id": "ch2_stage_metrics",
+      "title": "Side-by-Side Stage Progression",
+      "caption": "Loss drops in Pretrain, format hits 100% in SFT, reward jumps in RL.",
+      "start": 30.9,
+      "end": 63.7167
+    },
+    {
+      "index": 3,
+      "id": "ch3_finale",
+      "title": "Full Live Inference Stack",
+      "caption": "KVCache + RowState calculator tool + <|assistant_end|> completes the stack.",
+      "start": 63.7167,
+      "end": 95.55
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "f4_1a_pretrain",
+      "start": 0.0,
+      "end": 11.3333,
+      "target": 11.34
+    },
+    {
+      "index": 2,
+      "id": "f4_1b_sft",
+      "start": 11.3333,
+      "end": 21.7833,
+      "target": 10.45
+    },
+    {
+      "index": 3,
+      "id": "f4_1c_rl",
+      "start": 21.7833,
+      "end": 30.9,
+      "target": 9.12
+    },
+    {
+      "index": 4,
+      "id": "f4_2a_pre",
+      "start": 30.9,
+      "end": 42.6167,
+      "target": 11.72
+    },
+    {
+      "index": 5,
+      "id": "f4_2b_sftm",
+      "start": 42.6167,
+      "end": 52.2,
+      "target": 9.58
+    },
+    {
+      "index": 6,
+      "id": "f4_2c_rlm",
+      "start": 52.2,
+      "end": 63.7167,
+      "target": 11.52
+    },
+    {
+      "index": 7,
+      "id": "f4_3a_kv",
+      "start": 63.7167,
+      "end": 73.4667,
+      "target": 9.75
+    },
+    {
+      "index": 8,
+      "id": "f4_3b_tool",
+      "start": 73.4667,
+      "end": 82.8667,
+      "target": 9.39
+    },
+    {
+      "index": 9,
+      "id": "f4_3c_finale",
+      "start": 82.8667,
+      "end": 95.55,
+      "target": 12.18
+    }
+  ],
+  "video": "v12_c4.mp4",
+  "bytes": 2582421,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

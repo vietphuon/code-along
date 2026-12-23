@@ -12,6 +12,7 @@ import datetime
 import fcntl
 import importlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -49,42 +50,96 @@ GPU_CU_RATES: dict[str, dict[str, Any]] = {
 
 _STEPS_CACHE: dict[str, Any] = {'sig': None, 'videos': None}
 _SAFE_PNG_RE = re.compile(r'^[A-Za-z0-9_.-]+\.png$')
+_RESERVED_DECISION_IDS = frozenset({'drill_pbs', 'drill_history'})
+
+
+def _safe_int(val: Any, default: int | None = None) -> int | None:
+    if isinstance(val, bool) or val is None:
+        return default
+    try:
+        f = float(val)
+        if not math.isfinite(f):
+            return default
+        return int(f)
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_float(val: Any, default: float | None = None) -> float | None:
+    if isinstance(val, bool) or val is None:
+        return default
+    try:
+        f = float(val)
+        return f if math.isfinite(f) else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_rel_log_path(raw: str, prefix: str = '') -> str | None:
+    p = raw.strip()
+    if not p or p.startswith('/') or '://' in p:
+        return None
+    parts = pathlib.PurePosixPath(p).parts
+    if not parts or any(part in ('..', '') for part in parts):
+        return None
+    rel = '/'.join(parts)
+    if prefix:
+        pref = prefix.strip('/')
+        return rel if rel.startswith(pref + '/') else f'{pref}/{rel}'
+    return rel
+
+
+def _discover_video_nums() -> list[int]:
+    nums: list[int] = []
+    for p in sorted(STEPS_DIR.glob('v[0-9][0-9].py')):
+        m = re.fullmatch(r'v(\d{2})', p.stem)
+        if m:
+            n = int(m.group(1))
+            if n >= 1:
+                nums.append(n)
+    return sorted(nums)
 
 
 def _load_step_catalog() -> list[dict[str, Any]]:
     if str(STEPS_DIR) not in sys.path:
         sys.path.insert(0, str(STEPS_DIR))
-    sig = tuple(
+    vnums = _discover_video_nums()
+    ca_lib_path = STEPS_DIR / 'ca_lib.py'
+    ca_lib_mtime = ca_lib_path.stat().st_mtime_ns if ca_lib_path.is_file() else 0
+    sig = (('ca_lib', ca_lib_mtime),) + tuple(
         (n, (STEPS_DIR / f'v{n:02d}.py').stat().st_mtime_ns)
-        for n in range(1, 11)
-        if (STEPS_DIR / f'v{n:02d}.py').is_file()
+        for n in vnums
     )
     if _STEPS_CACHE['sig'] == sig and _STEPS_CACHE['videos'] is not None:
         return _STEPS_CACHE['videos']
 
+    if 'ca_lib' in sys.modules:
+        importlib.reload(sys.modules['ca_lib'])
+
     out: list[dict[str, Any]] = []
-    for n in range(1, 11):
-        if not (STEPS_DIR / f'v{n:02d}.py').is_file():
-            continue
+    for n in vnums:
         mod_name = f'v{n:02d}'
         mod = importlib.reload(sys.modules[mod_name]) if mod_name in sys.modules else importlib.import_module(mod_name)
         vdata = mod.V.data()
-        out.append(
-            {
-                'n': n,
-                'title': vdata.get('title', mod_name),
-                'steps': [
-                    {
-                        'id': s.get('id', ''),
-                        'title': s.get('title') or s.get('head') or '',
-                        'part': s.get('part') or s.get('sec') or '',
-                        'kind': s.get('kind') or ('train' if s.get('train_meta') else 'here'),
-                        'optional': bool(s.get('optional')),
-                    }
-                    for s in vdata.get('steps', [])
-                ],
-            }
-        )
+        track = vdata.get('track') or ('speedrun' if n >= 13 else 'curriculum')
+        entry: dict[str, Any] = {
+            'n': n,
+            'title': vdata.get('title', mod_name),
+            'track': track,
+            'steps': [
+                {
+                    'id': s.get('id', ''),
+                    'title': s.get('title') or s.get('head') or '',
+                    'part': s.get('part') or s.get('sec') or '',
+                    'kind': s.get('kind') or ('train' if s.get('train_meta') else 'here'),
+                    'optional': bool(s.get('optional')),
+                }
+                for s in vdata.get('steps', [])
+            ],
+        }
+        if vdata.get('badge') is not None:
+            entry['badge'] = vdata['badge']
+        out.append(entry)
     _STEPS_CACHE['sig'] = sig
     _STEPS_CACHE['videos'] = out
     return out
@@ -139,16 +194,16 @@ def _parse_drill_payload(choice: str, note: str) -> dict[str, int] | None:
                 payload = parsed
         except Exception:
             payload = {}
-    score = payload.get('score')
-    elapsed = payload.get('elapsed')
-    par = payload.get('par')
+    score = _safe_int(payload.get('score'))
+    elapsed = _safe_int(payload.get('elapsed'))
+    par = _safe_int(payload.get('par'))
     blob = f'{choice} {note}'
     if score is None:
         m = re.search(r'(?:score\s*[=:]\s*|^)(\d)(?:\s*/\s*5)?\b', blob)
         if m:
             score = int(m.group(1))
     if elapsed is None:
-        m = re.search(r'elapsed\s*[=:]\s*(\d+)', blob)
+        m = re.search(r'elapsed\s*[=:]\s*(\d+)', blob) or re.search(r'\((\d+)\s*s\)', choice)
         if m:
             elapsed = int(m.group(1))
     if par is None:
@@ -158,9 +213,9 @@ def _parse_drill_payload(choice: str, note: str) -> dict[str, int] | None:
     if score is None:
         return None
     return {
-        'score': max(0, min(5, int(score))),
-        'elapsed': max(0, int(elapsed or 0)),
-        'par': max(0, int(par or 0)),
+        'score': max(0, min(5, score)),
+        'elapsed': max(0, elapsed or 0),
+        'par': max(0, par or 0),
     }
 
 
@@ -171,19 +226,20 @@ def load_drill_state(decisions: dict[str, Any] | None) -> dict[str, Any]:
     pbs: dict[str, int] = {}
     if isinstance(raw_pbs, dict):
         for k, v in raw_pbs.items():
-            try:
-                iv = int(v)
-                if iv > 0:
-                    pbs[str(k)] = iv
-            except Exception:
-                pass
+            iv = _safe_int(v)
+            if iv is not None and iv > 0:
+                pbs[str(k)] = iv
     raw_hist = decisions.get('drill_history')
     history = [x for x in raw_hist if isinstance(x, dict)][-50:] if isinstance(raw_hist, list) else []
     return {'pbs': pbs, 'history': history}
 
 
 def save_decision(store, decision_id: str, choice: str, note: str = '') -> dict[str, Any]:
-    if not isinstance(decision_id, str) or not re.fullmatch(r'[a-z0-9_-]{2,48}', decision_id):
+    if (
+        not isinstance(decision_id, str)
+        or decision_id in _RESERVED_DECISION_IDS
+        or not re.fullmatch(r'[a-z0-9_-]{2,48}', decision_id)
+    ):
         raise ValueError(f'Invalid decision id: {decision_id!r}')
     if not isinstance(choice, str) or not choice.strip() or len(choice) > 120:
         raise ValueError('Decision choice must be 1..120 characters.')
@@ -200,15 +256,15 @@ def save_decision(store, decision_id: str, choice: str, note: str = '') -> dict[
                 'note': clean_note,
                 'at': now_iso,
             }
-            if decision_id.startswith('drill_') and decision_id not in ('drill_pbs', 'drill_history'):
+            if decision_id.startswith('drill_') and decision_id not in _RESERVED_DECISION_IDS:
                 slug = decision_id[len('drill_'):]
                 parsed = _parse_drill_payload(choice.strip(), clean_note)
                 if slug and parsed is not None:
                     pbs = cur.get('drill_pbs') if isinstance(cur.get('drill_pbs'), dict) else {}
                     hist = cur.get('drill_history') if isinstance(cur.get('drill_history'), list) else []
                     if parsed['score'] >= 5 and parsed['elapsed'] > 0:
-                        prev = pbs.get(slug)
-                        if prev is None or parsed['elapsed'] < int(prev):
+                        prev = _safe_int(pbs.get(slug))
+                        if prev is None or prev <= 0 or parsed['elapsed'] < prev:
                             pbs[slug] = parsed['elapsed']
                     hist.append(
                         {
@@ -255,20 +311,21 @@ def _read_siblings() -> dict[str, Any]:
             b_path = repo_dir / 'beacons.json'
             if b_path.is_file():
                 try:
-                    beacons = json.loads(b_path.read_text(encoding='utf-8'))
+                    raw_b = json.loads(b_path.read_text(encoding='utf-8'))
+                    beacons = raw_b if isinstance(raw_b, dict) else {}
                 except Exception:
                     beacons = {}
                 for cid, b in beacons.items():
                     if not isinstance(b, dict):
                         continue
-                    ts = float(b.get('ts') or 0)
+                    ts = _safe_float(b.get('ts'), 0.0) or 0.0
                     age = max(0, int(now - ts))
                     if age > 24 * 3600:
                         continue
                     files_map = b.get('files') if isinstance(b.get('files'), dict) else {}
                     files = sorted(
                         files_map.keys(),
-                        key=lambda k: float(files_map.get(k) or 0),
+                        key=lambda k: _safe_float(files_map.get(k), 0.0) or 0.0,
                         reverse=True,
                     )
                     short_files = [
@@ -288,13 +345,14 @@ def _read_siblings() -> dict[str, Any]:
             c_path = repo_dir / 'claims.json'
             if c_path.is_file():
                 try:
-                    raw_claims = json.loads(c_path.read_text(encoding='utf-8'))
+                    raw_c = json.loads(c_path.read_text(encoding='utf-8'))
+                    raw_claims = raw_c if isinstance(raw_c, dict) else {}
                 except Exception:
                     raw_claims = {}
                 for fpath, c in raw_claims.items():
                     if not isinstance(c, dict):
                         continue
-                    exp = float(c.get('expires') or 0)
+                    exp = _safe_float(c.get('expires'), 0.0) or 0.0
                     if exp > now:
                         claims.append(
                             {
@@ -308,20 +366,26 @@ def _read_siblings() -> dict[str, Any]:
             if m_path.is_file():
                 try:
                     lines = m_path.read_text(encoding='utf-8').splitlines()[-8:]
-                    for ln in lines:
-                        if not ln.strip():
-                            continue
-                        m = json.loads(ln)
-                        handoffs.append(
-                            {
-                                'from': str(m.get('from') or '')[:8],
-                                'to': str(m.get('to') or 'all')[:8],
-                                'text': str(m.get('text') or '')[:240],
-                                'ageSec': max(0, int(now - float(m.get('ts') or now))),
-                            }
-                        )
                 except Exception:
-                    pass
+                    lines = []
+                for ln in lines:
+                    if not ln.strip():
+                        continue
+                    try:
+                        m = json.loads(ln)
+                    except Exception:
+                        continue
+                    if not isinstance(m, dict):
+                        continue
+                    mts = _safe_float(m.get('ts'), now)
+                    handoffs.append(
+                        {
+                            'from': str(m.get('from') or '')[:8],
+                            'to': str(m.get('to') or 'all')[:8],
+                            'text': str(m.get('text') or '')[:240],
+                            'ageSec': max(0, int(now - (mts if mts is not None else now))),
+                        }
+                    )
 
     sessions.sort(key=lambda s: (not s['active'], s['ageSec']))
     return {
@@ -343,22 +407,13 @@ MANIM_PHASE2_QUEUE: list[dict[str, Any]] = [
         'note': 'from_pretrained, FineWeb shards, torchrun DDP, HellaSwag, checkpoint resume.',
     },
     {
-        'id': 'v10_e1_3',
+        'id': 'v10_12_nanochat_split',
         'ch': 'v10',
-        'title': 'Phase 2 · V10 Eras 1–3 (22)',
-        'count': 22,
-        'estCost': '~$0.26',
-        'estMib': '~88 MiB',
-        'note': 'RoPE, ReLU², Muon Newton-Schulz, FlexAttention, Value Embeds, NorMuon, CWD.',
-    },
-    {
-        'id': 'v10_e4_5',
-        'ch': 'v10',
-        'title': 'Phase 2 · V10 Eras 4–5 (18)',
-        'count': 18,
-        'estCost': '~$0.22',
-        'estMib': '~72 MiB',
-        'note': 'Paired Heads, Bigram Sign Trick, MUDD, Learnable XSA, Canonical BPE, ANVIL2.',
+        'title': 'Wave 4 · V10–V12 NanoChat New Split Steps (12)',
+        'count': 12,
+        'estCost': '~$0.15',
+        'estMib': '~48 MiB',
+        'note': 'mid_train.py history, PR #582 ablation, catastrophic forgetting, Discussion #558 stop-token bug, 3-case SDPA & smear KVCache.',
     },
 ]
 
@@ -376,15 +431,17 @@ def _read_manim() -> dict[str, Any]:
                 d = json.loads(jp.read_text(encoding='utf-8'))
             except Exception:
                 continue
+            if not isinstance(d, dict):
+                continue
             ch_match = re.match(r'^(v\d+)_', jp.stem)
             ch_key = ch_match.group(1) if ch_match else 'other'
-            bsize = int(d.get('bytes') or 0)
+            bsize = _safe_int(d.get('bytes'), 0) or 0
             if bsize <= 0:
                 for cand in (MANIM_DIR / f'{jp.stem}.mp4', cdn_manim_dir / f'{jp.stem}.mp4'):
                     if cand.is_file():
                         bsize = cand.stat().st_size
                         break
-            dur = round(float(d.get('duration') or 0), 2)
+            dur = round(_safe_float(d.get('duration'), 0.0) or 0.0, 2)
             total_bytes += bsize
             total_dur += dur
             bucket = by_ch_raw.setdefault(ch_key, {'count': 0, 'bytes': 0, 'durationSec': 0.0})
@@ -426,12 +483,12 @@ def _read_manim() -> dict[str, Any]:
     rc, out = _run_cmd(['pgrep', '-fl', 'manim_scenes/render.py|manim render'], timeout=1.5)
     procs = [ln for ln in out.splitlines() if ln.strip() and 'pgrep' not in ln] if rc == 0 else []
     v9_cnt = by_chapter.get('v09', {}).get('count', 0)
-    v10_cnt = by_chapter.get('v10', {}).get('count', 0)
+    nanochat_cnt = sum(by_chapter.get(k, {}).get('count', 0) for k in ('v10', 'v11', 'v12'))
     remaining_p2 = [
         item for item in MANIM_PHASE2_QUEUE
         if not (
             (item.get('id') == 'v09_final' and v9_cnt >= 35)
-            or (str(item.get('id', '')).startswith('v10_') and v10_cnt >= 35)
+            or (item.get('id') == 'v10_12_nanochat_split' and nanochat_cnt >= 40)
         )
     ]
     phase2_total = sum(int(item['count']) for item in remaining_p2)
@@ -515,52 +572,52 @@ def _read_ml_wiki() -> dict[str, Any]:
     }
 
 
-_TRACK1_V10_MAP: dict[int, str] = {
-    2: 'v10:a1',
-    3: 'v10:a4',
-    5: 'v10:a2',
-    8: 'v10:a5',
-    9: 'v10:a3',
-    11: 'v10:a6',
-    12: 'v10:b1',
-    13: 'v10:b2',
-    14: 'v10:b3',
-    15: 'v10:b3',
-    16: 'v10:b4',
-    17: 'v10:b4',
-    18: 'v10:a3',
-    19: 'v10:b5',
-    20: 'v10:b6',
-    24: 'v10:c1',
-    26: 'v10:c2',
-    28: 'v10:c3',
-    31: 'v10:c4',
-    34: 'v10:c5',
-    38: 'v10:c6',
-    40: 'v10:c7',
-    41: 'v10:c8',
-    43: 'v10:c8',
-    46: 'v10:c8',
-    49: 'v10:d1',
-    50: 'v10:c8',
-    53: 'v10:d2',
-    54: 'v10:d3',
-    55: 'v10:d3',
-    58: 'v10:d4',
-    62: 'v10:d5',
-    73: 'v10:d6',
-    77: 'v10:d6',
-    80: 'v10:d7',
-    81: 'v10:e1',
-    82: 'v10:e2',
-    83: 'v10:d5',
-    84: 'v10:e3',
-    85: 'v10:e1',
-    86: 'v10:e2',
-    88: 'v10:e4',
-    89: 'v10:e3',
-    91: 'v10:e5',
-    92: 'v10:e6',
+_TRACK1_STEP_MAP: dict[int, str] = {
+    2: 'v13:a1',
+    3: 'v13:a4',
+    5: 'v13:a2',
+    8: 'v13:a5',
+    9: 'v13:a3',
+    11: 'v13:a6',
+    12: 'v13:b1',
+    13: 'v13:b2',
+    14: 'v13:b3',
+    15: 'v13:b3',
+    16: 'v13:b4',
+    17: 'v13:b4',
+    18: 'v13:a3',
+    19: 'v13:b5',
+    20: 'v13:b6',
+    24: 'v13:c1',
+    26: 'v13:c2',
+    28: 'v13:c3',
+    31: 'v13:c4',
+    34: 'v13:c5',
+    38: 'v13:c6',
+    40: 'v13:c7',
+    41: 'v13:c8',
+    43: 'v13:c8',
+    46: 'v13:c8',
+    49: 'v13:d1',
+    50: 'v13:c8',
+    53: 'v13:d2',
+    54: 'v13:d3',
+    55: 'v13:d3',
+    58: 'v13:d4',
+    62: 'v13:d5',
+    73: 'v13:d6',
+    77: 'v13:d6',
+    80: 'v13:d7',
+    81: 'v13:e1',
+    82: 'v13:e2',
+    83: 'v13:d5',
+    84: 'v13:e3',
+    85: 'v13:e1',
+    86: 'v13:e2',
+    88: 'v13:e4',
+    89: 'v13:e3',
+    91: 'v13:e5',
+    92: 'v13:e6',
 }
 
 _TRACK1_CAT_OVERRIDE: dict[int, str] = {
@@ -699,14 +756,14 @@ def _parse_speedrun_records() -> dict[str, list[dict[str, Any]]]:
                     pr_m = re.search(r'/pull/(\d+)', log_col + ' ' + who_raw)
                     pr_num = int(pr_m.group(1)) if pr_m else None
                     log_m = re.search(r'\[log\]\(([^)]+)\)', log_col)
-                    log_path = log_m.group(1).strip() if log_m else None
+                    log_path = _safe_rel_log_path(log_m.group(1)) if log_m else None
                     who = _strip_md_links(who_raw)
                     if who.startswith('not a new record, just '):
                         who = who[len('not a new record, just '):]
                     cat = _classify_speedrun_record(desc, track_key, num, who)
-                    v10_step = None
+                    step_ref = None
                     if track_key == 't1' and not (num == 21 and ('new timing' in desc.lower() or 'latest torch' in desc.lower())):
-                        v10_step = _TRACK1_V10_MAP.get(num)
+                        step_ref = _TRACK1_STEP_MAP.get(num)
                     target_list.append(
                         {
                             'num': num,
@@ -716,7 +773,8 @@ def _parse_speedrun_records() -> dict[str, list[dict[str, Any]]]:
                             'pr': pr_num,
                             'who': who,
                             'cat': cat,
-                            'v10': v10_step,
+                            'v13': step_ref,
+                            'stepRef': step_ref,
                             'log': log_path,
                         }
                     )
@@ -748,7 +806,7 @@ def _parse_speedrun_records() -> dict[str, list[dict[str, Any]]]:
                     pr_m = re.search(r'/pull/(\d+)', log_col + ' ' + who_col)
                     pr_num = int(pr_m.group(1)) if pr_m else None
                     log_m = re.search(r'\[log\]\(([^)]+)\)', log_col)
-                    log_path = f"records/track_3_optimization/{log_m.group(1).strip()}" if log_m else None
+                    log_path = _safe_rel_log_path(log_m.group(1), prefix='records/track_3_optimization') if log_m else None
                     who = re.sub(r'^PR\s+by\s+', '', _strip_md_links(who_col)).strip()
                     t3.append(
                         {
@@ -761,7 +819,8 @@ def _parse_speedrun_records() -> dict[str, list[dict[str, Any]]]:
                             'pr': pr_num,
                             'who': who,
                             'cat': 'opt',
-                            'v10': None,
+                            'v13': None,
+                            'stepRef': None,
                             'log': log_path,
                         }
                     )
@@ -792,7 +851,8 @@ def _read_speedrun() -> dict[str, Any]:
             't2': len(records['t2']),
             't3': len(records['t3']),
             'total': len(records['t1']) + len(records['t2']) + len(records['t3']),
-            'v10Mapped': sum(1 for r in records['t1'] if r.get('v10')),
+            'v13Mapped': sum(1 for r in records['t1'] if r.get('v13')),
+            't1Mapped': sum(1 for r in records['t1'] if r.get('stepRef')),
         },
     }
 
@@ -801,10 +861,20 @@ def probe_cdn_drift() -> dict[str, Any]:
     manifest_path = DIST_DIR / 'cdn' / 'manifest.json'
     if not manifest_path.is_file():
         return {'checked': False, 'error': 'dist/cdn/manifest.json missing'}
-    local_m = json.loads(manifest_path.read_text(encoding='utf-8'))
+    try:
+        local_m = json.loads(manifest_path.read_text(encoding='utf-8'))
+    except Exception as exc:
+        return {'checked': False, 'error': f'Invalid dist/cdn/manifest.json: {exc}'}
+    if not isinstance(local_m, dict):
+        return {'checked': False, 'error': 'Invalid dist/cdn/manifest.json: expected object'}
     origin = str(local_m.get('cdnOrigin') or '').strip().rstrip('/')
     if not origin and CDN_CONFIG_PATH.is_file():
-        origin = str(json.loads(CDN_CONFIG_PATH.read_text(encoding='utf-8')).get('cdnOrigin') or '').strip().rstrip('/')
+        try:
+            cfg = json.loads(CDN_CONFIG_PATH.read_text(encoding='utf-8'))
+            if isinstance(cfg, dict):
+                origin = str(cfg.get('cdnOrigin') or '').strip().rstrip('/')
+        except Exception:
+            pass
     if not origin:
         return {'checked': False, 'error': 'No cdnOrigin configured'}
 
@@ -1009,40 +1079,51 @@ def _read_compute(store, all_docs: dict[str, Any], runner_mod=None, refresh_cola
 
     if ledger_path.is_file():
         try:
-            for ln in ledger_path.read_text(encoding='utf-8').splitlines():
-                if not ln.strip():
-                    continue
-                r = json.loads(ln)
-                sess = str(r.get('session') or '')
-                if sess:
-                    seen_colab_sessions.add(sess)
-                gpu = str(r.get('gpu') or 'T4').upper()
-                secs = round(float(r.get('vm_secs') if r.get('vm_secs') is not None else (r.get('secs') or 0.0)), 1)
-                cu_spent = round(float(r.get('cu_spent') or 0.0), 4)
-                measured = bool(r.get('cu_measured'))
-                vid_str = str(r.get('video') or '')
-                vid_num = int(vid_str[1:]) if vid_str.startswith('v') and vid_str[1:].isdigit() else None
-                sessions.append(
-                    {
-                        'id': sess or f"ledger-{len(sessions)}",
-                        'ts': str(r.get('ts') or ''),
-                        'scope': 'code_along_colab',
-                        'source': 'ledger',
-                        'label': f"{vid_str}:{r.get('step') or ''}".strip(':'),
-                        'video': vid_num,
-                        'step': str(r.get('step') or ''),
-                        'backend': 'colab',
-                        'gpu': gpu,
-                        'secs': secs,
-                        'cu': cu_spent,
-                        'cuMeasured': measured,
-                        'rateHr': round(float(r.get('rate_hr') or GPU_CU_RATES.get(gpu, {}).get('rate', 1.96)), 2),
-                        'status': str(r.get('status') or 'done'),
-                        'detail': f"bal {r['cu_before']:.2f}→{r['cu_after']:.2f}" if (r.get('cu_before') is not None and r.get('cu_after') is not None) else 'ledger',
-                    }
-                )
+            ledger_lines = ledger_path.read_text(encoding='utf-8').splitlines()
         except Exception:
-            pass
+            ledger_lines = []
+        for ln in ledger_lines:
+            if not ln.strip():
+                continue
+            try:
+                r = json.loads(ln)
+            except Exception:
+                continue
+            if not isinstance(r, dict):
+                continue
+            sess = str(r.get('session') or '')
+            if sess:
+                seen_colab_sessions.add(sess)
+            gpu = str(r.get('gpu') or 'T4').upper()
+            raw_secs = r.get('vm_secs') if r.get('vm_secs') is not None else r.get('secs')
+            secs = round(max(0.0, _safe_float(raw_secs, 0.0) or 0.0), 1)
+            cu_spent = round(max(0.0, _safe_float(r.get('cu_spent'), 0.0) or 0.0), 4)
+            measured = bool(r.get('cu_measured'))
+            vid_str = str(r.get('video') or '')
+            vid_num = int(vid_str[1:]) if vid_str.startswith('v') and vid_str[1:].isdigit() else None
+            default_rate = GPU_CU_RATES.get(gpu, {}).get('rate', 1.96)
+            rate_hr = round(_safe_float(r.get('rate_hr'), default_rate) or default_rate, 2)
+            cu_before = _safe_float(r.get('cu_before'))
+            cu_after = _safe_float(r.get('cu_after'))
+            sessions.append(
+                {
+                    'id': sess or f"ledger-{len(sessions)}",
+                    'ts': str(r.get('ts') or ''),
+                    'scope': 'code_along_colab',
+                    'source': 'ledger',
+                    'label': f"{vid_str}:{r.get('step') or ''}".strip(':'),
+                    'video': vid_num,
+                    'step': str(r.get('step') or ''),
+                    'backend': 'colab',
+                    'gpu': gpu,
+                    'secs': secs,
+                    'cu': cu_spent,
+                    'cuMeasured': measured,
+                    'rateHr': rate_hr,
+                    'status': str(r.get('status') or 'done'),
+                    'detail': f"bal {cu_before:.2f}→{cu_after:.2f}" if (cu_before is not None and cu_after is not None) else 'ledger',
+                }
+            )
 
     # 2. Read all historical colab-cli sessions (~/.config/colab-cli/history/*.jsonl)
     hist_dir = COLAB_CLI_DIR / 'history'
@@ -1052,10 +1133,20 @@ def _read_compute(store, all_docs: dict[str, Any], runner_mod=None, refresh_cola
             sess = hp.stem
             if sess in seen_colab_sessions:
                 continue
+            events: list[dict[str, Any]] = []
             try:
-                events = [json.loads(ln) for ln in hp.read_text(encoding='utf-8', errors='replace').splitlines() if ln.strip()]
+                raw_lines = hp.read_text(encoding='utf-8', errors='replace').splitlines()
             except Exception:
                 continue
+            for ln in raw_lines:
+                if not ln.strip():
+                    continue
+                try:
+                    ev = json.loads(ln)
+                    if isinstance(ev, dict):
+                        events.append(ev)
+                except Exception:
+                    continue
             if not events:
                 continue
             created = next((e for e in events if e.get('event_type') == 'session_created'), events[0])
@@ -1098,7 +1189,7 @@ def _read_compute(store, all_docs: dict[str, Any], runner_mod=None, refresh_cola
             )
 
     # 3. Read all local M1 runs from data/docs/codealong__runs*.json
-    for n in range(1, 11):
+    for n in _discover_video_nums():
         rk = _doc_keys(n)['runs']
         rdoc = all_docs.get(rk)
         if not isinstance(rdoc, dict) or not isinstance(rdoc.get('steps'), dict):
@@ -1109,9 +1200,9 @@ def _read_compute(store, all_docs: dict[str, Any], runner_mod=None, refresh_cola
             backend = str(r.get('backend') or 'local')
             if backend == 'colab':
                 continue
-            secs = round(float(r.get('secs') or 0.0), 1)
-            val_loss = r.get('final_val')
-            tr_loss = r.get('final_train')
+            secs = round(max(0.0, _safe_float(r.get('secs'), 0.0) or 0.0), 1)
+            val_loss = _safe_float(r.get('final_val'))
+            tr_loss = _safe_float(r.get('final_train'))
             detail = f"val {val_loss:.4f} · train {tr_loss:.4f}" if (val_loss is not None and tr_loss is not None) else 'local M1'
             sessions.append(
                 {
@@ -1190,22 +1281,22 @@ def _read_compute(store, all_docs: dict[str, Any], runner_mod=None, refresh_cola
         key=lambda x: (-x['cu'], -x['secs']),
     )
 
-    bal = colab.get('balance')
+    bal = _safe_float(colab.get('balance'))
     bal_hist = list(cli_meta.get('balanceHistory') or [])
     if bal is not None:
-        if not bal_hist or abs(float(bal_hist[-1]['balance']) - float(bal)) > 1e-4:
+        if not bal_hist or abs(float(bal_hist[-1]['balance']) - bal) > 1e-4:
             bal_hist.append(
                 {
                     'ts': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-                    'balance': round(float(bal), 4),
-                    'rate': round(float(colab.get('rate') or 0.0), 2),
-                    'active': int(colab.get('active') or 0),
+                    'balance': round(bal, 4),
+                    'rate': round(_safe_float(colab.get('rate'), 0.0) or 0.0, 2),
+                    'active': _safe_int(colab.get('active'), 0) or 0,
                 }
             )
-    peak_bal = max((float(x['balance']) for x in bal_hist), default=float(bal or 0.0))
+    peak_bal = max((float(x['balance']) for x in bal_hist), default=bal or 0.0)
 
     runway = []
-    if bal is not None and float(bal) > 0:
+    if bal is not None and bal > 0:
         for gname in ('T4', 'L4', 'G4', 'A100', 'H100'):
             rinfo = GPU_CU_RATES[gname]
             runway.append(
@@ -1214,16 +1305,17 @@ def _read_compute(store, all_docs: dict[str, Any], runner_mod=None, refresh_cola
                     'eligible': (gname in (cli_meta.get('eligibleGpus') or [])) if cli_meta.get('eligibleGpus') else (gname in ('T4', 'L4', 'A100')),
                     'rateHr': rinfo['rate'],
                     'rateSource': rinfo['source'],
-                    'hoursLeft': round(float(bal) / rinfo['rate'], 1),
+                    'hoursLeft': round(bal / rinfo['rate'], 1),
                 }
             )
 
+    rate_val = _safe_float(colab.get('rate'))
     return {
         'account': {
             'available': bool(colab.get('available')),
-            'balance': round(float(bal), 2) if bal is not None else None,
-            'balanceExact': round(float(bal), 4) if bal is not None else None,
-            'rate': round(float(colab.get('rate') or 0.0), 2) if colab.get('rate') is not None else None,
+            'balance': round(bal, 2) if bal is not None else None,
+            'balanceExact': round(bal, 4) if bal is not None else None,
+            'rate': round(rate_val, 2) if rate_val is not None else None,
             'active': colab.get('active'),
             'activeAssignments': active_assignments,
             'subTier': sub_tier,
@@ -1265,7 +1357,8 @@ def get_video_status_map(all_docs: dict[str, Any]) -> dict[str, dict[str, Any]]:
     for ch in catalog:
         n = ch['n']
         dk = _doc_keys(n)
-        c = all_docs.get(dk['code']) or {}
+        c_raw = all_docs.get(dk['code'])
+        c = c_raw if isinstance(c_raw, dict) else {}
         g = all_docs.get(dk['grade'])
         req_ids = [s['id'] for s in ch['steps'] if not s.get('optional')]
         opt_ids = [s['id'] for s in ch['steps'] if s.get('optional')]
@@ -1278,9 +1371,9 @@ def get_video_status_map(all_docs: dict[str, Any]) -> dict[str, dict[str, Any]]:
                 req_passed = sum(1 for sid in req_ids if isinstance(g_steps.get(sid), dict) and g_steps[sid].get('ok'))
                 opt_passed = sum(1 for sid in opt_ids if isinstance(g_steps.get(sid), dict) and g_steps[sid].get('ok'))
             else:
-                g_passed = int(g.get('passed') or 0)
-                g_total = int(g.get('total') or 0)
-                req_passed = req_total if (g_total > 0 and g_passed >= req_total and g_passed == g_total) else min(g_passed, req_total)
+                g_passed = _safe_int(g.get('passed'), 0) or 0
+                g_total = _safe_int(g.get('total'), 0) or 0
+                req_passed = req_total if (g_total > 0 and g_passed >= req_total and g_passed == g_total) else min(max(0, g_passed), req_total)
                 opt_passed = max(0, g_passed - req_total)
             grade_out = {
                 'passed': g.get('passed'),
@@ -1321,6 +1414,12 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
     total_req_passed = 0
     total_opt_steps = 0
     total_opt_passed = 0
+    sr_steps = 0
+    sr_passed = 0
+    sr_req_steps = 0
+    sr_req_passed = 0
+    sr_opt_steps = 0
+    sr_opt_passed = 0
 
     for ch in catalog:
         n = ch['n']
@@ -1345,7 +1444,9 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
                 req_total += 1
             r = res_steps.get(sid) if isinstance(res_steps, dict) else None
             g = grade_steps.get(sid) if isinstance(grade_steps, dict) else None
-            ok_r = bool(isinstance(r, dict) and r.get('total', 0) > 0 and r.get('pass') == r.get('total'))
+            r_total = _safe_int(r.get('total'), 0) if isinstance(r, dict) else 0
+            r_pass = _safe_int(r.get('pass'), -1) if isinstance(r, dict) else -1
+            ok_r = bool(r_total and r_total > 0 and r_pass == r_total)
             ok_g = bool(isinstance(g, dict) and g.get('ok'))
             ok = ok_r or ok_g
             if ok:
@@ -1365,9 +1466,10 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
             if n == 7:
                 checks_txt = (
                     f"{r.get('pass')}/{r.get('total')}"
-                    if isinstance(r, dict) and r.get('total')
+                    if isinstance(r, dict) and r_total
                     else ('ok' if ok else 'unrun')
                 )
+                r_secs = _safe_float(r.get('secs')) if isinstance(r, dict) else None
                 v7_steps_detail.append(
                     {
                         'id': sid,
@@ -1376,7 +1478,7 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
                         'optional': is_opt,
                         'ok': ok,
                         'checks': checks_txt,
-                        'secs': round(float(r['secs']), 2) if isinstance(r, dict) and r.get('secs') is not None else None,
+                        'secs': round(r_secs, 2) if r_secs is not None else None,
                         'title': s['title'],
                         'manim': f'7:{sid}' in manim_steps,
                     }
@@ -1384,12 +1486,21 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
 
         unpassed.sort(key=lambda u: (1 if u['optional'] else 0))
         total = len(ch['steps'])
-        total_steps += total
-        total_passed += passed
-        total_req_steps += req_total
-        total_req_passed += req_passed
-        total_opt_steps += opt_total
-        total_opt_passed += opt_passed
+        track = ch.get('track') or ('speedrun' if n >= 11 else 'curriculum')
+        if track == 'speedrun':
+            sr_steps += total
+            sr_passed += passed
+            sr_req_steps += req_total
+            sr_req_passed += req_passed
+            sr_opt_steps += opt_total
+            sr_opt_passed += opt_passed
+        else:
+            total_steps += total
+            total_passed += passed
+            total_req_steps += req_total
+            total_req_passed += req_passed
+            total_opt_steps += opt_total
+            total_opt_passed += opt_passed
         mmeta = manifest_by_n.get(n, {})
         if req_total > 0 and req_passed == req_total:
             status = 'done'
@@ -1398,24 +1509,26 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
         else:
             status = 'queued'
 
-        chapters.append(
-            {
-                'n': n,
-                'title': ch['title'],
-                'passed': passed,
-                'total': total,
-                'reqPassed': req_passed,
-                'reqTotal': req_total,
-                'optPassed': opt_passed,
-                'optTotal': opt_total,
-                'graded': f"{grade.get('passed')}/{grade.get('total')}" if grade else None,
-                'gradeAt': str(grade.get('at') or '')[:10] if grade else ('Active' if passed > 0 else 'Not started'),
-                'kb': round(float(mmeta.get('bytes') or 0) / 1024, 1),
-                'panels': int(mmeta.get('panelFiles') or 0),
-                'status': status,
-                'unpassed': unpassed,
-            }
-        )
+        ch_obj: dict[str, Any] = {
+            'n': n,
+            'title': ch['title'],
+            'track': track,
+            'passed': passed,
+            'total': total,
+            'reqPassed': req_passed,
+            'reqTotal': req_total,
+            'optPassed': opt_passed,
+            'optTotal': opt_total,
+            'graded': f"{grade.get('passed')}/{grade.get('total')}" if grade else None,
+            'gradeAt': str(grade.get('at') or '')[:10] if grade else ('Active' if passed > 0 else 'Not started'),
+            'kb': round(float(mmeta.get('bytes') or 0) / 1024, 1),
+            'panels': int(mmeta.get('panelFiles') or 0),
+            'status': status,
+            'unpassed': unpassed,
+        }
+        if ch.get('badge') is not None:
+            ch_obj['badge'] = ch['badge']
+        chapters.append(ch_obj)
 
     runs_doc = all_docs.get('codealong/runs-07') or {}
     runs_v7: list[dict[str, Any]] = []
@@ -1426,19 +1539,27 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
             r = runs_doc['steps'][k]
             if not isinstance(r, dict):
                 continue
-            ticks = r.get('ticks') or []
-            max_step = max((int(t.get('max_iters') or t.get('step') or 0) for t in ticks), default=5000)
+            raw_ticks = r.get('ticks')
+            ticks = [t for t in raw_ticks if isinstance(t, dict)] if isinstance(raw_ticks, list) else []
+            max_step = max((_safe_int(t.get('max_iters'), _safe_int(t.get('step'), 0)) or 0 for t in ticks), default=5000)
             samp = r.get('sample') if isinstance(r.get('sample'), dict) else {}
             runs_v7.append(
                 {
                     'id': k,
                     'label': str(r.get('label') or k),
-                    'secs': round(float(r.get('secs') or 0), 2),
-                    'train': round(float(r.get('final_train') or 0), 4),
-                    'val': round(float(r.get('final_val') or 0), 4),
+                    'secs': round(_safe_float(r.get('secs'), 0.0) or 0.0, 2),
+                    'train': round(_safe_float(r.get('final_train'), 0.0) or 0.0, 4),
+                    'val': round(_safe_float(r.get('final_val'), 0.0) or 0.0, 4),
                     'at': str(r.get('at') or ''),
                     'maxStep': max_step,
-                    'ticks': [[int(t.get('step') or 0), float(t.get('train') or 0), float(t.get('val') or 0)] for t in ticks],
+                    'ticks': [
+                        [
+                            _safe_int(t.get('step'), 0) or 0,
+                            _safe_float(t.get('train'), 0.0) or 0.0,
+                            _safe_float(t.get('val'), 0.0) or 0.0,
+                        ]
+                        for t in ticks
+                    ],
                     'before': str(samp.get('before') or '').strip()[:220],
                     'after': str(samp.get('after') or '').strip()[:260],
                 }
@@ -1468,6 +1589,15 @@ def get_snapshot(store, runner_mod=None, include_cdn_probe: bool = False, refres
             'optPassed': total_opt_passed,
             'optTotal': total_opt_steps,
             'pct': round((total_req_passed / total_req_steps) * 100, 1) if total_req_steps else 0.0,
+        },
+        'speedrunTotals': {
+            'passed': sr_passed,
+            'total': sr_steps,
+            'reqPassed': sr_req_passed,
+            'reqTotal': sr_req_steps,
+            'optPassed': sr_opt_passed,
+            'optTotal': sr_opt_steps,
+            'pct': round((sr_req_passed / sr_req_steps) * 100, 1) if sr_req_steps else 0.0,
         },
         'chapters': chapters,
         'v7Steps': v7_steps_detail,
@@ -1543,7 +1673,7 @@ def relay_send(message: str, to: str | None = None) -> dict[str, Any]:
     if not RELAY_SCRIPT.is_file():
         raise FileNotFoundError(f'Relay script missing: {RELAY_SCRIPT}')
     cmd = [sys.executable, str(RELAY_SCRIPT), 'send']
-    if to and re.fullmatch(r'[a-f0-9-]{4,40}', to.strip()):
+    if to and re.fullmatch(r'[a-f0-9][a-f0-9-]{3,39}', to.strip()):
         cmd.extend(['--to', to.strip()])
     cmd.append(text)
     rc, out = _run_cmd(cmd, cwd=ROOT, timeout=5.0)

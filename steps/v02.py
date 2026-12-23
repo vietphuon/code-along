@@ -111,7 +111,7 @@ V.step(kind='mac', id='b1', part='B', at='0:15:26', title='A 27 x 27 tensor of z
   hint='<code>torch.zeros</code> takes the shape as a tuple and a <code>dtype</code> keyword.',
   holes='N = torch.____((____, ____), dtype=torch.____)',
   checks='''
-_chk('N holds 32-bit integers', lambda: N.dtype == torch.int32)
+_chk('N is 27 x 27 and holds 32-bit integers', lambda: tuple(N.shape) == (27, 27) and N.dtype == torch.int32)
 _chk('the counts add up to 228146 pairs', lambda: N.sum().item() == 228146)
 ''')
 
@@ -220,6 +220,7 @@ V.step(kind='here', id='c3', part='C', at='0:32:02', title='Sample a name, one c
   checks='''
 _chk('every name ends with the . token', lambda: all(n.endswith('.') for n in names))
 _chk('every pair in every name was seen in the data', lambda: all(n and all(N[stoi[a]][stoi[c]] > 0 for a, c in zip('.' + n, n)) for n in names))
+_chk('sampling draws 5 varied names (not one repeated greedy pick)', lambda: len(names) == 5 and len(set(names)) > 1)
 ''')
 
 C4_M = '# your code: P, the counts N as floats, with each row divided by its own sum'

@@ -1,0 +1,132 @@
+{
+  "step": "13:c2",
+  "title": "EoS-Aligned Document Packing",
+  "duration": 122.2333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_naive_slice",
+      "title": "The Orphan Prefix Problem",
+      "caption": "Fixed-stride slicing starts sequences mid-document, wasting early tokens.",
+      "start": 0.0,
+      "end": 32.9667
+    },
+    {
+      "index": 2,
+      "id": "ch2_eos_scan",
+      "title": "Scanning EoS Start Offsets",
+      "caption": "Locate every eos_id index and verify start + T <= len(stream).",
+      "start": 32.9667,
+      "end": 59.8667
+    },
+    {
+      "index": 3,
+      "id": "ch3_aligned_pack",
+      "title": "Packing Clean Length-T Slices",
+      "caption": "Slice B contiguous length-T windows starting strictly at eos_pos entries.",
+      "start": 59.8667,
+      "end": 90.9667
+    },
+    {
+      "index": 4,
+      "id": "ch4_code_impact",
+      "title": "Implementation and Record 26",
+      "caption": "Eight lines of PyTorch remove prefix waste and accelerate convergence.",
+      "start": 90.9667,
+      "end": 122.2333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c2_1a_stream",
+      "start": 0.0,
+      "end": 10.2167,
+      "target": 10.22
+    },
+    {
+      "index": 2,
+      "id": "c2_1b_naive",
+      "start": 10.2167,
+      "end": 21.35,
+      "target": 11.14
+    },
+    {
+      "index": 3,
+      "id": "c2_1c_waste",
+      "start": 21.35,
+      "end": 32.9667,
+      "target": 11.61
+    },
+    {
+      "index": 4,
+      "id": "c2_2a_mask",
+      "start": 32.9667,
+      "end": 40.35,
+      "target": 7.39
+    },
+    {
+      "index": 5,
+      "id": "c2_2b_nonzero",
+      "start": 40.35,
+      "end": 50.1,
+      "target": 9.74
+    },
+    {
+      "index": 6,
+      "id": "c2_2c_guard",
+      "start": 50.1,
+      "end": 59.8667,
+      "target": 9.78
+    },
+    {
+      "index": 7,
+      "id": "c2_3a_row0",
+      "start": 59.8667,
+      "end": 70.6,
+      "target": 10.72
+    },
+    {
+      "index": 8,
+      "id": "c2_3b_row12",
+      "start": 70.6,
+      "end": 80.6,
+      "target": 10.01
+    },
+    {
+      "index": 9,
+      "id": "c2_3c_stack",
+      "start": 80.6,
+      "end": 90.9667,
+      "target": 10.37
+    },
+    {
+      "index": 10,
+      "id": "c2_4a_code",
+      "start": 90.9667,
+      "end": 102.2667,
+      "target": 11.29
+    },
+    {
+      "index": 11,
+      "id": "c2_4b_flex",
+      "start": 102.2667,
+      "end": 111.8667,
+      "target": 9.61
+    },
+    {
+      "index": 12,
+      "id": "c2_4c_impact",
+      "start": 111.8667,
+      "end": 122.2333,
+      "target": 9.96
+    }
+  ],
+  "video": "v13_c2.mp4",
+  "bytes": 4004919,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

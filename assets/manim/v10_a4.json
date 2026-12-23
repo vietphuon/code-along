@@ -1,132 +1,75 @@
 {
   "step": "10:a4",
-  "title": "Muon Optimizer (Newton-Schulz5 Orthogonalization)",
-  "duration": 151.95,
+  "title": "Modern NanoChat block: RoPE, QK-Norm, ReLU^2, Softcap",
+  "duration": 67.4667,
   "width": 1280,
   "height": 720,
   "fps": 60,
   "beats": [
     {
       "index": 1,
-      "id": "ch1_polar_factor",
-      "title": "Ill-Conditioned Gradient Matrices",
-      "caption": "Raw gradients are dominated by a few singular values; polar factor U V^T equalizes all of them.",
+      "id": "a4_ch1",
+      "title": "Block Upgrades",
+      "caption": "Parameter-free RMSNorm, RoPE, QK-Norm.",
       "start": 0.0,
-      "end": 35.7167
+      "end": 27.2667
     },
     {
       "index": 2,
-      "id": "ch2_ns5_poly",
-      "title": "The Quintic Newton-Schulz Polynomial",
-      "caption": "Five iterations of p(s) = 3.4445s - 4.7750s^3 + 2.0315s^5 push singular values into [0.55, 1.35].",
-      "start": 35.7167,
-      "end": 81.8333
+      "id": "a4_ch2",
+      "title": "SSSL Sliding Windows & ReLU^2",
+      "caption": "3 short windows + 1 full layer per group.",
+      "start": 27.2667,
+      "end": 49.7833
     },
     {
       "index": 3,
-      "id": "ch3_bf16_loop",
-      "title": "Exact 5-Step Matrix Loop in bfloat16",
-      "caption": "Normalize in bf16, transpose tall matrices so A = X @ X.T stays small, and run 5 steps.",
-      "start": 81.8333,
-      "end": 118.1333
-    },
-    {
-      "index": 4,
-      "id": "ch4_muon_vs_adamw",
-      "title": "Muon vs AdamW Speedup",
-      "caption": "Orthogonalized bf16 updates deliver ~1.5x better sample efficiency and Records #3-#4.",
-      "start": 118.1333,
-      "end": 151.95
+      "id": "a4_ch3",
+      "title": "Logit Softcapping",
+      "caption": "fp32 15 * tanh(logits / 15) bounds extreme spikes.",
+      "start": 49.7833,
+      "end": 67.4667
     }
   ],
   "microbeats": [
     {
       "index": 1,
-      "id": "a4_1a_svd",
+      "id": "a4_1a_stack",
       "start": 0.0,
-      "end": 11.6,
-      "target": 11.6
+      "end": 10.8,
+      "target": 10.81
     },
     {
       "index": 2,
-      "id": "a4_1b_skew",
-      "start": 11.6,
-      "end": 22.3833,
-      "target": 10.8
+      "id": "a4_1b_norm_rope",
+      "start": 10.8,
+      "end": 27.2667,
+      "target": 16.47
     },
     {
       "index": 3,
-      "id": "a4_1c_polar",
-      "start": 22.3833,
-      "end": 35.7167,
-      "target": 13.32
+      "id": "a4_2a_win",
+      "start": 27.2667,
+      "end": 40.0667,
+      "target": 12.79
     },
     {
       "index": 4,
-      "id": "a4_2a_why_poly",
-      "start": 35.7167,
-      "end": 48.9167,
-      "target": 13.2
+      "id": "a4_2b_relu2",
+      "start": 40.0667,
+      "end": 49.7833,
+      "target": 9.72
     },
     {
       "index": 5,
-      "id": "a4_2b_poly_plot",
-      "start": 48.9167,
-      "end": 65.6833,
-      "target": 16.77
-    },
-    {
-      "index": 6,
-      "id": "a4_2c_iter",
-      "start": 65.6833,
-      "end": 81.8333,
-      "target": 16.15
-    },
-    {
-      "index": 7,
-      "id": "a4_3a_norm",
-      "start": 81.8333,
-      "end": 93.3667,
-      "target": 11.53
-    },
-    {
-      "index": 8,
-      "id": "a4_3b_transpose",
-      "start": 93.3667,
-      "end": 105.4167,
-      "target": 12.06
-    },
-    {
-      "index": 9,
-      "id": "a4_3c_loop",
-      "start": 105.4167,
-      "end": 118.1333,
-      "target": 12.71
-    },
-    {
-      "index": 10,
-      "id": "a4_4a_curves",
-      "start": 118.1333,
-      "end": 128.6333,
-      "target": 10.5
-    },
-    {
-      "index": 11,
-      "id": "a4_4b_equalize",
-      "start": 128.6333,
-      "end": 139.95,
-      "target": 11.32
-    },
-    {
-      "index": 12,
-      "id": "a4_4c_record",
-      "start": 139.95,
-      "end": 151.95,
-      "target": 11.6
+      "id": "a4_3a_cap",
+      "start": 49.7833,
+      "end": 67.4667,
+      "target": 17.18
     }
   ],
   "video": "v10_a4.mp4",
-  "bytes": 4544664,
+  "bytes": 1929178,
   "audio": true,
   "ttsEngine": "gemini"
 }

@@ -1,0 +1,74 @@
+{
+  "step": "14:b2",
+  "title": "Polar Express & RowFloor (rho=1.0)",
+  "duration": 62.5,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1",
+      "title": "Polar Express",
+      "caption": "5 minimax quintics flatten small singular values",
+      "start": 0.45,
+      "end": 24.4667
+    },
+    {
+      "index": 2,
+      "id": "ch2",
+      "title": "RowFloor (rho=1)",
+      "caption": "Lift under-updated output rows to 0.3825 ||w_i||",
+      "start": 24.4667,
+      "end": 62.5
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b2_1_pe",
+      "start": 0.45,
+      "end": 12.75,
+      "target": 12.76
+    },
+    {
+      "index": 2,
+      "id": "b2_2_curve",
+      "start": 12.75,
+      "end": 24.4667,
+      "target": 11.71
+    },
+    {
+      "index": 3,
+      "id": "b2_3_rf",
+      "start": 24.4667,
+      "end": 33.4667,
+      "target": 9.01
+    },
+    {
+      "index": 4,
+      "id": "b2_4_lift",
+      "start": 33.4667,
+      "end": 44.55,
+      "target": 11.08
+    },
+    {
+      "index": 5,
+      "id": "b2_5_clamp",
+      "start": 44.55,
+      "end": 50.65,
+      "target": 6.09
+    },
+    {
+      "index": 6,
+      "id": "b2_6_end",
+      "start": 50.65,
+      "end": 62.5,
+      "target": 11.36
+    }
+  ],
+  "video": "v14_b2.mp4",
+  "bytes": 1722061,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

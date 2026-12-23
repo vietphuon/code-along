@@ -13,9 +13,9 @@ V.part('A', 'The GPT-2 nn.Module', 'step01_gpt2_module.py', '0:13:48')
 V.part('B', 'Sampling with top-k', 'step02_sample.py', '0:33:32')
 V.part('C', 'Batches, the loss, overfit one batch', 'step03_overfit_batch.py', '0:45:51')
 V.part('D', 'Data loader, weight tying, init', 'step04_loader_tying_init.py', '1:02:01')
-V.part('E', 'Make it fast: flash attention', 'step05_speed.py', '1:22:19')
+V.part('E', 'Make it fast: flash attention', 'step05_speed.py', '1:22:19', visual={'live': 'v9_flash'})
 V.part('F', 'GPT-3 training settings', 'step06_train_gpt2.py', '2:14:56')
-V.part('G', 'Speedrun essentials: padding, precision, scale tag, DDP', 'step05_speed.py', '1:33:50')
+V.part('G', 'Speedrun essentials: padding, precision, scale tag, DDP', 'step05_speed.py', '1:33:50', visual={'live': 'v9_scaling'})
 V.part('H', 'Final hour: from_pretrained, FineWeb shards, val, HellaSwag, torchrun DDP', 'step06_train_gpt2.py', '2:50:10')
 V.part('I', 'Checkpointing & Stage 2 GPT-2 (124M) launch', 'step06_train_gpt2.py', '3:52:00')
 
@@ -266,11 +266,13 @@ V.step(kind='mac', id='a1', part='A', at='0:15:26', title='The module layout: wt
         ))''',
   checks='''
 torch.manual_seed(0)
-_sd = GPT(''' + TINY + ''').state_dict()
-_chk('transformer.wte.weight is 50257 x 32', lambda: tuple(_sd['transformer.wte.weight'].shape) == (50257, 32))
-_chk('transformer.wpe.weight is 32 x 32 (block_size x n_embd)', lambda: tuple(_sd['transformer.wpe.weight'].shape) == (32, 32))
-_chk('there are 2 blocks: transformer.h.0 and transformer.h.1', lambda: 'transformer.h.1.mlp.c_proj.weight' in _sd and 'transformer.h.2.ln_1.weight' not in _sd)
-_chk('the final LayerNorm is transformer.ln_f', lambda: tuple(_sd['transformer.ln_f.weight'].shape) == (32,))
+_m = GPT(''' + TINY + ''')
+_sd = _m.state_dict()
+_m2 = GPT(GPTConfig(block_size=16, vocab_size=128, n_layer=3, n_head=2, n_embd=16))
+_chk('transformer.wte is an Embedding of shape (vocab_size, n_embd)', lambda: isinstance(_m.transformer.wte, nn.Embedding) and tuple(_sd['transformer.wte.weight'].shape) == (50257, 32) and tuple(_m2.transformer.wte.weight.shape) == (128, 16))
+_chk('transformer.wpe is an Embedding of shape (block_size, n_embd)', lambda: isinstance(_m.transformer.wpe, nn.Embedding) and tuple(_sd['transformer.wpe.weight'].shape) == (32, 32) and tuple(_m2.transformer.wpe.weight.shape) == (16, 16))
+_chk('transformer.h is a ModuleList of config.n_layer Blocks', lambda: isinstance(_m.transformer.h, nn.ModuleList) and len(_m.transformer.h) == 2 and len(_m2.transformer.h) == 3 and 'transformer.h.1.mlp.c_proj.weight' in _sd and 'transformer.h.2.ln_1.weight' not in _sd)
+_chk('transformer.ln_f is a LayerNorm of size config.n_embd', lambda: isinstance(_m.transformer.ln_f, nn.LayerNorm) and tuple(_sd['transformer.ln_f.weight'].shape) == (32,) and tuple(_m2.transformer.ln_f.weight.shape) == (16,))
 ''')
 
 M = '        # your code: the attention branch, then the MLP branch'
@@ -302,9 +304,10 @@ V.step(kind='mac', id='a3', part='A', at='0:21:06', title='MLP: grow 4 times, ta
   checks='''
 torch.manual_seed(0)
 _mlp = MLP(GPTConfig(block_size=8, vocab_size=100, n_layer=1, n_head=2, n_embd=16))
-_chk('c_fc maps 16 channels to 64', lambda: tuple(_mlp.c_fc.weight.shape) == (64, 16))
-_chk('c_proj maps 64 channels back to 16', lambda: tuple(_mlp.c_proj.weight.shape) == (16, 64))
-_chk('the GELU is the tanh version', lambda: getattr(_mlp.gelu, 'approximate', None) == 'tanh')
+_mlp2 = MLP(GPTConfig(block_size=8, vocab_size=100, n_layer=1, n_head=2, n_embd=24))
+_chk('c_fc maps n_embd to 4*n_embd with bias', lambda: tuple(_mlp.c_fc.weight.shape) == (64, 16) and _mlp.c_fc.bias is not None and tuple(_mlp2.c_fc.weight.shape) == (96, 24))
+_chk('c_proj maps 4*n_embd back to n_embd with bias', lambda: tuple(_mlp.c_proj.weight.shape) == (16, 64) and _mlp.c_proj.bias is not None and tuple(_mlp2.c_proj.weight.shape) == (24, 96))
+_chk('the GELU is nn.GELU with approximate="tanh"', lambda: isinstance(_mlp.gelu, nn.GELU) and getattr(_mlp.gelu, 'approximate', None) == 'tanh')
 ''')
 
 ATTN_CHECK = '''
@@ -343,7 +346,7 @@ V.step(kind='mac', id='a5', part='A', at='0:26:25', title='Attention: scores, ca
         y = ____ @ ____  # (B, nh, T, T) x (B, nh, T, hs) -> (B, nh, T, hs)''',
   checks=ATTN_CHECK + '''
 _chk('the output sum of squares is 13.765 (seeded run)', lambda: _close((_a(_x) ** 2).sum().item(), 13.765463, 1e-3))
-_chk('tokens 0 to 4 do not see a change in tokens 5 to 7', lambda: torch.allclose(_a(_x)[:, :5], _a(_x2)[:, :5], atol=1e-6))
+_chk('tokens 0 to 4 do not see a change in tokens 5 to 7, and shorter T=5 works', lambda: torch.allclose(_a(_x)[:, :5], _a(_x2)[:, :5], atol=1e-6) and torch.allclose(_a(_x[:, :5]), _a(_x)[:, :5], atol=1e-5))
 ''')
 
 M = '        # your code: put the heads side by side again, then the output projection'
@@ -355,8 +358,14 @@ V.step(kind='mac', id='a6', part='A', at='0:26:57', title='Attention: join the h
   holes='''        y = y.transpose(____, ____).____().view(B, T, ____)  # re-assemble all head outputs side by side
         y = self.____(y)''',
   checks=ATTN_CHECK + '''
+def _a6_ref(a, x):
+    B, T, C = x.size()
+    q, k, v = a.c_attn(x).split(C, dim=2)
+    q, k, v = [t.view(B, T, a.n_head, C // a.n_head).transpose(1, 2) for t in (q, k, v)]
+    y = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+    return a.c_proj(y.transpose(1, 2).contiguous().view(B, T, C))
 _chk('the output has shape (2, 8, 16)', lambda: tuple(_a(_x).shape) == (2, 8, 16))
-_chk('the output sum of squares is 13.765 (seeded run)', lambda: _close((_a(_x) ** 2).sum().item(), 13.765463, 1e-3))
+_chk('the output matches recombined heads passed through c_proj', lambda: _close((_a(_x) ** 2).sum().item(), 13.765463, 1e-3) and torch.allclose(_a(_x), _a6_ref(_a, _x), atol=1e-5))
 ''')
 
 A6B_ANS = '''        q, k, v = qkv.split(C, dim=2)
@@ -442,6 +451,8 @@ with torch.no_grad():
     _x = torch.randn(_B, _T, _C, device=_dev)
     _out_l = _loop(_x)
     _out_b = _batched(_x)
+    _out_l_short = _loop(_x[:, :16])
+    _out_b_short = _batched(_x[:, :16])
     _max_diff = (_out_b - _out_l).abs().max().item()
     for _ in range(5):
         _loop(_x); _batched(_x)
@@ -459,7 +470,7 @@ with torch.no_grad():
     _batched_ms = (_ab_time.perf_counter() - _t0) * 1000.0 / _iters
     _speedup = _loop_ms / max(_batched_ms, 1e-9)
 _chk('BatchedMHA output has shape (8, 64, 256)', lambda: tuple(_out_b.shape) == (8, 64, 256))
-_chk('BatchedMHA matches LoopMHA numerically (atol=1e-4)', lambda: torch.allclose(_out_b, _out_l, atol=1e-4))
+_chk('BatchedMHA matches LoopMHA numerically on full T=64 and shorter T=16 (atol=1e-4)', lambda: torch.allclose(_out_b, _out_l, atol=1e-4) and torch.allclose(_out_b_short, _out_l_short, atol=1e-4))
 _chk('BatchedMHA is faster than LoopMHA on live device', lambda: _speedup > (1.3 if _dev == "mps" else 1.0))
 if all(_c[1] for _c in _out):
     print("@@ABLATION@@" + _ab_json.dumps({
@@ -507,8 +518,13 @@ V.step(kind='mac', id='a8', part='A', at='0:32:49', title='Forward: blocks, ln_f
         x = self.transformer.____(x)
         logits = self.____(x)  # (B, T, vocab_size)''',
   checks=FWD_CHECK + '''
+def _a8_ref(m, idx):
+    x = m.transformer.wte(idx) + m.transformer.wpe(torch.arange(0, idx.size(1), dtype=torch.long, device=idx.device))
+    for blk in m.transformer.h:
+        x = blk(x)
+    return m.lm_head(m.transformer.ln_f(x))
 _chk('the logits have shape (2, 8, 50257)', lambda: tuple(_logits.shape) == (2, 8, 50257))
-_chk('the logits match a seeded run', lambda: _close(_logits[0, 0, :5].sum().item(), -2.072257, 1e-4))
+_chk('the logits match blocks -> ln_f -> lm_head across the full tensor', lambda: _close(_logits[0, 0, :5].sum().item(), -2.072257, 1e-4) and torch.allclose(_logits, _a8_ref(_m, _idx), atol=1e-5))
 ''')
 
 # ---------- Part B: sampling ----------
@@ -580,8 +596,8 @@ x = buf[____].view(B, T)
 y = buf[____].view(B, T)''',
   checks='''
 _chk('x and y are both (4, 32)', lambda: tuple(x.shape) == (4, 32) and tuple(y.shape) == (4, 32))
-_chk('row 1 of x starts at token 32', lambda: x[1, 0].item() == tokens[32])
-_chk('each target is the next token', lambda: y[0, 0].item() == tokens[1] and y[3, 31].item() == tokens[128])
+_chk('x holds tokens 0..127 in row-major order', lambda: torch.equal(x.view(-1), torch.tensor(tokens[:128])))
+_chk('each target in y is the next token (tokens 1..128)', lambda: torch.equal(y.view(-1), torch.tensor(tokens[1:129])))
 ''')
 
 M = '        # your code: if there are targets, the cross-entropy loss'
@@ -596,9 +612,10 @@ V.step(kind='mac', id='c2', part='C', at='0:53:45', title='Add the loss to forwa
 torch.manual_seed(0)
 _m = GPT(''' + TINY + ''')
 _logits, _loss = _m(x, y)
-_chk('forward(x, y) gives a loss', lambda: _loss is not None)
+_ls, _loss_s = _m(x[:2, :8].contiguous(), y[:2, :8].contiguous())
+_chk('forward(x, y) gives a differentiable loss', lambda: _loss is not None and _loss.requires_grad)
 _chk('forward(x) without targets returns loss=None', lambda: _loss is not None and _m(x)[1] is None)
-_chk('the loss is the cross-entropy of all 128 predictions', lambda: _close(_loss.item(), F.cross_entropy(_logits.view(-1, 50257), y.view(-1)).item(), 1e-5))
+_chk('the loss is cross-entropy for both (4, 32) and smaller (2, 8) batches', lambda: _close(_loss.item(), F.cross_entropy(_logits.view(-1, 50257), y.view(-1)).item(), 1e-5) and _close(_loss_s.item(), F.cross_entropy(_ls.view(-1, 50257), y[:2, :8].reshape(-1)).item(), 1e-5))
 _chk('at init the loss is within 0.5 of -ln(1/50257) = 10.82', lambda: abs(_loss.item() - 10.82) < 0.5)
 ''')
 
@@ -647,12 +664,12 @@ _dl = DataLoaderLite(4, 32)
 _x1, _y1 = _dl.next_batch()
 _x2, _y2 = _dl.next_batch()
 _chk('batch 1 is tokens 0 to 127, targets moved by one', lambda: torch.equal(_x1.view(-1), _dl.tokens[:128]) and torch.equal(_y1.view(-1), _dl.tokens[1:129]))
-_chk('batch 2 starts at token 128', lambda: torch.equal(_x2.view(-1), _dl.tokens[128:256]))
+_chk('batch 2 starts at token 128 with targets shifted by one', lambda: torch.equal(_x2.view(-1), _dl.tokens[128:256]) and torch.equal(_y2.view(-1), _dl.tokens[129:257]))
 def _wrap():
-    _dl.current_position = len(_dl.tokens) - 200
+    _dl.current_position = len(_dl.tokens) - 256
     _dl.next_batch()
     return _dl.current_position == 0
-_chk('near the end of the file the position goes back to 0', _wrap)
+_chk('near the end of the file (when B*T+1 would overflow) the position wraps to 0', _wrap)
 ''')
 
 TINY_M = '''
@@ -684,8 +701,10 @@ V.step(kind='mac', id='d3', part='D', at='1:15:16', title='Init: normal with std
                 torch.nn.init.____(module.bias)
             torch.nn.init.normal_(module.weight, mean=____, std=____)''',
   checks=TINY_M + '''
+_lin_nb = nn.Linear(64, 64, bias=False)
+_m._init_weights(_lin_nb)
 _chk('the position table has mean near 0 and std near 0.02', lambda: abs(_m.transformer.wpe.weight.mean().item()) < 0.005 and _close(_m.transformer.wpe.weight.std().item(), 0.02, 0.003))
-_chk('the c_attn weights have mean near 0 and std near 0.02', lambda: abs(_m.transformer.h[0].attn.c_attn.weight.mean().item()) < 0.005 and _close(_m.transformer.h[0].attn.c_attn.weight.std().item(), 0.02, 0.002))
+_chk('c_attn and biasless Linear weights have mean near 0 and std near 0.02', lambda: abs(_m.transformer.h[0].attn.c_attn.weight.mean().item()) < 0.005 and _close(_m.transformer.h[0].attn.c_attn.weight.std().item(), 0.02, 0.002) and abs(_lin_nb.weight.mean().item()) < 0.005 and _close(_lin_nb.weight.std().item(), 0.02, 0.002))
 _chk('every Linear bias starts at zero', lambda: all((mm.bias == 0).all() for mm in _m.modules() if isinstance(mm, nn.Linear) and mm.bias is not None))
 ''')
 
@@ -698,8 +717,10 @@ V.step(kind='mac', id='d4', part='D', at='1:20:20', title='Scale down the residu
   holes='''            if hasattr(module, ____):
                 std *= (____ * self.config.n_layer) ** ____''',
   checks=TINY_M + '''
-_chk('the attention c_proj has std near 0.02 / sqrt(4) = 0.01', lambda: _close(_m.transformer.h[0].attn.c_proj.weight.std().item(), 0.01, 0.0015))
-_chk('the MLP c_proj has std near 0.01', lambda: _close(_m.transformer.h[1].mlp.c_proj.weight.std().item(), 0.01, 0.001))
+torch.manual_seed(0)
+_m8 = GPT(GPTConfig(block_size=32, vocab_size=100, n_layer=8, n_head=2, n_embd=32))
+_chk('the attention c_proj has std near 0.02 / sqrt(4) = 0.01 while untagged c_attn stays near 0.02', lambda: _close(_m.transformer.h[0].attn.c_proj.weight.std().item(), 0.01, 0.0015) and _close(_m.transformer.h[0].attn.c_attn.weight.std().item(), 0.02, 0.0025))
+_chk('the MLP c_proj scales with n_layer (0.01 at n_layer=2, 0.005 at n_layer=8)', lambda: _close(_m.transformer.h[1].mlp.c_proj.weight.std().item(), 0.01, 0.001) and _close(_m8.transformer.h[0].mlp.c_proj.weight.std().item(), 0.005, 0.001))
 ''')
 
 D4B_ANS = '''            std = self.C ** -0.5
@@ -762,9 +783,17 @@ with torch.no_grad():
     _u_stds = _u_net.forward_stds(_x)
     _s_stds = _s_net.forward_stds(_x)
 _w_ratio = _s_net.blocks[0].attn_proj.weight.std().item() / max(_u_net.blocks[0].attn_proj.weight.std().item(), 1e-9)
-_chk('unscaled final std(x_24) grows sharply near sqrt(1 + 2*24) = 7.0 (> 4.5)', lambda: _u_stds[-1] > 4.5)
+torch.manual_seed(0)
+_untagged = nn.Linear(128, 128, bias=False)
+_s_net._init_weights(_untagged)
+torch.manual_seed(0)
+_s8 = ResidualStack(8, 64, scale_residual=True)
+torch.manual_seed(0)
+_u8 = ResidualStack(8, 64, scale_residual=False)
+_w_ratio8 = _s8.blocks[0].attn_proj.weight.std().item() / max(_u8.blocks[0].attn_proj.weight.std().item(), 1e-9)
+_chk('unscaled final std(x_24) grows sharply near sqrt(1 + 2*24) = 7.0 (> 4.5)', lambda: _u_stds[-1] > 4.5 and _close(_u8.blocks[0].attn_proj.weight.std().item(), 64 ** -0.5, 0.015))
 _chk('scaled final std(x_24) stays bounded near sqrt(2) = 1.41 (< 2.0)', lambda: 1.0 < _s_stds[-1] < 2.0)
-_chk('tagged weight std scales by (2 * 24) ** -0.5', lambda: _close(_w_ratio, (2 * 24) ** -0.5, 0.03))
+_chk('only NANOGPT_SCALE_INIT layers scale by (2 * n_layer) ** -0.5 (tested at L=24 and L=8)', lambda: _close(_w_ratio, (2 * 24) ** -0.5, 0.03) and _close(_w_ratio8, (2 * 8) ** -0.5, 0.03) and _close(_untagged.weight.std().item(), 128 ** -0.5, 0.01))
 if all(_c[1] for _c in _out):
     _xs = [0, 4, 8, 12, 16, 20, 24]
     print("@@ABLATION@@" + _ab_json.dumps({
@@ -806,8 +835,120 @@ def _manual(a, x):
     att = att.masked_fill(torch.tril(torch.ones(T, T)) == 0, float("-inf"))
     y = F.softmax(att, dim=-1) @ v
     return a.c_proj(y.transpose(1, 2).contiguous().view(B, T, C))
-_chk('the output has shape (2, 8, 16)', lambda: tuple(_a(_x).shape) == (2, 8, 16))
-_chk('it gives the same output as the masked attention from step a5', lambda: torch.allclose(_a(_x), _manual(_a, _x), atol=1e-5))
+_orig_sdpa = F.scaled_dot_product_attention
+_sdpa_calls = 0
+def _spy_sdpa(*args, **kwargs):
+    global _sdpa_calls
+    _sdpa_calls += 1
+    return _orig_sdpa(*args, **kwargs)
+try:
+    F.scaled_dot_product_attention = _spy_sdpa
+    _out_e1 = _a(_x)
+finally:
+    F.scaled_dot_product_attention = _orig_sdpa
+_chk('the output has shape (2, 8, 16) and calls F.scaled_dot_product_attention', lambda: tuple(_out_e1.shape) == (2, 8, 16) and _sdpa_calls > 0)
+_chk('it gives the same output as the masked attention from step a5', lambda: _sdpa_calls > 0 and torch.allclose(_out_e1, _manual(_a, _x), atol=1e-5))
+''')
+
+E1B_A1 = '''    m_new = torch.maximum(m, x_block.max(dim=-1).values)
+    alpha = torch.exp(m - m_new)
+    p_tilde = torch.exp(x_block - m_new.unsqueeze(-1))
+    l_new = alpha * l + p_tilde.sum(dim=-1)'''
+E1B_A2 = '''            m, l, alpha, p_tilde = online_softmax_merge(m, l, S)
+            O_acc = alpha.unsqueeze(-1) * O_acc + p_tilde @ V_j'''
+E1B_A3 = '''        O[i0:i1] = O_acc / l.unsqueeze(-1)'''
+E1B_M1 = '''    # your code: Milakov & Gimelshein (2018) online softmax update (m_new, alpha, p_tilde, l_new)
+    m_new, l_new, alpha, p_tilde = m, l, None, None'''
+E1B_M2 = '''            # your code: merge tile S with online_softmax_merge and accumulate un-normalized O_acc
+            pass'''
+E1B_M3 = '''        # your code: FlashAttention-2 deferred division (divide O_acc by l once per Q-block)
+        pass'''
+E1B_CODE = '''def online_softmax_merge(m, l, x_block):
+    # m, l: (Br,), x_block: (Br, Bc)
+''' + E1B_A1 + '''
+    return m_new, l_new, alpha, p_tilde
+
+def flash_attention_2(Q, K, V, Br=16, Bc=16, causal=True):
+    T, d = Q.shape
+    scale = 1.0 / math.sqrt(d)
+    O = torch.zeros_like(Q)
+    tiles_run = 0
+    for i0 in range(0, T, Br):
+        i1 = min(i0 + Br, T)
+        Q_i = Q[i0:i1]
+        m = torch.full((i1 - i0,), float("-inf"), dtype=Q.dtype, device=Q.device)
+        l = torch.zeros((i1 - i0,), dtype=Q.dtype, device=Q.device)
+        O_acc = torch.zeros((i1 - i0, d), dtype=Q.dtype, device=Q.device)
+        for j0 in range(0, T, Bc):
+            if causal and j0 >= i1:
+                continue
+            j1 = min(j0 + Bc, T)
+            K_j, V_j = K[j0:j1], V[j0:j1]
+            S = (Q_i @ K_j.transpose(-2, -1)) * scale
+            if causal and j1 > i0:
+                q_idx = torch.arange(i0, i1, device=Q.device).unsqueeze(1)
+                k_idx = torch.arange(j0, j1, device=Q.device).unsqueeze(0)
+                S = S.masked_fill(k_idx > q_idx, float("-inf"))
+            tiles_run += 1
+''' + E1B_A2 + '''
+''' + E1B_A3 + '''
+    return O, tiles_run
+'''
+V.step(kind='mac', id='e1b', part='E', at='2:05:30', optional=True, title='Online softmax & tiled FlashAttention-2 (Milakov 2018 + FA2)',
+  say='Build the exact math behind FlashAttention without ever allocating a <code>(T, T)</code> score matrix. First, implement <code>online_softmax_merge</code> from Milakov &amp; Gimelshein (2018) to update the running max <code>m</code> and normalizer <code>l</code> in one pass. Second, use it inside <code>flash_attention_2</code> to keep an un-normalized output accumulator <code>O_acc</code> in SRAM and divide by <code>l</code> once after each Q-block finishes (FlashAttention-2 deferred normalization).',
+  given=HEAD,
+  box=cut(cut(cut(E1B_CODE, E1B_A1, E1B_M1), E1B_A2, E1B_M2), E1B_A3, E1B_M3),
+  blanks=[(E1B_M1, E1B_A1), (E1B_M2, E1B_A2), (E1B_M3, E1B_A3)],
+  hint='In <code>online_softmax_merge</code>, compute <code>m_new = torch.maximum(m, x_block.max(dim=-1).values)</code>, rescale factor <code>alpha = torch.exp(m - m_new)</code>, un-normalized weights <code>p_tilde = torch.exp(x_block - m_new.unsqueeze(-1))</code>, and <code>l_new = alpha * l + p_tilde.sum(dim=-1)</code>. In <code>flash_attention_2</code>, rescale <code>O_acc</code> by <code>alpha.unsqueeze(-1)</code> before adding <code>p_tilde @ V_j</code>, then divide by <code>l.unsqueeze(-1)</code> after the inner loop.',
+  holes='''    m_new = torch.____(m, x_block.max(dim=-1).values)
+    alpha = torch.exp(m - ____)
+    p_tilde = torch.exp(x_block - m_new.____(-1))
+    l_new = ____ * l + p_tilde.sum(dim=-1)
+            m, l, alpha, p_tilde = ____(m, l, S)
+            O_acc = alpha.unsqueeze(-1) * ____ + p_tilde @ ____
+        O[i0:i1] = O_acc / ____.unsqueeze(-1)''',
+  checks='''
+import json as _ab_json
+torch.manual_seed(0)
+_x_big = torch.randn(4, 64) * 30.0
+_m = torch.full((4,), float("-inf"))
+_l = torch.zeros(4)
+for _chunk in _x_big.split(8, dim=-1):
+    _m, _l, _, _ = online_softmax_merge(_m, _l, _chunk)
+_online_sm = torch.exp(_x_big - _m.unsqueeze(-1)) / _l.unsqueeze(-1)
+_ref_sm = F.softmax(_x_big, dim=-1)
+_chk('online_softmax_merge matches F.softmax even on large logits (*30, no overflow)', lambda: torch.isfinite(_online_sm).all() and torch.allclose(_online_sm, _ref_sm, atol=1e-6))
+
+_mL, _lL = torch.full((4,), float("-inf")), torch.zeros(4)
+_mL, _lL, _, _ = online_softmax_merge(_mL, _lL, _x_big[:, :32])
+_mR, _lR = torch.full((4,), float("-inf")), torch.zeros(4)
+_mR, _lR, _, _ = online_softmax_merge(_mR, _lR, _x_big[:, 32:])
+_m_par = torch.maximum(_mL, _mR)
+_l_par = _lL * torch.exp(_mL - _m_par) + _lR * torch.exp(_mR - _m_par)
+_chk('online (m, l) merge is associative (parallel left+right equals streaming)', lambda: torch.allclose(_m_par, _m, atol=1e-6) and torch.allclose(_l_par, _l, atol=1e-5))
+
+torch.manual_seed(7)
+_T, _d = 64, 32
+_Q, _K, _V = torch.randn(_T, _d), torch.randn(_T, _d), torch.randn(_T, _d)
+_ref_causal = F.scaled_dot_product_attention(_Q.unsqueeze(0), _K.unsqueeze(0), _V.unsqueeze(0), is_causal=True).squeeze(0)
+_ref_full = F.scaled_dot_product_attention(_Q.unsqueeze(0), _K.unsqueeze(0), _V.unsqueeze(0), is_causal=False).squeeze(0)
+_O_c16, _tiles_c16 = flash_attention_2(_Q, _K, _V, Br=16, Bc=16, causal=True)
+_O_c_rect, _ = flash_attention_2(_Q, _K, _V, Br=16, Bc=32, causal=True)
+_O_f16, _tiles_f16 = flash_attention_2(_Q, _K, _V, Br=16, Bc=16, causal=False)
+_chk('flash_attention_2 matches PyTorch SDPA (causal & non-causal, square & rect tiles)', lambda: torch.allclose(_O_c16, _ref_causal, atol=1e-5) and torch.allclose(_O_c_rect, _ref_causal, atol=1e-5) and torch.allclose(_O_f16, _ref_full, atol=1e-5))
+_chk('causal tiling skips strictly future blocks (10 vs 16 tiles at T=64, B=16) while matching causal SDPA', lambda: _tiles_c16 == 10 and _tiles_f16 == 16 and torch.allclose(_O_c16, _ref_causal, atol=1e-5))
+if all(_c[1] for _c in _out):
+    _max_err = (_O_c16 - _ref_causal).abs().max().item()
+    print("@@ABLATION@@" + _ab_json.dumps({
+        "title": "Standard HBM attention vs Tiled FlashAttention-2",
+        "subtitle": "T=64, d=32, Br=Bc=16 (Milakov 2018 online softmax + FA2 deferred / l)",
+        "metrics": [
+            {"label": "Peak score matrix materialized", "broken": _T * _T, "fixed": 16 * 16, "unit": " elems", "better": "low", "broken_label": "Full (T x T)", "fixed_label": "Tile (Br x Bc)", "delta": f"{(_T * _T) // (16 * 16)}x smaller"},
+            {"label": "Causal tiles evaluated", "broken": _tiles_f16, "fixed": _tiles_c16, "unit": " tiles", "better": "low", "broken_label": "All tiles", "fixed_label": "Causal skip"},
+            {"label": "Max error vs PyTorch SDPA", "broken": float(f"{_max_err:.2e}"), "fixed": 0.0, "unit": "", "better": "note", "broken_label": "Measured diff", "fixed_label": "Exact attention"},
+        ],
+        "note": "Online softmax merges K/V tiles in 1 pass; FA2 defers dividing O_acc by l until each Q-block finishes.",
+    }, allow_nan=False))
 ''')
 
 # ---------- Part F: GPT-3 training settings ----------
@@ -866,7 +1007,7 @@ V.step(kind='here', id='f2', part='F', at='2:24:18', title='get_lr: linear warmu
 _chk('get_lr(0) is a tenth of max_lr', lambda: _close(get_lr(0), 6e-5, 1e-12))
 _chk('get_lr(4) is half of max_lr', lambda: _close(get_lr(4), 3e-4, 1e-12))
 _chk('get_lr(10) hits max_lr (warmup uses strict <)', lambda: _close(get_lr(0), 6e-5, 1e-12) and _close(get_lr(10), 6e-4, 1e-12))
-_chk('get_lr(60), after the end, is min_lr', lambda: _close(get_lr(60), 6e-5, 1e-12))
+_chk('get_lr(51) and get_lr(60), after max_steps, return min_lr', lambda: _close(get_lr(51), 6e-5, 1e-12) and _close(get_lr(60), 6e-5, 1e-12))
 ''')
 
 M = '    # your code: decay_ratio, coeff and the cosine learning rate'
@@ -881,6 +1022,7 @@ V.step(kind='here', id='f3', part='F', at='2:24:26', title='get_lr: cosine decay
     return min_lr + ____ * (max_lr - min_lr)''',
   checks='''
 _chk('get_lr(10), the start of the decay, is max_lr', lambda: _close(get_lr(10), 6e-4, 1e-12))
+_chk('get_lr(20), quarter way, follows the cosine curve (not linear)', lambda: _close(get_lr(20), 6e-5 + 0.5 * (1.0 + math.cos(math.pi * 0.25)) * (6e-4 - 6e-5), 1e-12))
 _chk('get_lr(30), half way, is 3.3e-4', lambda: _close(get_lr(30), 3.3e-4, 1e-12))
 _chk('get_lr(50), the end, is min_lr', lambda: _close(get_lr(50), 6e-5, 1e-12))
 ''')
@@ -915,8 +1057,8 @@ V.step(kind='mac', id='f4', part='F', at='2:30:10', title='Weight decay only on 
 torch.manual_seed(0)
 _m = GPT(''' + TINY + ''')
 _g = _m.configure_optimizers(weight_decay=0.1, learning_rate=6e-4, device_type='cpu').param_groups
-_chk('10 weight tensors get weight decay 0.1', lambda: len(_g[0]['params']) == 10 and _g[0]['weight_decay'] == 0.1)
-_chk('18 bias and LayerNorm tensors get no weight decay', lambda: len(_g[1]['params']) == 18)
+_chk('10 2D weight tensors get weight decay 0.1', lambda: len(_g[0]['params']) == 10 and _g[0]['weight_decay'] == 0.1 and all(p.dim() >= 2 for p in _g[0]['params']))
+_chk('18 1D bias and LayerNorm tensors get no weight decay', lambda: len(_g[1]['params']) == 18 and all(p.dim() < 2 for p in _g[1]['params']))
 _chk('the LayerNorm weight of ln_f is in the no-decay group', lambda: any(p is _m.transformer.ln_f.weight for p in _g[1]['params']))
 ''')
 
@@ -1016,9 +1158,11 @@ _pre_norm = clip_outlier(_m, _X_spike, _Yf, 1.0)
 _g_post = flat_grad(_m).clone()
 _post_norm = _g_post.norm().item()
 _cos = F.cosine_similarity(_g_pre.unsqueeze(0), _g_post.unsqueeze(0)).item()
+_pre_norm_half = clip_outlier(_m, _X_spike, _Yf, 0.5)
+_post_norm_half = flat_grad(_m).norm().item()
 _chk('omitting / K inflates accumulated grad norm by K = 8x', lambda: abs(_ratio - _K) < 0.1)
 _chk('dividing by K matches single full-batch gradient (atol=1e-5)', lambda: torch.allclose(_g_fixed, _g_full, atol=1e-5))
-_chk('outlier spike has pre-clip norm > 2.0 and post-clip norm <= 1.001', lambda: _pre_norm > 2.0 and _post_norm <= 1.001)
+_chk('outlier spike returns true pre-clip norm (> 2.0) and clips to exact max_norm (1.0 and 0.5)', lambda: _pre_norm > 2.0 and _close(_pre_norm, _g_pre.norm().item(), 1e-4) and _close(_post_norm, 1.0, 1e-3) and _close(_post_norm_half, 0.5, 1e-3))
 _chk('clip_grad_norm_(1.0) preserves gradient direction (cos > 0.999)', lambda: _cos > 0.999)
 if all(_c[1] for _c in _out):
     print("@@ABLATION@@" + _ab_json.dumps({
@@ -1048,8 +1192,8 @@ V.step(kind='mac', id='g1', part='G', at='2:08:50', title='Pad vocab_size from 5
 model = GPT(____)
 logits, loss = model(____, ____)''',
   checks='''
-_chk('vocab_size is 50304, a multiple of 128', lambda: cfg.vocab_size == 50304 and cfg.vocab_size % 128 == 0)
-_chk('logits have 50304 channels while targets stay below 50257', lambda: tuple(logits.shape) == (4, 32, 50304) and int(y.max().item()) < 50257)
+_chk('cfg keeps tiny dims with vocab_size=50304 (a multiple of 128)', lambda: cfg.vocab_size == 50304 and cfg.vocab_size % 128 == 0 and (cfg.block_size, cfg.n_layer, cfg.n_head, cfg.n_embd) == (32, 2, 2, 32))
+_chk('logits come from model(x, y) with 50304 channels while targets stay below 50257', lambda: tuple(logits.shape) == (4, 32, 50304) and int(y.max().item()) < 50257 and torch.allclose(logits, model(x)[0], atol=1e-5))
 _chk('loss is valid cross-entropy over all 50304 logits', lambda: _close(loss.item(), F.cross_entropy(logits.view(-1, 50304), y.view(-1)).item(), 1e-5))
 ''')
 
@@ -1070,8 +1214,10 @@ model = GPT(''' + TINY + ''')''',
 with torch.____(device_type="cpu", dtype=torch.____):
     logits, loss = model(x, y)''',
   checks='''
+with torch.autocast(device_type="cpu", dtype=torch.bfloat16):
+    _ref_logits, _ref_loss = model(x, y)
 _chk('float32 matmul precision is set to high', lambda: torch.get_float32_matmul_precision() == "high")
-_chk('logits come out in bfloat16 under autocast', lambda: logits.dtype == torch.bfloat16 and loss is not None)
+_chk('logits and loss match cpu bfloat16 autocast execution', lambda: logits.dtype == torch.bfloat16 and loss is not None and torch.equal(logits, _ref_logits) and _close(loss.item(), _ref_loss.item(), 1e-6))
 _chk('model weights stay float32 while autocast runs', lambda: model.lm_head.weight.dtype == torch.float32 and logits.dtype == torch.bfloat16)
 ''')
 
@@ -1089,7 +1235,7 @@ V.step(kind='mac', id='g3', part='G', at='1:20:20', title='Tag residual c_proj l
         self.c_proj.____ = 1''',
   checks=BLOCK1 + GPT4 + TINY_M + '''
 _tagged = [n for n, mod in _m.named_modules() if hasattr(mod, 'NANOGPT_SCALE_INIT')]
-_chk('all four c_proj layers (and no others) carry NANOGPT_SCALE_INIT', lambda: _tagged == ['transformer.h.0.attn.c_proj', 'transformer.h.0.mlp.c_proj', 'transformer.h.1.attn.c_proj', 'transformer.h.1.mlp.c_proj'])
+_chk('all four c_proj layers (and no others) carry truthy NANOGPT_SCALE_INIT', lambda: _tagged == ['transformer.h.0.attn.c_proj', 'transformer.h.0.mlp.c_proj', 'transformer.h.1.attn.c_proj', 'transformer.h.1.mlp.c_proj'] and all(bool(getattr(mod, 'NANOGPT_SCALE_INIT', False)) for _, mod in _m.named_modules() if hasattr(mod, 'NANOGPT_SCALE_INIT')))
 _chk('tagged attention c_proj has scaled std near 0.01', lambda: _close(_m.transformer.h[0].attn.c_proj.weight.std().item(), 0.01, 0.0015))
 _chk('tagged MLP c_proj has scaled std near 0.01', lambda: _close(_m.transformer.h[1].mlp.c_proj.weight.std().item(), 0.01, 0.0015))
 ''')
@@ -1557,10 +1703,22 @@ _long_raw = _long_raw_hits / _long_n
 _long_norm = _long_norm_hits / _long_n
 _len_raw = sum(_raw_lens) / len(_raw_lens)
 _len_norm = sum(_norm_lens) / len(_norm_lens) if _norm_lens else 0.0
+# Shift probe: only the first completion token (predicted at t = ctx_len - 1) favors the label row,
+# while distractors are confident on the padding token after the completion. mask[..., :-1] picks row 0.
+_pt = torch.tensor([[1, 2, 3, 4, 5, 6]] * 4)
+_pm = torch.tensor([[0, 0, 0, 1, 1, 0]] * 4)
+_pl = torch.zeros((4, 6, 8))
+for _r in range(4):
+    _pl[_r, 3, 5] = 1.0
+    if _r == 2:
+        _pl[_r, 2, 4] = 5.0
+    else:
+        _pl[_r, 4, 6] = 6.0
+_probe_pred = get_most_likely_row(_pt, _pm, _pl)
 _chk('get_most_likely_row returns an int row index in 0..3', lambda: len(_norm_lens) == _n_ex)
 _chk('length-normalized avg_loss reaches 100% accuracy (20/20) across all 4-choice examples', lambda: _norm_hits == _n_ex)
 _chk('raw unnormalized sum_loss suffers length bias (< 50% accuracy vs 100% normalized)', lambda: _acc_raw < 0.5 and _acc_norm > _acc_raw + 0.5)
-_chk('prompt-region noise and boundary shift are handled accurately (long-answer win rate 100%)', lambda: _long_norm == 1.0 and _long_raw == 0.0)
+_chk('prompt-region noise and boundary shift are handled accurately (long-answer win rate 100%)', lambda: _long_norm == 1.0 and _long_raw == 0.0 and _probe_pred == 2)
 if all(_c[1] for _c in _out):
     print("@@ABLATION@@" + _ab_json.dumps({
         "title": "HellaSwag: raw sum_loss vs length-normalized avg_loss",

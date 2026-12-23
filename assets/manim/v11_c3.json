@@ -1,0 +1,60 @@
+{
+  "step": "11:c3",
+  "title": "Test-time scaling: pass@1, majority vote & verifier gap",
+  "duration": 52.8167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "c3_ch1",
+      "title": "Sampling k Independent Chains",
+      "caption": "pass@1 <= maj@k <= pass@k.",
+      "start": 0.0,
+      "end": 24.7667
+    },
+    {
+      "index": 2,
+      "id": "c3_ch2",
+      "title": "Real Benchmarks & Verifier Gap",
+      "caption": "DeepSeek-R1-Zero AIME + NanoChat GSM8K.",
+      "start": 24.7667,
+      "end": 52.8167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c3_1a_samp",
+      "start": 0.0,
+      "end": 10.4167,
+      "target": 10.42
+    },
+    {
+      "index": 2,
+      "id": "c3_1b_three",
+      "start": 10.4167,
+      "end": 24.7667,
+      "target": 14.35
+    },
+    {
+      "index": 3,
+      "id": "c3_2a_aime",
+      "start": 24.7667,
+      "end": 36.9667,
+      "target": 12.2
+    },
+    {
+      "index": 4,
+      "id": "c3_2b_gap",
+      "start": 36.9667,
+      "end": 52.8167,
+      "target": 15.35
+    }
+  ],
+  "video": "v11_c3.mp4",
+  "bytes": 1513235,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

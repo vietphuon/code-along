@@ -1,0 +1,60 @@
+{
+  "step": "11:c2",
+  "title": "RL batch collation: right-padding, prompt & tool mask=0",
+  "duration": 53.3167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "c2_ch1",
+      "title": "Variable-Length RL Rollouts",
+      "caption": "Right-pad B rollouts to (B, max_len - 1).",
+      "start": 0.0,
+      "end": 23.35
+    },
+    {
+      "index": 2,
+      "id": "c2_ch2",
+      "title": "Three Masking Rules",
+      "caption": "Prompt, forced tool outputs, and right-padding all map to -1.",
+      "start": 23.35,
+      "end": 53.3167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c2_1a_var",
+      "start": 0.0,
+      "end": 11.6333,
+      "target": 11.64
+    },
+    {
+      "index": 2,
+      "id": "c2_1b_pad",
+      "start": 11.6333,
+      "end": 23.35,
+      "target": 11.72
+    },
+    {
+      "index": 3,
+      "id": "c2_2a_three",
+      "start": 23.35,
+      "end": 40.5667,
+      "target": 17.22
+    },
+    {
+      "index": 4,
+      "id": "c2_2b_only",
+      "start": 40.5667,
+      "end": 53.3167,
+      "target": 12.25
+    }
+  ],
+  "video": "v11_c2.mp4",
+  "bytes": 1506187,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

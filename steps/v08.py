@@ -1,7 +1,7 @@
-"""Video 8 on the page (build-along folder 09-gpt-tokenizer): 25 code-along steps from step01 to step08 plus Step 5 SentencePiece.
+"""Video 8 on the page (build-along folder 09-gpt-tokenizer): 26 code-along steps from step01 to step08 plus Step 5 SentencePiece.
 
 Times come from the build-along step files and the chapter transcripts. Reference code is Andrej Karpathy's (MIT).
-The step ids a1 ... h2 are keys in the owner's saved code: do not rename them.
+The step ids a1 ... i3 are keys in the owner's saved code: do not rename them.
 Parts A to D and I are plain Python ('here'). Parts E, F, G and H need regex or tiktoken ('mac').
 The training text is one short inline sentence pair, with 10 merges instead of the video's 20, so Brython stays fast.
 """
@@ -9,10 +9,10 @@ from ca_lib import Video, cut
 
 V = Video(n=8, vid='zduSFxRajkE', title='GPT tokenizer', folder='09-gpt-tokenizer')
 V.part('A', 'Strings, code points and UTF-8 bytes', 'step01_unicode_bytes.py', '0:14:56')
-V.part('B', 'Count pairs and merge the top pair', 'step02_get_stats_merge.py', '0:27:03')
+V.part('B', 'Count pairs and merge the top pair', 'step02_get_stats_merge.py', '0:27:03', visual={'live': 'v8_bpe'})
 V.part('C', 'The BPE training loop', 'step03_train_bpe.py', '0:34:58')
 V.part('D', 'decode and encode', 'step04_decode_encode.py', '0:42:48')
-V.part('E', 'GPT-2 vs GPT-4 regex split and tiktoken', 'step05_regex_split.py', '0:57:37')
+V.part('E', 'GPT-2 vs GPT-4 regex split and tiktoken', 'step05_regex_split.py', '0:57:37', visual={'live': 'v8_regex'})
 V.part('F', 'Special tokens', 'step06_special_tokens.py', '1:18:26')
 V.part('G', 'minbpe: train and encode chunk by chunk', 'step07_minbpe.py', '1:25:29')
 V.part('H', 'GPT4Tokenizer: recover merges and byte shuffle', 'step08_gpt4_tokenizer.py', '1:25:51')
@@ -101,7 +101,7 @@ V.step(kind='here', id='a1', part='A', at='0:17:30', title='The code point of ev
   hint='<code>ord()</code> gives the code point of one character. Use a list comprehension over the string.',
   holes='cps = [____(x) for x in ____]',
   checks='''
-_chk('cps has one number for each character', lambda: len(cps) == len(s))
+_chk('cps has the exact code point of every character in s', lambda: cps == [ord(x) for x in s])
 _chk('the first Korean syllable is code point 50504', lambda: cps[0] == 50504)
 _chk('the waving hand emoji is code point 128075', lambda: 128075 in cps)
 ''')
@@ -116,9 +116,9 @@ V.step(kind='here', id='a2', part='A', at='0:20:06', title='Encode the string to
   hint='Strings have an <code>.encode()</code> method that takes the name of the encoding. <code>list()</code> of a bytes object gives integers.',
   holes='b = ____(s.____("utf-8"))',
   checks='''
-_chk('b is a list of integers from 0 to 255', lambda: isinstance(b, list) and all(0 <= x < 256 for x in b))
+_chk('b is a list of integers from 0 to 255', lambda: isinstance(b, list) and all(isinstance(x, int) and 0 <= x < 256 for x in b))
 _chk('the first syllable is the 3 bytes 236, 149, 136', lambda: b[:3] == [236, 149, 136])
-_chk('the 26 characters take 39 bytes', lambda: len(b) == 39)
+_chk('all 39 bytes match the UTF-8 encoding of s', lambda: len(b) == 39 and b == list(s.encode('utf-8')))
 ''')
 
 # ---------- Part B: count pairs, merge the top pair ----------
@@ -210,7 +210,7 @@ V.step(kind='here', id='c1', part='C', at='0:36:08', title='Pick the vocab size 
 num_merges = vocab_size - ____
 ids = ____(tokens)''',
   checks='''
-_chk('num_merges is 10', lambda: num_merges == 10)
+_chk('vocab_size is 266 and num_merges is 10', lambda: vocab_size == 266 and num_merges == 10)
 _chk('ids has the same values as tokens', lambda: ids == tokens)
 _chk('ids is a copy, not the same list', lambda: ids is not tokens)
 ''')
@@ -264,7 +264,10 @@ V.step(kind='here', id='d1', part='D', at='0:43:21', title='Build the vocab from
 for (p0, p1), idx in merges.____():
     vocab[idx] = ____ + ____''',
   checks='''
-_chk('there are 266 tokens', lambda: len(vocab) == 266)
+_vref = {idx: bytes([idx]) for idx in range(256)}
+for (_p0, _p1), _idx in merges.items():
+    _vref[_idx] = _vref[_p0] + _vref[_p1]
+_chk('there are 266 tokens matching all 256 bytes and 10 merges', lambda: len(vocab) == 266 and vocab == _vref)
 _chk('id 104 is the byte h', lambda: vocab[104] == b'h')
 _chk("id 256 is 'at'", lambda: vocab[256] == b'at')
 _chk("id 265 is 'sat o'", lambda: vocab[265] == b'sat o')
@@ -284,6 +287,7 @@ V.step(kind='here', id='d2', part='D', at='0:44:51', title='decode: from ids to 
   checks='''
 _chk("[104, 105] decodes to 'hi'", lambda: decode([104, 105]) == 'hi')
 _chk("[263, 264] decodes to 'cat sat '", lambda: decode([263, 264]) == 'cat sat ')
+_chk("multi-byte UTF-8 bytes join before decoding ('안녕 👋')", lambda: decode(list("안녕 👋".encode("utf-8"))) == "안녕 👋")
 _chk('the lone byte 128 gives the replacement character', lambda: decode([128]) == '\\ufffd')
 ''')
 
@@ -327,9 +331,10 @@ V.step(kind='mac', id='e1', part='E', at='0:59:51', title='The GPT-2 split patte
   checks='''
 import tiktoken as _tk
 _ref = re.compile(_tk.get_encoding('gpt2')._pat_str)
-_s1 = "Hello've world123 how's are you!!!?"
+_s1 = "Hello've world123 how's are you!!!? I'm you're they'll he'd isn't"
 _s2 = 'for i in range(1, 101):\\n    if i % 3 == 0:\\n        print("Fizz")'
-_chk('the words, numbers and marks split as in GPT-2', lambda: re.findall(gpt2pat, _s1) == re.findall(_ref, _s1))
+_s3 = "café 안녕 ١٢٣"
+_chk('the words, contractions, numbers and marks split as in GPT-2', lambda: re.findall(gpt2pat, _s1) == re.findall(_ref, _s1) and re.findall(gpt2pat, _s3) == re.findall(_ref, _s3))
 _chk('the code indents split as in GPT-2', lambda: re.findall(gpt2pat, _s2) == re.findall(_ref, _s2))
 _chk("HOW'S keeps the S with the apostrophe apart", lambda: re.findall(gpt2pat, "HOW'S") == ['HOW', "'", 'S'])
 _chk('standalone newline before a word is kept by the trailing \\s+ branch', lambda: re.findall(gpt2pat, "a\\nfor") == re.findall(_ref, "a\\nfor"))
@@ -367,10 +372,10 @@ V.step(kind='mac', id='e3', part='E', at='1:13:48', title='Upgrade GPT-2 regex t
   checks='''
 import tiktoken as _tk
 _ref = re.compile(_tk.get_encoding('cl100k_base')._pat_str)
-_chk("case-insensitive contraction: HOW'S splits into HOW and 'S", lambda: re.findall(gpt4pat, "HOW'S") == ['HOW', "'S"])
-_chk('non-space prefix on words: foo.bar(baz) keeps .bar and (baz', lambda: re.findall(gpt4pat, "foo.bar(baz)") == ['foo', '.bar', '(baz', ')'])
+_chk("case-insensitive contractions split cleanly: HOW'S I'Mx he'Dx isn'Tx you'REx we'VEx they'LLx", lambda: re.findall(gpt4pat, "HOW'S") == ['HOW', "'S"] and re.findall(gpt4pat, "I'Mx he'Dx isn'Tx you'REx we'VEx they'LLx") == re.findall(_ref, "I'Mx he'Dx isn'Tx you'REx we'VEx they'LLx"))
+_chk('non-space prefix on words and Unicode letters: foo.bar(baz) café.안녕', lambda: re.findall(gpt4pat, "foo.bar(baz)") == ['foo', '.bar', '(baz', ')'] and re.findall(gpt4pat, "café.안녕") == re.findall(_ref, "café.안녕"))
 _chk('digits cap at 1-3 with no leading space: a 1234567', lambda: re.findall(gpt4pat, "a 1234567") == ['a', ' ', '123', '456', '7'])
-_chk('punctuation eats trailing newline: if x:\\n    y', lambda: re.findall(gpt4pat, "if x:\\n    y") == ['if', ' x', ':\\n', '   ', ' y'])
+_chk('punctuation eats trailing newline/CRLF: if x:\\n    y and a:\\r\\nb', lambda: re.findall(gpt4pat, "if x:\\n    y") == ['if', ' x', ':\\n', '   ', ' y'] and re.findall(gpt4pat, "a\\r\\nb:\\r\\n  c\\r\\n") == re.findall(_ref, "a\\r\\nb:\\r\\n  c\\r\\n"))
 _chk('whitespace + newline splits before next-line indent', lambda: re.findall(gpt4pat, "a   \\n    b") == ['a', '   \\n', '   ', ' b'])
 _s = 'for i in range(1, 101):\\n    if i % 3 == 0:\\n        print("Fizz")\\n\\n'
 _chk('matches tiktoken cl100k_base on full Python code', lambda: re.findall(gpt4pat, _s) == re.findall(_ref, _s))
@@ -422,7 +427,7 @@ V.step(kind='mac', id='f2', part='F', at='1:23:06', title='Fork cl100k_base and 
 _e = lambda: enc.encode("<|im_start|>user hi<|im_end|>", allowed_special="all")
 _chk('<|im_start|> becomes 100264', lambda: _e()[0] == 100264)
 _chk('<|im_end|> becomes 100265', lambda: _e()[-1] == 100265)
-_chk('<|endoftext|> is still 100257', lambda: enc.encode("<|endoftext|>", allowed_special="all") == [100257])
+_chk('<|endoftext|> and all original cl100k_base special tokens are preserved', lambda: all(enc.encode(k, allowed_special="all") == [v] for k, v in cl100k_base._special_tokens.items()))
 ''')
 
 # ---------- Part G: minbpe, chunk by chunk ----------
@@ -789,18 +794,33 @@ _m_naive, _v_naive = train_naive_bpe(train_corpus, 45)
 _m_regex, _v_regex = train_regex_bpe(train_corpus, 45)
 _p_naive = count_polluted(_v_naive)
 _p_regex = count_polluted(_v_regex)
-_chk('train_regex_bpe learns all 45 merges', lambda: len(_m_regex) == 45 and len(_v_regex) == 301)
+def _ref_regex_bpe(t, n):
+    ch = [list(c.encode("utf-8")) for c in re.findall(GPT4_PAT, t)]
+    v = {i: bytes([i]) for i in range(256)}
+    m = {}
+    for i in range(n):
+        st = {}
+        for c in ch:
+            get_stats(c, st)
+        p = max(st, key=st.get)
+        idx = 256 + i
+        ch = [merge(c, p, idx) for c in ch]
+        m[p] = idx
+        v[idx] = v[p[0]] + v[p[1]]
+    return m, v
+_rm_ref, _rv_ref = _ref_regex_bpe(train_corpus, 45)
+_chk('train_regex_bpe learns all 45 merges matching reference BPE per chunk', lambda: len(_m_regex) == 45 and len(_v_regex) == 301 and _m_regex == _rm_ref and _v_regex == _rv_ref)
 _chk('naive BPE produces cross-boundary letter+punctuation polluted tokens (> 0)', lambda: _p_naive > 0)
-_chk('regex pre-split BPE produces 0 polluted letter+punctuation merges', lambda: _p_regex == 0 and count_polluted({256: b"dog.", 257: b"dog"}) == 1)
+_chk('regex pre-split BPE produces 0 polluted letter+punctuation merges (ignoring idx < 256)', lambda: _p_regex == 0 and count_polluted({100: b"a.", 256: b"dog.", 257: b"dog"}) == 1)
 _enc_g2 = tiktoken.get_encoding("gpt2")
 _enc_g4 = tiktoken.get_encoding("cl100k_base")
 _en_b, _en_t4, _en_r4 = compression_stats(prose_ts, _enc_g4)
 _py_b, _py_t2, _py_r2 = compression_stats(py_code, _enc_g2)
 _py_b4, _py_t4, _py_r4 = compression_stats(py_code, _enc_g4)
 _ko_b, _ko_t4, _ko_r4 = compression_stats(ko_text, _enc_g4)
-_chk('cl100k_base achieves > 2.5x compression over UTF-8 bytes on English prose', lambda: _en_b == len(prose_ts.encode("utf-8")) and _en_r4 > 2.5)
-_chk('cl100k_base uses strictly fewer tokens than gpt2 on indented Python code', lambda: 0 < _py_t4 < _py_t2)
-_chk('Korean + emoji UTF-8 byte expansion lowers compression vs English prose', lambda: _ko_b > len(ko_text) and 1.0 < _ko_r4 < _en_r4)
+_chk('cl100k_base achieves > 2.5x compression over UTF-8 bytes on English prose', lambda: _en_b == len(prose_ts.encode("utf-8")) and _en_t4 == len(_enc_g4.encode(prose_ts)) and _close(_en_r4, _en_b / _en_t4, 1e-9) and _en_r4 > 2.5)
+_chk('cl100k_base uses strictly fewer tokens than gpt2 on indented Python code', lambda: _py_t2 == len(_enc_g2.encode(py_code)) and _py_t4 == len(_enc_g4.encode(py_code)) and 0 < _py_t4 < _py_t2)
+_chk('Korean + emoji UTF-8 byte expansion lowers compression vs English prose', lambda: _ko_b == len(ko_text.encode("utf-8")) and _ko_t4 == len(_enc_g4.encode(ko_text)) and _ko_b > len(ko_text) and 1.0 < _ko_r4 < _en_r4)
 if all(_r[1] for _r in _out):
     _ab = {
         "title": "BPE regex pre-split & real compression",
@@ -879,6 +899,7 @@ _chk('allowed_special="all" maps <|endoftext|> to 266 between ordinary chunks', 
 _chk('decode recovers text with multiple special tokens', lambda: _tok.decode(_tok.encode("a<|endoftext|>b<|im_start|>c", allowed_special="all")) == "a<|endoftext|>b<|im_start|>c")
 _chk('a custom set allows only the named special tokens', lambda: 266 in _tok.encode("<|endoftext|><|im_start|>", allowed_special={"<|endoftext|>"}) and 267 not in _tok.encode("<|endoftext|><|im_start|>", allowed_special={"<|endoftext|>"}))
 _chk('special tokens with | do not break ordinary text (re.escape)', lambda: _tok.encode("cat", allowed_special="all") == _tok.encode_ordinary("cat"))
+_chk('ordinary segments around special tokens still respect regex chunk boundaries', lambda: _tok.encode("'the<|endoftext|>'the", allowed_special="all") == [39, 116, 104, 101, 266, 39, 116, 104, 101])
 def _raises_on_special():
     try:
         _tok.encode("hi<|endoftext|>")
@@ -1091,7 +1112,7 @@ def build_sp_vocab(text):
         char_to_id[ch] = ____
     return id_to_piece, char_to_id''',
   checks='''
-_chk('sp_preprocess adds dummy prefix and replaces spaces with ▁', lambda: sp_preprocess("hello world") == "\\u2581hello\\u2581world" and sp_preprocess("hello world", add_dummy_prefix=False) == "hello\\u2581world")
+_chk('sp_preprocess adds dummy prefix and replaces every space with ▁', lambda: sp_preprocess("hello world") == "\\u2581hello\\u2581world" and sp_preprocess("hello world", add_dummy_prefix=False) == "hello\\u2581world" and sp_preprocess("a  b") == "\\u2581a\\u2581\\u2581b")
 _chk('sp_preprocess returns empty string for empty input', lambda: sp_preprocess("") == "" and sp_preprocess("a") == "\\u2581a")
 _id2p, _c2i = build_sp_vocab(train_text)
 _chk('special tokens sit at ids 0, 1, 2', lambda: _id2p.get(0) == "<unk>" and _id2p.get(1) == "<s>" and _id2p.get(2) == "</s>")
@@ -1191,14 +1212,29 @@ V.step(kind='here', id='i2', part='I', at='1:38:11', optional=True, title='CodeP
                 ids.append(____)''',
   checks='''
 _tok = CodePointTokenizer()
-_base_n = len(build_sp_vocab(train_text)[0])
+_ref_p, _ref_c = build_sp_vocab(train_text)
+_base_n = len(_ref_p)
+_ref_m = {}
+_rids = [_ref_c[ch] for ch in sp_preprocess(train_text)]
+for _ in range(10):
+    _st = get_stats(_rids)
+    _bp = max(_st, key=_st.get)
+    _ni = len(_ref_p)
+    _rids = merge(_rids, _bp, _ni)
+    _ref_m[_bp] = _ni
+    _ref_p[_ni] = _ref_p[_bp[0]] + _ref_p[_bp[1]]
+def _ref_enc(t):
+    out = [_ref_c[ch] for ch in sp_preprocess(t)]
+    for _p, _i in _ref_m.items():
+        out = merge(out, _p, _i)
+    return out
 _tok.train(train_text, 10)
-_chk('train learns 10 code-point merges appended after the base vocab', lambda: len(_tok.merges) == 10 and len(_tok.id_to_piece) == _base_n + 10)
+_chk('train learns 10 code-point merges and piece strings matching reference', lambda: len(_tok.merges) == 10 and len(_tok.id_to_piece) == _base_n + 10 and _tok.merges == _ref_m and _tok.id_to_piece == _ref_p)
 _chk('dummy prefix makes "cat" at start match " cat" without dummy prefix', lambda: len(_tok.encode("cat")) > 0 and _tok.encode("cat") == _tok.encode(" cat", add_dummy_prefix=False) and _tok.encode("on cat")[-len(_tok.encode("cat")):] == _tok.encode("cat"))
 _ko_bytes = [3 + b for b in "안".encode("utf-8")]
 _chk('unseen Korean char with byte_fallback=True emits ▁ plus UTF-8 bytes shifted by +3', lambda: _tok.encode("안", byte_fallback=True) == [_tok.char_to_id[SPACE]] + _ko_bytes)
 _chk('unseen Korean char with byte_fallback=False emits <unk> (id 0)', lambda: _tok.encode("안", byte_fallback=False) == [_tok.char_to_id[SPACE], 0])
-_chk('encoding the training text compresses below its code-point count', lambda: 0 < len(_tok.encode(train_text)) < len(sp_preprocess(train_text)))
+_chk('encode applies earliest merges first matching reference on train_text and overlapping pairs', lambda: _tok.encode(train_text) == _ref_enc(train_text) and _tok.encode("n the cat ") == _ref_enc("n the cat "))
 ''')
 
 I_DECODE = '''    def decode(self, ids, strip_dummy_prefix=True):
@@ -1263,7 +1299,7 @@ _tok.train(train_text, 10)
 _chk('round-trips the English training text', lambda: _tok.decode(_tok.encode(train_text)) == train_text)
 _mix = "the cat 안녕하세요 👋!"
 _chk('round-trips mixed English, unseen Korean and emoji via byte fallback', lambda: _tok.decode(_tok.encode(_mix)) == _mix)
-_chk('flushes a trailing byte-fallback run at the very end of ids', lambda: _tok.decode(_tok.encode("cat 안")) == "cat 안")
+_chk('flushes a trailing byte-fallback run and replaces invalid UTF-8 bytes', lambda: _tok.decode(_tok.encode("cat 안")) == "cat 안" and _tok.decode([3 + 0x80], strip_dummy_prefix=False) == "\\ufffd")
 _chk('maps <unk> (0) to "<unk>" and skips <s> (1) and </s> (2)', lambda: _tok.decode([1] + _tok.encode("cat 안", byte_fallback=False) + [2]) == "cat <unk>")
-_chk('strips only the single dummy prefix space so real leading spaces survive', lambda: _tok.decode(_tok.encode(" the cat")) == " the cat" and _tok.decode([]) == "")
+_chk('strips only one dummy prefix space when enabled and keeps it when False', lambda: _tok.decode(_tok.encode(" the cat")) == " the cat" and _tok.decode(_tok.encode("cat"), strip_dummy_prefix=False) == " cat" and _tok.decode([]) == "")
 ''')

@@ -379,7 +379,8 @@ class TestPhoneServer(unittest.TestCase):
                 # 4. Authed GET / + /cdn/<bundle> + /memes/owner.webp + /api/db + /api/run work
                 st5, _, body5 = req('GET', '/', headers={'Cookie': cookie_kv})
                 self.assertEqual(st5, 200)
-                self.assertIn('Zero to Hero Code-Along', body5.decode('utf-8'))
+                self.assertIn('GPT-2 Speedrun', body5.decode('utf-8'))
+                self.assertIn('Zero to Hero · Lessons 1–12', body5.decode('utf-8'))
 
                 manifest = json.loads((ROOT / 'dist/cdn/manifest.json').read_text(encoding='utf-8'))
                 v1_bundle = manifest['chapters'][0]['bundle']
@@ -428,7 +429,9 @@ class TestPhoneServer(unittest.TestCase):
                 st11, _, body11 = req('GET', '/api/mc/snapshot', headers={'Cookie': cookie_kv})
                 self.assertEqual(st11, 200)
                 mc_json = json.loads(body11.decode('utf-8'))
-                self.assertEqual(len(mc_json['chapters']), 10)
+                self.assertGreaterEqual(len(mc_json['chapters']), 11)
+                curr_ns = [c['n'] for c in mc_json['chapters'] if c.get('track') != 'speedrun']
+                self.assertEqual(curr_ns, list(range(1, 13)))
                 self.assertIn('siblings', mc_json)
             finally:
                 srv.shutdown()
@@ -442,11 +445,34 @@ class TestMissionControl(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             st = ProgressStore(tmp)
+
+            # Manim manifests grow while Phase 2 renders land (untracked v09_*/v10_* JSONs),
+            # so align with what is on disk (bracketing the snapshot) instead of a hardcoded count.
+            def _manifest_count() -> int:
+                n = 0
+                for jp in mission_control.MANIM_DIR.glob('v*_*.json'):
+                    try:
+                        json.loads(jp.read_text(encoding='utf-8'))
+                        n += 1
+                    except Exception:
+                        pass
+                return n
+
+            count_before = _manifest_count()
             snap = mission_control.get_snapshot(st, runner_mod=runner, include_cdn_probe=False)
-            self.assertEqual(len(snap['chapters']), 10)
-            self.assertGreaterEqual(snap['totals']['total'], 240)
+            count_after = _manifest_count()
+            self.assertGreaterEqual(len(snap['chapters']), 14)
+            curr_ch = [c for c in snap['chapters'] if c.get('track') != 'speedrun']
+            self.assertEqual(len(curr_ch), 12)
+            self.assertGreaterEqual(snap['totals']['total'], 210)
+            self.assertIn('speedrunTotals', snap)
             self.assertIn('manim', snap)
-            self.assertEqual(snap['manim']['summary']['total'], 88)
+            msum = snap['manim']['summary']
+            self.assertGreaterEqual(msum['total'], 88)
+            self.assertGreaterEqual(msum['total'], count_before)
+            self.assertLessEqual(msum['total'], count_after)
+            self.assertEqual(sum(b['count'] for b in msum['byChapter'].values()), msum['total'])
+            self.assertEqual(msum['phase2Total'], sum(int(q['count']) for q in msum['phase2Queue']))
             self.assertIn('speedrun', snap)
             self.assertIn('records', snap['speedrun'])
             self.assertGreaterEqual(len(snap['speedrun']['records']['t1']), 90)
@@ -479,13 +505,17 @@ class TestMissionControl(unittest.TestCase):
             6: {'g1'},
             7: {'c4b', 'd3b'},
             8: {'g2b', 'i1', 'i2', 'i3'},
-            9: {'a6b', 'd4b', 'f5b'},
+            9: {'a6b', 'd4b', 'e1b', 'f5b'},
             10: set(),
+            11: set(),
+            12: set(),
+            13: set(),
+            14: set(),
         }
         catalog = mission_control._load_step_catalog()
         for ch in catalog:
             actual_opt = {s['id'] for s in ch['steps'] if s.get('optional')}
-            self.assertEqual(actual_opt, expected_opt[ch['n']], f"V0{ch['n']} optional mismatch")
+            self.assertEqual(actual_opt, expected_opt.get(ch['n'], set()), f"V{ch['n']:02d} optional mismatch")
 
         with tempfile.TemporaryDirectory() as tmp:
             st = ProgressStore(tmp)
@@ -967,6 +997,123 @@ console.log('ABLATION_NODE_OK');
         )
         self.assertEqual(proc.returncode, 0, f'Node ablation check failed:\n{proc.stderr}\n{proc.stdout}')
         self.assertIn('ABLATION_NODE_OK', proc.stdout)
+
+
+class TestInteractivePanelsV8ToV10(unittest.TestCase):
+    def test_panels_syntax_and_minified_v8_v10_bundles(self) -> None:
+        panel_files = sorted((ROOT / 'panels').glob('*.js'))
+        self.assertGreaterEqual(len(panel_files), 22)
+        for pf in panel_files:
+            proc = subprocess.run(
+                ['node', '--check', str(pf)],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, f'node --check failed for {pf.name}:\n{proc.stderr}')
+
+        node_script = r'''
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+const root = process.env.CA_ROOT;
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'dist/cdn/manifest.json'), 'utf8'));
+
+function makeNode(tag) {
+  return {
+    tagName: tag.toUpperCase(), className: '', textContent: '', innerHTML: '',
+    attrs: {}, dataset: {}, style: {}, children: [], listeners: {}, parentNode: null,
+    get firstChild() { return this.children[0] || null; },
+    setAttribute(k, v) {
+      const sv = String(v);
+      if (sv.includes('NaN') || sv.includes('undefined')) throw new Error(`Invalid SVG attr ${tag}.${k}=${sv}`);
+      this.attrs[k] = sv;
+    },
+    getAttribute(k) { return this.attrs[k]; },
+    appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+    append(...xs) { xs.forEach(x => this.appendChild(x)); },
+    insertBefore(c, ref) {
+      c.parentNode = this;
+      const i = this.children.indexOf(ref);
+      if (i >= 0) this.children.splice(i, 0, c); else this.children.push(c);
+      return c;
+    },
+    removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); return c; },
+    addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+    click() { (this.listeners.click || []).forEach(fn => fn({target: this})); },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = node => {
+        for (const ch of node.children) {
+          if (sel === 'button[data-k]' && ch.tagName === 'BUTTON' && ch.dataset.k != null) out.push(ch);
+          else if (sel === 'button' && ch.tagName === 'BUTTON') out.push(ch);
+          else if (sel === 'span:not(.ar):not(.note)' && ch.tagName === 'SPAN' && ch.className !== 'ar' && ch.className !== 'note') out.push(ch);
+          walk(ch);
+        }
+      };
+      walk(this);
+      return out;
+    },
+  };
+}
+
+const registered = {};
+const ctx = {
+  window: {},
+  document: { createElement: makeNode, createElementNS: (_, tag) => makeNode(tag) },
+  matchMedia: () => ({matches: true}),
+  performance: {now: () => 0},
+  setTimeout: fn => { fn(); return 1; },
+  clearTimeout: () => {},
+  TextEncoder, TextDecoder,
+  Math, Number, String, Array, Object, Map, Set, JSON, RegExp, Uint8Array, isFinite,
+  el(tag, cls, html) { const e = makeNode(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = String(html); return e; },
+  esc(s) { return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]); },
+  PANELDATA: {},
+  __CA_REGISTER_CHAPTER__(n, v) { registered[n] = v; },
+  console,
+};
+ctx.window = ctx;
+const vmCtx = vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(root, 'src/ui/visuals_kit.js'), 'utf8'), vmCtx);
+
+const expected = {8: ['v8_bpe', 'v8_regex'], 9: ['v9_flash', 'v9_scaling'], 10: ['v10_arch_pipeline', 'v10_sft_mask'], 11: ['v11_grpo_rl'], 12: ['v12_kv_tool_loop'], 13: ['v13_rope_window', 'v13_unet_ve', 'v13_muon_polar', 'v13_anvil2'], 14: ['v14_track3_arena', 'v14_soap_pareto']};
+const fullManimChapters = new Set([8, 9, 13, 14]);
+for (const n of [8, 9, 10, 11, 12, 13, 14]) {
+  const ch = manifest.chapters.find(c => c.n === n);
+  const code = fs.readFileSync(path.join(root, 'dist/cdn', ch.bundle), 'utf8');
+  vm.runInContext(code, vmCtx);
+  const v = registered[n];
+  if (!v) throw new Error('Chapter ' + n + ' failed to register');
+  const LIVE = vm.runInContext('LIVE', vmCtx);
+  const STEPVIS = vm.runInContext('STEPVIS', vmCtx);
+  const wired = Object.values(v.parts).map(p => p[4] && p[4].live).filter(Boolean);
+  for (const key of expected[n]) {
+    if (!wired.includes(key)) throw new Error(`V${n} missing wired part visual ${key}`);
+    if (typeof LIVE[key] !== 'function') throw new Error(`V${n} missing LIVE.${key}`);
+    const box = LIVE[key](n);
+    const btns = box.panel.bar.querySelectorAll('button');
+    if (btns.length < 3) throw new Error(`${key} expected >=3 buttons`);
+    for (const b of btns) b.click();
+  }
+  const manimCount = v.steps.filter(s => typeof STEPVIS[n + ':' + s.id] === 'function').length;
+  if (fullManimChapters.has(n) && manimCount !== v.steps.length) throw new Error(`V${n} lost Manim panels: ${manimCount}/${v.steps.length}`);
+  if (!fullManimChapters.has(n) && manimCount < 7) throw new Error(`V${n} lost remapped Manim panels: ${manimCount}/${v.steps.length}`);
+}
+console.log('PANELS_V8_V10_OK');
+'''
+        proc = subprocess.run(
+            ['node', '-e', node_script],
+            env={**os.environ, 'CA_ROOT': str(ROOT)},
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f'V8-V10 panel verification failed:\n{proc.stderr}\n{proc.stdout}')
+        self.assertIn('PANELS_V8_V10_OK', proc.stdout)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,103 @@
+{
+  "step": "11:b4",
+  "title": "On-policy RL loop on tiny verifiable task",
+  "duration": 92.1,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_rl_loop",
+      "title": "Rollout-to-Update Loop",
+      "caption": "Prime prompt, prefill+clone G rollouts, grade 0/1, update once on-policy.",
+      "start": 0.0,
+      "end": 31.8167
+    },
+    {
+      "index": 2,
+      "id": "ch2_rl_masking",
+      "title": "Tool-Output Masking in RL",
+      "caption": "Only sampled tokens get mask=1; prompt and forced tool output get mask=0.",
+      "start": 31.8167,
+      "end": 60.5
+    },
+    {
+      "index": 3,
+      "id": "ch3_rl_climb",
+      "title": "Watching RL Climb",
+      "caption": "On-policy RL raises exact-match reward while LR ramps linearly to zero.",
+      "start": 60.5,
+      "end": 92.1
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d4_1a_prime",
+      "start": 0.0,
+      "end": 9.2667,
+      "target": 9.27
+    },
+    {
+      "index": 2,
+      "id": "d4_1b_gen",
+      "start": 9.2667,
+      "end": 19.7,
+      "target": 10.44
+    },
+    {
+      "index": 3,
+      "id": "d4_1c_step",
+      "start": 19.7,
+      "end": 31.8167,
+      "target": 12.11
+    },
+    {
+      "index": 4,
+      "id": "d4_2a_tape",
+      "start": 31.8167,
+      "end": 39.6,
+      "target": 7.79
+    },
+    {
+      "index": 5,
+      "id": "d4_2b_zero",
+      "start": 39.6,
+      "end": 50.0667,
+      "target": 10.47
+    },
+    {
+      "index": 6,
+      "id": "d4_2c_one",
+      "start": 50.0667,
+      "end": 60.5,
+      "target": 10.42
+    },
+    {
+      "index": 7,
+      "id": "d4_3a_axes",
+      "start": 60.5,
+      "end": 69.7,
+      "target": 9.2
+    },
+    {
+      "index": 8,
+      "id": "d4_3b_climb",
+      "start": 69.7,
+      "end": 81.35,
+      "target": 11.65
+    },
+    {
+      "index": 9,
+      "id": "d4_3c_aha",
+      "start": 81.35,
+      "end": 92.1,
+      "target": 10.26
+    }
+  ],
+  "video": "v11_b4.mp4",
+  "bytes": 2609120,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

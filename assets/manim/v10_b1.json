@@ -1,139 +1,60 @@
 {
   "step": "10:b1",
-  "title": "Document-Boundary & Sliding-Window Causal Mask",
-  "duration": 135.0,
+  "title": "System-message surgery & strict role alternation",
+  "duration": 45.7,
   "width": 1280,
   "height": 720,
   "fps": 60,
   "beats": [
     {
       "index": 1,
-      "id": "ch1_cumsum",
-      "title": "Packed Document Stream",
-      "caption": "docs = (tokens == eos_id).cumsum(0) tags each document in O(T).",
+      "id": "b1_ch1",
+      "title": "System-Message Surgery",
+      "caption": "Fold system text into messages[1] without mutating input.",
       "start": 0.0,
-      "end": 31.1833
+      "end": 22.8333
     },
     {
       "index": 2,
-      "id": "ch2_causal",
-      "title": "Causal Mask & Leakage",
-      "caption": "Plain causal masking lets Doc 2 attend backward into Doc 1.",
-      "start": 31.1833,
-      "end": 59.6833
-    },
-    {
-      "index": 3,
-      "id": "ch3_window",
-      "title": "Doc Isolation & Sliding Window",
-      "caption": "mask = (q >= k) & (docs[q] == docs[k]) & ((q - k) < W).",
-      "start": 59.6833,
-      "end": 102.5667
-    },
-    {
-      "index": 4,
-      "id": "ch4_flex",
-      "title": "FlexAttention Block Sparsity",
-      "caption": "128x128 tile skipping cuts training from 7.20m to 5.03m (Record #12).",
-      "start": 102.5667,
-      "end": 135.0
+      "id": "b1_ch2",
+      "title": "Strict Role Alternation",
+      "caption": "i % 2 == 0 -> user, i % 2 == 1 -> assistant.",
+      "start": 22.8333,
+      "end": 45.7
     }
   ],
   "microbeats": [
     {
       "index": 1,
-      "id": "b1_1a_pack",
+      "id": "b1_1a_sys",
       "start": 0.0,
-      "end": 12.0667,
-      "target": 12.07
-    },
-    {
-      "index": 2,
-      "id": "b1_1b_eos",
-      "start": 12.0667,
-      "end": 21.1333,
-      "target": 9.07
-    },
-    {
-      "index": 3,
-      "id": "b1_1c_cumsum",
-      "start": 21.1333,
-      "end": 31.1833,
-      "target": 10.05
-    },
-    {
-      "index": 4,
-      "id": "b1_2a_grid",
-      "start": 31.1833,
-      "end": 40.45,
-      "target": 9.27
-    },
-    {
-      "index": 5,
-      "id": "b1_2b_causal",
-      "start": 40.45,
-      "end": 49.6833,
-      "target": 9.23
-    },
-    {
-      "index": 6,
-      "id": "b1_2c_leak",
-      "start": 49.6833,
-      "end": 59.6833,
-      "target": 10.0
-    },
-    {
-      "index": 7,
-      "id": "b1_3a_samedoc",
-      "start": 59.6833,
-      "end": 70.4,
-      "target": 10.72
-    },
-    {
-      "index": 8,
-      "id": "b1_3b_window",
-      "start": 70.4,
-      "end": 79.8833,
-      "target": 9.48
-    },
-    {
-      "index": 9,
-      "id": "b1_3c_band",
-      "start": 79.8833,
-      "end": 90.8167,
-      "target": 10.94
-    },
-    {
-      "index": 10,
-      "id": "b1_3d_intersect",
-      "start": 90.8167,
-      "end": 102.5667,
-      "target": 11.75
-    },
-    {
-      "index": 11,
-      "id": "b1_4a_tiles",
-      "start": 102.5667,
-      "end": 113.3833,
+      "end": 10.8,
       "target": 10.81
     },
     {
-      "index": 12,
-      "id": "b1_4b_skip",
-      "start": 113.3833,
-      "end": 123.3833,
-      "target": 10.0
+      "index": 2,
+      "id": "b1_1b_copy",
+      "start": 10.8,
+      "end": 22.8333,
+      "target": 12.04
     },
     {
-      "index": 13,
-      "id": "b1_4c_record",
-      "start": 123.3833,
-      "end": 135.0,
-      "target": 11.11
+      "index": 3,
+      "id": "b1_2a_alt",
+      "start": 22.8333,
+      "end": 33.4,
+      "target": 10.55
+    },
+    {
+      "index": 4,
+      "id": "b1_2b_err",
+      "start": 33.4,
+      "end": 45.7,
+      "target": 11.81
     }
   ],
   "video": "v10_b1.mp4",
-  "bytes": 4551702,
+  "bytes": 1274424,
   "audio": true,
   "ttsEngine": "gemini"
 }

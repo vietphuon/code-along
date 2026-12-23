@@ -1,0 +1,132 @@
+{
+  "step": "13:d3",
+  "title": "Asymmetric Logit Rescaling & Gated VE / Skip Mixing",
+  "duration": 141.2833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_logit_curves",
+      "title": "Symmetric Softcap vs Asymmetric Sigmoid",
+      "caption": "23 * sigmoid((z + 5) / 7.5) replaces symmetric 15 * tanh(z / 15) with a shifted (0, 23) range.",
+      "start": 0.0,
+      "end": 35.4333
+    },
+    {
+      "index": 2,
+      "id": "ch2_vocab_effect",
+      "title": "Rare-Token Suppression & Gradients",
+      "caption": "Negative logits compress smoothly toward 0 while maximum slope concentrates near z = -5.",
+      "start": 35.4333,
+      "end": 69.9
+    },
+    {
+      "index": 3,
+      "id": "ch3_gated_mixing",
+      "title": "Gated Value Embeds and Skip Mixing",
+      "caption": "Record #55 adds 2*sigmoid(Linear(x[:k])) on value embeds and sigmoid(logit) on U-Net skips.",
+      "start": 69.9,
+      "end": 104.2667
+    },
+    {
+      "index": 4,
+      "id": "ch4_code_records",
+      "title": "Four-Line Code and Records #54 & #55",
+      "caption": "Asymmetric logit rescaling and gated mixing cut wallclock time from 1.988m to 1.918m.",
+      "start": 104.2667,
+      "end": 141.2833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d3_1a_old",
+      "start": 0.0,
+      "end": 10.85,
+      "target": 10.86
+    },
+    {
+      "index": 2,
+      "id": "d3_1b_new",
+      "start": 10.85,
+      "end": 22.0333,
+      "target": 11.19
+    },
+    {
+      "index": 3,
+      "id": "d3_1c_shift",
+      "start": 22.0333,
+      "end": 35.4333,
+      "target": 13.39
+    },
+    {
+      "index": 4,
+      "id": "d3_2a_spec",
+      "start": 35.4333,
+      "end": 46.3667,
+      "target": 10.94
+    },
+    {
+      "index": 5,
+      "id": "d3_2b_suppress",
+      "start": 46.3667,
+      "end": 58.0167,
+      "target": 11.64
+    },
+    {
+      "index": 6,
+      "id": "d3_2c_grad",
+      "start": 58.0167,
+      "end": 69.9,
+      "target": 11.89
+    },
+    {
+      "index": 7,
+      "id": "d3_3a_ve",
+      "start": 69.9,
+      "end": 81.8667,
+      "target": 11.96
+    },
+    {
+      "index": 8,
+      "id": "d3_3b_skip",
+      "start": 81.8667,
+      "end": 91.85,
+      "target": 9.98
+    },
+    {
+      "index": 9,
+      "id": "d3_3c_zeroinit",
+      "start": 91.85,
+      "end": 104.2667,
+      "target": 12.43
+    },
+    {
+      "index": 10,
+      "id": "d3_4a_code",
+      "start": 104.2667,
+      "end": 115.5333,
+      "target": 11.26
+    },
+    {
+      "index": 11,
+      "id": "d3_4b_bars",
+      "start": 115.5333,
+      "end": 129.2,
+      "target": 13.66
+    },
+    {
+      "index": 12,
+      "id": "d3_4c_summary",
+      "start": 129.2,
+      "end": 141.2833,
+      "target": 11.69
+    }
+  ],
+  "video": "v13_d3.mp4",
+  "bytes": 4382126,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

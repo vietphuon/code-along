@@ -232,7 +232,7 @@ V.step(kind='mac', id='b1', part='B', at='0:10:40', title='Embedding: a lookup t
 torch.manual_seed(1)
 _e = Embedding(27, 10)
 _IX = torch.tensor([[1, 2, 3], [0, 5, 26]])
-_chk('the weight table is 27 x 10', lambda: tuple(_e.weight.shape) == (27, 10))
+_chk('the weight table is 27 x 10 with random values', lambda: tuple(_e.weight.shape) == (27, 10) and _e.weight.std().item() > 0.1)
 _chk('a 2 x 3 batch of indices gives 2 x 3 x 10, the same as F.embedding', lambda: torch.equal(_e(_IX), F.embedding(_IX, _e.weight)))
 _chk('the result is kept in .out', lambda: _e(_IX) is _e.out)
 ''')
@@ -250,8 +250,11 @@ V.step(kind='mac', id='b2', part='B', at='0:10:40', title='Flatten: one row per 
     return self.out''',
   checks='''
 _x = torch.arange(4 * 3 * 10.).view(4, 3, 10)
-_chk('a 4 x 3 x 10 input becomes 4 x 30', lambda: tuple(Flatten()(_x).shape) == (4, 30))
-_chk('row 1 holds the 3 vectors of example 1 one after the other', lambda: torch.equal(Flatten()(_x)[1], torch.cat([_x[1, 0], _x[1, 1], _x[1, 2]])))
+_f = Flatten()
+_o = _f(_x)
+_chk('a 4 x 3 x 10 input becomes 4 x 30 (and general shapes work)', lambda: tuple(_o.shape) == (4, 30) and tuple(Flatten()(torch.randn(2, 5, 4)).shape) == (2, 20))
+_chk('row 1 holds the 3 vectors of example 1 one after the other', lambda: torch.equal(_o[1], torch.cat([_x[1, 0], _x[1, 1], _x[1, 2]])))
+_chk('the result is kept in .out', lambda: _o is _f.out)
 ''')
 
 B3_ANS = '''    for layer in self.layers:
@@ -277,6 +280,7 @@ _s = Sequential([_l1, _t, _l2])
 _x = torch.randn(4, 30)
 _chk('the output is 4 x 27', lambda: tuple(_s(_x).shape) == (4, 27))
 _chk('the output is the same as calling the 3 layers by hand', lambda: torch.allclose(_s(_x), _l2(_t(_l1(_x)))))
+_chk('the result is kept in .out', lambda: _s(_x) is _s.out)
 ''')
 
 B4_ANS = '    return [p for layer in self.layers for p in layer.parameters()]'
@@ -317,6 +321,7 @@ n_hidden = 200  # the number of neurons in the hidden layer of the MLP''',
   Linear(____, ____),''',
   checks='''
 _chk('the model has 12097 parameters', lambda: ''' + NPARAMS + ''' == 12097)
+_chk('the model has all 6 layers in order (including Tanh)', lambda: [type(l) for l in model.layers] == [Embedding, Flatten, Linear, BatchNorm1d, Tanh, Linear])
 _chk('a batch of 32 contexts gives 32 x 27 logits', lambda: tuple(model(Xtr[:32]).shape) == (32, 27))
 ''')
 
@@ -455,6 +460,7 @@ torch.manual_seed(42)
 _e = torch.randn(4, 8, 10)
 _chk('n=2 turns 4 x 8 x 10 into 4 x 4 x 20', lambda: tuple(FlattenConsecutive(2)(_e).shape) == (4, 4, 20))
 _chk('n=2 gives the same numbers as the even/odd torch.cat', lambda: torch.equal(FlattenConsecutive(2)(_e), torch.cat([_e[:, ::2, :], _e[:, 1::2, :]], dim=2)))
+_chk('n=4 turns 4 x 8 x 10 into 4 x 2 x 40 (uses self.n)', lambda: tuple(FlattenConsecutive(4)(_e).shape) == (4, 2, 40) and torch.equal(FlattenConsecutive(4)(_e), _e.view(4, 2, 40)))
 ''')
 
 D3_ANS = '''    if x.shape[1] == 1:
@@ -495,6 +501,7 @@ n_hidden = 68  # about the same 22K parameters as the flat model''',
   FlattenConsecutive(2), Linear(____*2, n_hidden, bias=False), BatchNorm1d(n_hidden), Tanh(),''',
   checks='''
 _chk('the model has 22397 parameters', lambda: ''' + NPARAMS + ''' == 22397)
+_chk('all 3 levels have FlattenConsecutive, Linear, BatchNorm1d and Tanh (14 layers)', lambda: [type(l) for l in model.layers] == [Embedding] + [FlattenConsecutive, Linear, BatchNorm1d, Tanh] * 3 + [Linear])
 _chk('a batch of 4 gives 4 x 27 logits', lambda: tuple(model(Xtr[:4]).shape) == (4, 27))
 _chk('after the second fuse, the shape is 4 x 2 x 136', lambda: (model(Xtr[:4]), tuple(model.layers[5].out.shape) == (4, 2, 136))[1])
 ''')
@@ -592,7 +599,7 @@ nn_bn = nn.BatchNorm1d(68)''',
 bug_shape = tuple(bn_old.____.shape)
 y_torch = nn_bn(x.transpose(____, ____)).transpose(1, 2)''',
   checks='''
-_chk('old BatchNorm1d silently grows running_mean to (1, 4, 68)', lambda: bug_shape == (1, 4, 68))
+_chk('old BatchNorm1d silently grows running_mean to (1, 4, 68)', lambda: bug_shape == (1, 4, 68) and tuple(bn_old.running_mean.shape) == (1, 4, 68))
 _chk('y_torch keeps shape (32, 4, 68)', lambda: tuple(y_torch.shape) == (32, 4, 68))
 _chk('nn.BatchNorm1d normalized each of the 68 channels across N and L', lambda: y_torch.mean((0, 1)).abs().max().item() < 1e-5 and (y_torch.std((0, 1), unbiased=False) - 1).abs().max().item() < 1e-3)
 ''')

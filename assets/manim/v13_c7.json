@@ -1,0 +1,132 @@
+{
+  "step": "13:c7",
+  "title": "Backout Skip (2/3-Depth Residual Subtraction)",
+  "duration": 128.25,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_residual_clutter",
+      "title": "Residual Stream Accumulation",
+      "caption": "Additive residuals carry mid-network routing features into the final lm_head.",
+      "start": 0.0,
+      "end": 32.2
+    },
+    {
+      "index": 2,
+      "id": "ch2_capture_2thirds",
+      "title": "Tapping the 2/3-Depth Checkpoint",
+      "caption": "Snapshot x_backout at layer (2 * n_layers) // 3 and subtract before lm_head.",
+      "start": 32.2,
+      "end": 61.55
+    },
+    {
+      "index": 3,
+      "id": "ch3_subtract_geom",
+      "title": "Vector Subtraction Geometry",
+      "caption": "Subtracting lambda * x_backout aligns the final hidden vector onto the vocab axis.",
+      "start": 61.55,
+      "end": 95.6
+    },
+    {
+      "index": 4,
+      "id": "ch4_code_impact",
+      "title": "Clean Loop and Record 40 Leap",
+      "caption": "One scalar parameter and one subtraction deliver a massive 90 ms step drop.",
+      "start": 95.6,
+      "end": 128.25
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c7_1a_stack",
+      "start": 0.0,
+      "end": 9.75,
+      "target": 9.75
+    },
+    {
+      "index": 2,
+      "id": "c7_1b_two_roles",
+      "start": 9.75,
+      "end": 21.5333,
+      "target": 11.8
+    },
+    {
+      "index": 3,
+      "id": "c7_1c_clutter",
+      "start": 21.5333,
+      "end": 32.2,
+      "target": 10.65
+    },
+    {
+      "index": 4,
+      "id": "c7_2a_index",
+      "start": 32.2,
+      "end": 39.9667,
+      "target": 7.78
+    },
+    {
+      "index": 5,
+      "id": "c7_2b_tap",
+      "start": 39.9667,
+      "end": 49.75,
+      "target": 9.77
+    },
+    {
+      "index": 6,
+      "id": "c7_2c_bypass",
+      "start": 49.75,
+      "end": 61.55,
+      "target": 11.81
+    },
+    {
+      "index": 7,
+      "id": "c7_3a_vectors",
+      "start": 61.55,
+      "end": 72.9167,
+      "target": 11.37
+    },
+    {
+      "index": 8,
+      "id": "c7_3b_subtract",
+      "start": 72.9167,
+      "end": 83.9333,
+      "target": 11.01
+    },
+    {
+      "index": 9,
+      "id": "c7_3c_sign",
+      "start": 83.9333,
+      "end": 95.6,
+      "target": 11.66
+    },
+    {
+      "index": 10,
+      "id": "c7_4a_code",
+      "start": 95.6,
+      "end": 107.55,
+      "target": 11.95
+    },
+    {
+      "index": 11,
+      "id": "c7_4b_cost",
+      "start": 107.55,
+      "end": 116.7,
+      "target": 9.16
+    },
+    {
+      "index": 12,
+      "id": "c7_4c_impact",
+      "start": 116.7,
+      "end": 128.25,
+      "target": 11.15
+    }
+  ],
+  "video": "v13_c7.mp4",
+  "bytes": 3739489,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

@@ -1,0 +1,139 @@
+{
+  "step": "13:b6",
+  "title": "Merged QKV Projection & Batched Muon Orthogonalization",
+  "duration": 160.0167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_qkv",
+      "title": "Merged QKV GEMM",
+      "caption": "cat([W_q, W_k, W_v], dim=0) -> 1 F.linear -> chunk(3, dim=-1).",
+      "start": 0.0,
+      "end": 38.25
+    },
+    {
+      "index": 2,
+      "id": "ch2_stack",
+      "title": "3D Stacked Muon Batch",
+      "caption": "Stack N layer gradients into (N, M, K) and normalize over dim=(-2, -1).",
+      "start": 38.25,
+      "end": 78.4
+    },
+    {
+      "index": 3,
+      "id": "ch3_ns5",
+      "title": "Batched 3D Newton-Schulz5",
+      "caption": "Use .mT for batched transpose; 5 quintic steps drive all singular values to 1.",
+      "start": 78.4,
+      "end": 126.65
+    },
+    {
+      "index": 4,
+      "id": "ch4_sub3m",
+      "title": "Breaking 3 Minutes",
+      "caption": "Fused QKV + batched 3D Muon smash 3 minutes: 3.142m -> 2.992m (Record #20).",
+      "start": 126.65,
+      "end": 160.0167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b6_1a_three",
+      "start": 0.0,
+      "end": 13.0,
+      "target": 13.01
+    },
+    {
+      "index": 2,
+      "id": "b6_1b_cat",
+      "start": 13.0,
+      "end": 26.5833,
+      "target": 13.58
+    },
+    {
+      "index": 3,
+      "id": "b6_1c_chunk",
+      "start": 26.5833,
+      "end": 38.25,
+      "target": 11.67
+    },
+    {
+      "index": 4,
+      "id": "b6_2a_loop",
+      "start": 38.25,
+      "end": 51.0,
+      "target": 12.75
+    },
+    {
+      "index": 5,
+      "id": "b6_2b_stack",
+      "start": 51.0,
+      "end": 65.9667,
+      "target": 14.97
+    },
+    {
+      "index": 6,
+      "id": "b6_2c_norm",
+      "start": 65.9667,
+      "end": 78.4,
+      "target": 12.43
+    },
+    {
+      "index": 7,
+      "id": "b6_3a_mt",
+      "start": 78.4,
+      "end": 90.2333,
+      "target": 11.83
+    },
+    {
+      "index": 8,
+      "id": "b6_3b_iter",
+      "start": 90.2333,
+      "end": 102.95,
+      "target": 12.71
+    },
+    {
+      "index": 9,
+      "id": "b6_3c_poly",
+      "start": 102.95,
+      "end": 114.3167,
+      "target": 11.37
+    },
+    {
+      "index": 10,
+      "id": "b6_3d_untranspose",
+      "start": 114.3167,
+      "end": 126.65,
+      "target": 12.34
+    },
+    {
+      "index": 11,
+      "id": "b6_4a_kernels",
+      "start": 126.65,
+      "end": 136.8167,
+      "target": 10.16
+    },
+    {
+      "index": 12,
+      "id": "b6_4b_speedup",
+      "start": 136.8167,
+      "end": 148.0833,
+      "target": 11.28
+    },
+    {
+      "index": 13,
+      "id": "b6_4c_record",
+      "start": 148.0833,
+      "end": 160.0167,
+      "target": 11.43
+    }
+  ],
+  "video": "v13_b6.mp4",
+  "bytes": 5135022,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

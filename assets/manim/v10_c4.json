@@ -1,139 +1,89 @@
 {
   "step": "10:c4",
-  "title": "Dynamic YaRN Frequency Scaling for Window Extension",
-  "duration": 149.6167,
+  "title": "TaskMixture & SFT warm-start optimizer LR reset",
+  "duration": 78.75,
   "width": 1280,
   "height": 720,
   "fps": 60,
   "beats": [
     {
       "index": 1,
-      "id": "ch1_window_stretch",
-      "title": "When the Context Window Doubles",
-      "caption": "Uniform scaling blurs high frequencies; no scaling breaks low frequencies.",
+      "id": "ch1_task_mixture",
+      "title": "Deterministic TaskMixture",
+      "caption": "Interleave SmolTalk (460K), MMLU (100K x 3), and GSM8K (8K x 4).",
       "start": 0.0,
-      "end": 32.3667
+      "end": 25.0333
     },
     {
       "index": 2,
-      "id": "ch2_yarn_ramp",
-      "title": "The Three-Zone YaRN Ramp",
-      "caption": "Keep high-freq dims at 1.0x, scale low-freq dims by 0.5x, blend the middle.",
-      "start": 32.3667,
-      "end": 79.1
+      "id": "ch2_lr_trap",
+      "title": "The Warm-Start LR Trap",
+      "caption": "load_state_dict keeps warm momentum but overwrites LR with ~0.",
+      "start": 25.0333,
+      "end": 45.7667
     },
     {
       "index": 3,
-      "id": "ch3_temp_boost",
-      "title": "Attention Temperature Compensation",
-      "caption": "Boost softmax logit scale by 0.2 * ln(L_new / L_old) + 1 to restore sharp focus.",
-      "start": 79.1,
-      "end": 110.75
-    },
-    {
-      "index": 4,
-      "id": "ch4_code_impact",
-      "title": "Code Walkthrough and Record 31",
-      "caption": "Five lines of dynamic YaRN recalibration cut wallclock by over 60 ms equivalent.",
-      "start": 110.75,
-      "end": 149.6167
+      "id": "ch3_lr_reset",
+      "title": "Save/Restore LR & Momentum Ramp",
+      "caption": "Restore base_lrs * 0.8, warmdown last 50%, ramp Muon momentum 0.85 -> 0.95.",
+      "start": 45.7667,
+      "end": 78.75
     }
   ],
   "microbeats": [
     {
       "index": 1,
-      "id": "c4_1a_problem",
+      "id": "f3_1a_tasks",
       "start": 0.0,
-      "end": 10.0333,
-      "target": 10.04
+      "end": 13.5,
+      "target": 13.51
     },
     {
       "index": 2,
-      "id": "c4_1b_naive_pi",
-      "start": 10.0333,
-      "end": 23.6167,
-      "target": 13.58
+      "id": "f3_1b_mix",
+      "start": 13.5,
+      "end": 25.0333,
+      "target": 11.53
     },
     {
       "index": 3,
-      "id": "c4_1c_rotations",
-      "start": 23.6167,
-      "end": 32.3667,
-      "target": 8.76
+      "id": "f3_2a_load",
+      "start": 25.0333,
+      "end": 34.7667,
+      "target": 9.73
     },
     {
       "index": 4,
-      "id": "c4_2a_axes",
-      "start": 32.3667,
-      "end": 43.9167,
-      "target": 11.55
+      "id": "f3_2b_zero",
+      "start": 34.7667,
+      "end": 45.7667,
+      "target": 11.0
     },
     {
       "index": 5,
-      "id": "c4_2b_high_band",
-      "start": 43.9167,
-      "end": 56.1667,
-      "target": 12.25
+      "id": "f3_3a_reset",
+      "start": 45.7667,
+      "end": 57.65,
+      "target": 11.88
     },
     {
       "index": 6,
-      "id": "c4_2c_low_band",
-      "start": 56.1667,
-      "end": 68.2,
-      "target": 12.03
+      "id": "f3_3b_sched",
+      "start": 57.65,
+      "end": 67.2,
+      "target": 9.55
     },
     {
       "index": 7,
-      "id": "c4_2d_blend",
-      "start": 68.2,
-      "end": 79.1,
-      "target": 10.89
-    },
-    {
-      "index": 8,
-      "id": "c4_3a_entropy",
-      "start": 79.1,
-      "end": 88.9333,
-      "target": 9.84
-    },
-    {
-      "index": 9,
-      "id": "c4_3b_formula",
-      "start": 88.9333,
-      "end": 101.15,
-      "target": 12.21
-    },
-    {
-      "index": 10,
-      "id": "c4_3c_dynamic",
-      "start": 101.15,
-      "end": 110.75,
-      "target": 9.61
-    },
-    {
-      "index": 11,
-      "id": "c4_4a_code",
-      "start": 110.75,
-      "end": 123.9333,
-      "target": 13.18
-    },
-    {
-      "index": 12,
-      "id": "c4_4b_verify",
-      "start": 123.9333,
-      "end": 136.6667,
-      "target": 12.74
-    },
-    {
-      "index": 13,
-      "id": "c4_4c_impact",
-      "start": 136.6667,
-      "end": 149.6167,
-      "target": 12.55
+      "id": "f3_3c_muon",
+      "start": 67.2,
+      "end": 78.75,
+      "target": 11.05
     }
   ],
   "video": "v10_c4.mp4",
-  "bytes": 4570550,
+  "bytes": 2184739,
   "audio": true,
   "ttsEngine": "gemini"
 }

@@ -11,6 +11,7 @@ import datetime
 import fcntl
 import importlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -30,7 +31,7 @@ if str(STEPS_DIR) not in sys.path:
 
 import ca_lib  # noqa: E402
 
-VIDEO_RE = re.compile(r'^(?:v0[1-9]|v10)$')
+VIDEO_RE = re.compile(r'^(?:v0[1-9]|v1[0-9])$')
 ANSI_RE = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
 MAX_RAW_STDOUT = 400_000
 MAX_LOG_LINES = 120
@@ -52,6 +53,16 @@ _COLAB_USAGE_LOCK = threading.Lock()
 _COLAB_USAGE_CACHE: dict[str, Any] | None = None
 _COLAB_USAGE_TTL_SECS = 30.0
 _COLAB_LEDGER_LOCK = threading.Lock()
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name, '').strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
 
 
 def colab_ledger_path() -> pathlib.Path:
@@ -79,22 +90,33 @@ def summarize_colab_ledger(now_utc: datetime.datetime | None = None) -> dict[str
     mtd_runs, today_runs, total_runs = 0, 0, 0
     if p.is_file():
         try:
-            for line in p.read_text(encoding='utf-8').splitlines():
-                if not line.strip():
-                    continue
-                r = json.loads(line)
-                cu = float(r.get('cu_spent') or 0.0)
-                ts = str(r.get('ts') or '')
-                total_cu += cu
-                total_runs += 1
-                if ts.startswith(month_prefix):
-                    mtd_cu += cu
-                    mtd_runs += 1
-                if ts.startswith(day_prefix):
-                    today_cu += cu
-                    today_runs += 1
+            lines = p.read_text(encoding='utf-8').splitlines()
         except Exception:
-            pass
+            lines = []
+        for line in lines:
+            if not line.strip():
+                continue
+            try:
+                r = json.loads(line)
+            except Exception:
+                continue
+            if not isinstance(r, dict):
+                continue
+            try:
+                cu = float(r.get('cu_spent') or 0.0)
+            except (TypeError, ValueError):
+                cu = 0.0
+            if not math.isfinite(cu):
+                cu = 0.0
+            ts = str(r.get('ts') or '')
+            total_cu += cu
+            total_runs += 1
+            if ts.startswith(month_prefix):
+                mtd_cu += cu
+                mtd_runs += 1
+            if ts.startswith(day_prefix):
+                today_cu += cu
+                today_runs += 1
     return {
         'mtd_cu_spent': round(mtd_cu, 4),
         'mtd_runs': mtd_runs,
@@ -294,7 +316,7 @@ def unassign_colab_endpoints(endpoints: list[str] | None = None) -> dict[str, An
                 'rate': res.get('rate'),
                 'active': res.get('active'),
                 'gpus': list(VALID_COLAB_GPUS),
-                'max_secs': int(os.environ.get('CODEALONG_COLAB_MAX_SECS', str(DEFAULT_COLAB_MAX_SECS)) or DEFAULT_COLAB_MAX_SECS),
+                'max_secs': _env_int('CODEALONG_COLAB_MAX_SECS', DEFAULT_COLAB_MAX_SECS),
                 'error': '',
                 'checked_at': time.time(),
             }
@@ -345,13 +367,15 @@ def get_colab_usage(refresh: bool = False) -> dict[str, Any]:
             'rate': None,
             'active': None,
             'gpus': list(VALID_COLAB_GPUS),
-            'max_secs': int(os.environ.get('CODEALONG_COLAB_MAX_SECS', str(DEFAULT_COLAB_MAX_SECS)) or DEFAULT_COLAB_MAX_SECS),
+            'max_secs': _env_int('CODEALONG_COLAB_MAX_SECS', DEFAULT_COLAB_MAX_SECS),
             'error': 'colab CLI not installed (run: uv tool install google-colab-cli)',
             'checked_at': now,
         }
         with _COLAB_USAGE_LOCK:
             _COLAB_USAGE_CACHE = info
-        return dict(info)
+        out = dict(info)
+        out['ledger'] = summarize_colab_ledger()
+        return out
 
     try:
         proc = subprocess.run(
@@ -376,7 +400,7 @@ def get_colab_usage(refresh: bool = False) -> dict[str, Any]:
                 'rate': None,
                 'active': None,
                 'gpus': list(VALID_COLAB_GPUS),
-                'max_secs': int(os.environ.get('CODEALONG_COLAB_MAX_SECS', str(DEFAULT_COLAB_MAX_SECS)) or DEFAULT_COLAB_MAX_SECS),
+                'max_secs': _env_int('CODEALONG_COLAB_MAX_SECS', DEFAULT_COLAB_MAX_SECS),
                 'error': err,
                 'checked_at': time.time(),
             }
@@ -387,7 +411,7 @@ def get_colab_usage(refresh: bool = False) -> dict[str, Any]:
                 'rate': rate,
                 'active': act,
                 'gpus': list(VALID_COLAB_GPUS),
-                'max_secs': int(os.environ.get('CODEALONG_COLAB_MAX_SECS', str(DEFAULT_COLAB_MAX_SECS)) or DEFAULT_COLAB_MAX_SECS),
+                'max_secs': _env_int('CODEALONG_COLAB_MAX_SECS', DEFAULT_COLAB_MAX_SECS),
                 'error': '',
                 'checked_at': time.time(),
             }
@@ -398,7 +422,7 @@ def get_colab_usage(refresh: bool = False) -> dict[str, Any]:
             'rate': None,
             'active': None,
             'gpus': list(VALID_COLAB_GPUS),
-            'max_secs': int(os.environ.get('CODEALONG_COLAB_MAX_SECS', str(DEFAULT_COLAB_MAX_SECS)) or DEFAULT_COLAB_MAX_SECS),
+            'max_secs': _env_int('CODEALONG_COLAB_MAX_SECS', DEFAULT_COLAB_MAX_SECS),
             'error': str(e),
             'checked_at': time.time(),
         }
@@ -448,7 +472,7 @@ def _fast_syntax_error(s: dict[str, Any], code: str) -> str | None:
 
 def get_video(video: str):
     if not isinstance(video, str) or not VIDEO_RE.fullmatch(video):
-        raise ValueError(f'Invalid video {video!r}. Expected v01..v10.')
+        raise ValueError(f'Invalid video {video!r}. Expected v01..v19.')
     importlib.reload(ca_lib)
     if video in sys.modules:
         mod = importlib.reload(sys.modules[video])
@@ -530,24 +554,35 @@ class TrainJobManager:
         over_cap = False
         if job['status'] == 'running' and len(ticks) >= 2:
             # Use the last two distinct-step ticks with positive elapsed delta (handles resumed curves cleanly)
-            t1 = ticks[-1]
-            t0 = None
-            for cand in reversed(ticks[:-1]):
-                if int(t1.get('step', 0)) > int(cand.get('step', 0)) and float(t1.get('elapsed', 0)) > float(cand.get('elapsed', 0)):
-                    t0 = cand
-                    break
-            if t0 is not None:
-                d_steps = int(t1['step']) - int(t0['step'])
-                d_secs = float(t1['elapsed']) - float(t0['elapsed'])
-                rem_steps = max(0, int(t1.get('max_iters', 0)) - 1 - int(t1['step']))
-                if d_steps > 0 and d_secs > 0:
-                    eta_rem = round((d_secs / d_steps) * rem_steps, 1)
-                    proj_total = round(elapsed + eta_rem, 1)
-                    over_cap = bool(
-                        job['backend'] == 'colab'
-                        and rem_steps > 0
-                        and proj_total > max(60, max_secs - SOFT_STOP_GRACE_SECS)
-                    )
+            try:
+                t1 = ticks[-1]
+                t1_step = int(t1.get('step') or 0)
+                t1_el = float(t1.get('elapsed') or 0.0)
+                t0 = None
+                for cand in reversed(ticks[:-1]):
+                    if not isinstance(cand, dict):
+                        continue
+                    c_step = int(cand.get('step') or 0)
+                    c_el = float(cand.get('elapsed') or 0.0)
+                    if t1_step > c_step and t1_el > c_el:
+                        t0 = cand
+                        break
+                if t0 is not None:
+                    d_steps = t1_step - int(t0.get('step') or 0)
+                    d_secs = t1_el - float(t0.get('elapsed') or 0.0)
+                    rem_steps = max(0, int(t1.get('max_iters') or 0) - 1 - t1_step)
+                    if d_steps > 0 and d_secs > 0 and math.isfinite(d_secs):
+                        eta_rem = round((d_secs / d_steps) * rem_steps, 1)
+                        proj_total = round(elapsed + eta_rem, 1)
+                        over_cap = bool(
+                            job['backend'] == 'colab'
+                            and rem_steps > 0
+                            and proj_total > max(60, max_secs - SOFT_STOP_GRACE_SECS)
+                        )
+            except (TypeError, ValueError, AttributeError):
+                eta_rem = None
+                proj_total = None
+                over_cap = False
         return {
             'job_id': job['id'],
             'status': job['status'],
@@ -594,7 +629,9 @@ class TrainJobManager:
         gpu_norm = (gpu or 'T4').strip().upper()
         if backend_norm == 'colab' and gpu_norm not in VALID_COLAB_GPUS:
             raise ValueError(f'Invalid Colab GPU {gpu!r}. Expected one of {VALID_COLAB_GPUS}.')
-        default_cap = int(os.environ.get('CODEALONG_COLAB_MAX_SECS', str(DEFAULT_COLAB_MAX_SECS)) or DEFAULT_COLAB_MAX_SECS)
+        default_cap = _env_int('CODEALONG_COLAB_MAX_SECS', DEFAULT_COLAB_MAX_SECS)
+        if isinstance(max_secs, bool):
+            raise ValueError('max_secs must be an integer.')
         cap_secs = default_cap if max_secs is None else max(MIN_COLAB_MAX_SECS, min(MAX_COLAB_MAX_SECS, int(max_secs)))
 
         v = get_video(video)
@@ -763,9 +800,26 @@ class TrainJobManager:
         returncode: int | None,
         secs: float,
     ) -> dict[str, Any]:
-        names = json.loads(names_lines[-1][9:]) if names_lines else []
+        names: list[Any] = []
+        for nl in reversed(names_lines):
+            try:
+                parsed_n = json.loads(nl[9:])
+                if isinstance(parsed_n, list):
+                    names = parsed_n
+                    break
+            except Exception:
+                continue
+        checks: list[Any] | None = None
+        for sl in reversed(step_lines):
+            try:
+                parsed_c = json.loads(sl[8:])
+                if isinstance(parsed_c, list):
+                    checks = parsed_c
+                    break
+            except Exception:
+                continue
         dbg = {'out': ca_lib.printed(full_out), 'names': names}
-        if not step_lines:
+        if checks is None:
             box_i = full_out.find('@@BOX@@\n')
             raw_box = full_out[box_i + 8:] if box_i >= 0 else full_out
             names_j = raw_box.rfind('\n@@NAMES@@')
@@ -799,7 +853,6 @@ class TrainJobManager:
                 'gpu': job['gpu'],
                 'device': job['device'],
             }
-        checks = json.loads(step_lines[-1][8:])
         return {
             'checks': checks,
             'error': '',
@@ -847,7 +900,7 @@ class TrainJobManager:
                 if extra_env:
                     env.update(extra_env)
                 cmd = [str(ca_lib.VENV_PY), '-u', '-I', str(p)]
-                cwd = str(ca_lib.BA / folder)
+                cwd = ca_lib.resolve_run_cwd(folder, tmp)
 
                 ca_lib.LOCK.parent.mkdir(parents=True, exist_ok=True)
                 lock_file = open(ca_lib.LOCK, 'w')
@@ -1055,8 +1108,8 @@ class TrainJobManager:
         env = _colab_env()
         gpu = str(job['gpu'] or 'T4')
         session_name = 'ca_' + job['id'][3:]
-        idle_secs = int(os.environ.get('CODEALONG_COLAB_IDLE_SECS', str(DEFAULT_COLAB_IDLE_SECS)) or DEFAULT_COLAB_IDLE_SECS)
-        startup_secs = int(os.environ.get('CODEALONG_COLAB_STARTUP_SECS', str(DEFAULT_COLAB_STARTUP_SECS)) or DEFAULT_COLAB_STARTUP_SECS)
+        idle_secs = _env_int('CODEALONG_COLAB_IDLE_SECS', DEFAULT_COLAB_IDLE_SECS)
+        startup_secs = _env_int('CODEALONG_COLAB_STARTUP_SECS', DEFAULT_COLAB_STARTUP_SECS)
         with self._lock:
             init_max_secs = int(job.get('max_secs') or DEFAULT_COLAB_MAX_SECS)
             job['session_name'] = session_name
@@ -1557,6 +1610,8 @@ class TrainJobManager:
             threading.Thread(target=_upload_ctrl, daemon=True).start()
 
     def extend(self, job_id: str, add_secs: int = 900) -> dict[str, Any]:
+        if isinstance(add_secs, bool):
+            raise ValueError('add_secs must be an integer.')
         delta = max(60, min(3600, int(add_secs)))
         with self._lock:
             job = self._jobs.get(job_id)

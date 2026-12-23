@@ -1,0 +1,74 @@
+{
+  "step": "14:d2",
+  "title": "muP Width-Consistent LR & Init Scaling",
+  "duration": 69.2833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1",
+      "title": "Activation Variance",
+      "caption": "Fixed std explodes vs 1/sqrt(d_in) stays O(1)",
+      "start": 0.45,
+      "end": 24.5167
+    },
+    {
+      "index": 2,
+      "id": "ch2",
+      "title": "LR & Depth Rules",
+      "caption": "Adam 1/w, Muon sqrt(d_out/d_in), MLP depth taper",
+      "start": 24.5167,
+      "end": 69.2833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d2_1_prob",
+      "start": 0.45,
+      "end": 12.5167,
+      "target": 12.52
+    },
+    {
+      "index": 2,
+      "id": "d2_2_init",
+      "start": 12.5167,
+      "end": 24.5167,
+      "target": 12.01
+    },
+    {
+      "index": 3,
+      "id": "d2_3_adam",
+      "start": 24.5167,
+      "end": 37.4,
+      "target": 12.88
+    },
+    {
+      "index": 4,
+      "id": "d2_4_muon",
+      "start": 37.4,
+      "end": 46.8,
+      "target": 9.39
+    },
+    {
+      "index": 5,
+      "id": "d2_5_depth",
+      "start": 46.8,
+      "end": 59.4667,
+      "target": 12.68
+    },
+    {
+      "index": 6,
+      "id": "d2_6_end",
+      "start": 59.4667,
+      "end": 69.2833,
+      "target": 9.31
+    }
+  ],
+  "video": "v14_d2.mp4",
+  "bytes": 1857504,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

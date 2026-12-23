@@ -1,0 +1,103 @@
+{
+  "step": "12:a1",
+  "title": "sample_next_token: greedy, temperature & top-k",
+  "duration": 89.3,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_greedy",
+      "title": "Greedy Argmax",
+      "caption": "At temperature T=0, sample_next_token takes deterministic argmax.",
+      "start": 0.0,
+      "end": 29.5333
+    },
+    {
+      "index": 2,
+      "id": "ch2_temperature",
+      "title": "Temperature Scaling",
+      "caption": "Dividing logits by T sharpens (T<1) or flattens (T>1) probabilities.",
+      "start": 29.5333,
+      "end": 57.2167
+    },
+    {
+      "index": 3,
+      "id": "ch3_topk",
+      "title": "Top-k Truncation & Multinomial Draw",
+      "caption": "Slice logits outside top-k to -inf, renormalize, and draw with multinomial.",
+      "start": 57.2167,
+      "end": 89.3
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "e1_1a_logits",
+      "start": 0.0,
+      "end": 11.45,
+      "target": 11.46
+    },
+    {
+      "index": 2,
+      "id": "e1_1b_greedy",
+      "start": 11.45,
+      "end": 21.0333,
+      "target": 9.58
+    },
+    {
+      "index": 3,
+      "id": "e1_1c_peak",
+      "start": 21.0333,
+      "end": 29.2833,
+      "target": 8.25
+    },
+    {
+      "index": 4,
+      "id": "e1_2a_base",
+      "start": 29.5333,
+      "end": 38.8167,
+      "target": 9.54
+    },
+    {
+      "index": 5,
+      "id": "e1_2b_cold",
+      "start": 38.8167,
+      "end": 48.15,
+      "target": 9.33
+    },
+    {
+      "index": 6,
+      "id": "e1_2c_hot",
+      "start": 48.15,
+      "end": 56.9667,
+      "target": 8.81
+    },
+    {
+      "index": 7,
+      "id": "e1_3a_topk",
+      "start": 57.2167,
+      "end": 70.25,
+      "target": 13.28
+    },
+    {
+      "index": 8,
+      "id": "e1_3b_renorm",
+      "start": 70.25,
+      "end": 80.8,
+      "target": 10.56
+    },
+    {
+      "index": 9,
+      "id": "e1_3c_draw",
+      "start": 80.8,
+      "end": 89.3,
+      "target": 8.0
+    }
+  ],
+  "video": "v12_a1.mp4",
+  "bytes": 2508139,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

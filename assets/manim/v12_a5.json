@@ -1,0 +1,60 @@
+{
+  "step": "12:a5",
+  "title": "KV-cache memory math: SSSL sliding window & 1024-step growth",
+  "duration": 49.8167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "a5_ch1",
+      "title": "KV Bytes & SSSL Sliding Window",
+      "caption": "3 of 4 layers cap at short_w = ceil(T/4, 128).",
+      "start": 0.0,
+      "end": 24.8833
+    },
+    {
+      "index": 2,
+      "id": "a5_ch2",
+      "title": ">50% Memory Savings & Lazy 1024 Growth",
+      "caption": "Final layer stays L; capacity rounds up to 1024 multiples.",
+      "start": 24.8833,
+      "end": 49.8167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a5_1a_formula",
+      "start": 0.0,
+      "end": 11.35,
+      "target": 11.36
+    },
+    {
+      "index": 2,
+      "id": "a5_1b_sssl",
+      "start": 11.35,
+      "end": 24.8833,
+      "target": 13.54
+    },
+    {
+      "index": 3,
+      "id": "a5_2a_save",
+      "start": 24.8833,
+      "end": 35.65,
+      "target": 10.76
+    },
+    {
+      "index": 4,
+      "id": "a5_2b_grow",
+      "start": 35.65,
+      "end": 49.8167,
+      "target": 13.66
+    }
+  ],
+  "video": "v12_a5.mp4",
+  "bytes": 1351953,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

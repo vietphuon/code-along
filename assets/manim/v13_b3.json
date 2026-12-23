@@ -1,0 +1,132 @@
+{
+  "step": "13:b3",
+  "title": "U-Net Value Embeddings (v = v + ve_gate * ve(idx))",
+  "duration": 139.8167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_drift",
+      "title": "Residual Stream Crowding",
+      "caption": "Repeated residual additions obscure raw token identity by deep layers.",
+      "start": 0.0,
+      "end": 31.0167
+    },
+    {
+      "index": 2,
+      "id": "ch2_gate",
+      "title": "Gated Value Injection",
+      "caption": "v' = v + ve_gate * ve(idx) adds clean token identity into v.",
+      "start": 31.0167,
+      "end": 64.3667
+    },
+    {
+      "index": 3,
+      "id": "ch3_unet",
+      "title": "U-Net Symmetric Sharing",
+      "caption": "ve_idx = min(i, L - 1 - i) pairs layer i with layer L - 1 - i.",
+      "start": 64.3667,
+      "end": 102.65
+    },
+    {
+      "index": 4,
+      "id": "ch4_payoff",
+      "title": "Recall Payoff & Records #14-#15",
+      "caption": "Gated U-Net VE improves token recall and breaks 4 minutes (4.66m -> 3.95m).",
+      "start": 102.65,
+      "end": 139.8167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b3_1a_stack",
+      "start": 0.0,
+      "end": 11.3167,
+      "target": 11.32
+    },
+    {
+      "index": 2,
+      "id": "b3_1b_drift",
+      "start": 11.3167,
+      "end": 22.2833,
+      "target": 10.98
+    },
+    {
+      "index": 3,
+      "id": "b3_1c_need",
+      "start": 22.2833,
+      "end": 31.0167,
+      "target": 8.72
+    },
+    {
+      "index": 4,
+      "id": "b3_2a_lookup",
+      "start": 31.0167,
+      "end": 42.1333,
+      "target": 11.12
+    },
+    {
+      "index": 5,
+      "id": "b3_2b_gate",
+      "start": 42.1333,
+      "end": 52.8833,
+      "target": 10.75
+    },
+    {
+      "index": 6,
+      "id": "b3_2c_add",
+      "start": 52.8833,
+      "end": 64.3667,
+      "target": 11.49
+    },
+    {
+      "index": 7,
+      "id": "b3_3a_cost",
+      "start": 64.3667,
+      "end": 74.7167,
+      "target": 10.34
+    },
+    {
+      "index": 8,
+      "id": "b3_3b_mirror",
+      "start": 74.7167,
+      "end": 89.1833,
+      "target": 14.47
+    },
+    {
+      "index": 9,
+      "id": "b3_3c_formula",
+      "start": 89.1833,
+      "end": 102.65,
+      "target": 13.47
+    },
+    {
+      "index": 10,
+      "id": "b3_4a_ablation",
+      "start": 102.65,
+      "end": 114.2,
+      "target": 11.54
+    },
+    {
+      "index": 11,
+      "id": "b3_4b_flow",
+      "start": 114.2,
+      "end": 127.3667,
+      "target": 13.18
+    },
+    {
+      "index": 12,
+      "id": "b3_4c_record",
+      "start": 127.3667,
+      "end": 139.8167,
+      "target": 11.95
+    }
+  ],
+  "video": "v13_b3.mp4",
+  "bytes": 4503366,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

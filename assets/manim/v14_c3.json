@@ -1,0 +1,74 @@
+{
+  "step": "14:c3",
+  "title": "SOAP Eigenbasis & Exact eigh Cost",
+  "duration": 64.3667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1",
+      "title": "Kronecker Eigenbasis",
+      "caption": "Rotate -> Adam-scale -> Rotate back",
+      "start": 0.45,
+      "end": 32.75
+    },
+    {
+      "index": 2,
+      "id": "ch2",
+      "title": "Unsharded 1xA100 Cost",
+      "caption": "Exact eigh dominates wide MLP layers",
+      "start": 32.75,
+      "end": 64.3667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c3_1_proj",
+      "start": 0.45,
+      "end": 11.35,
+      "target": 11.36
+    },
+    {
+      "index": 2,
+      "id": "c3_2_scale",
+      "start": 11.35,
+      "end": 21.9333,
+      "target": 10.58
+    },
+    {
+      "index": 3,
+      "id": "c3_3_qr",
+      "start": 21.9333,
+      "end": 32.75,
+      "target": 10.81
+    },
+    {
+      "index": 4,
+      "id": "c3_4_cost",
+      "start": 32.75,
+      "end": 44.55,
+      "target": 11.8
+    },
+    {
+      "index": 5,
+      "id": "c3_5_ws1",
+      "start": 44.55,
+      "end": 54.15,
+      "target": 9.61
+    },
+    {
+      "index": 6,
+      "id": "c3_6_end",
+      "start": 54.15,
+      "end": 64.3667,
+      "target": 9.72
+    }
+  ],
+  "video": "v14_c3.mp4",
+  "bytes": 1768770,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

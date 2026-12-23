@@ -1,0 +1,146 @@
+{
+  "step": "13:c6",
+  "title": "Polar Express Optimal Polynomial Orthogonalization",
+  "duration": 165.8333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_ns5_oscillation",
+      "title": "Why Fixed Newton-Schulz Oscillates",
+      "caption": "Repeating one fixed quintic leaves tiny singular values lagging and mid ones oscillating.",
+      "start": 0.0,
+      "end": 35.75
+    },
+    {
+      "index": 2,
+      "id": "ch2_minimax_schedule",
+      "title": "Five Tailored Minimax Polynomials",
+      "caption": "Safety margin 1.02 plus five iteration-specific quintics crush small singular values fast.",
+      "start": 35.75,
+      "end": 80.7833
+    },
+    {
+      "index": 3,
+      "id": "ch3_spectrum_race",
+      "title": "Singular-Value Race: NS5 vs Polar Express",
+      "caption": "On a condition-100 matrix, Polar Express cuts orthogonality error in half at equal FLOPs.",
+      "start": 80.7833,
+      "end": 129.3333
+    },
+    {
+      "index": 4,
+      "id": "ch4_code_impact",
+      "title": "Code Implementation and Record 38",
+      "caption": "Transpose tall matrices, normalize by 1.02 * norm, and run 5 minimax quintics.",
+      "start": 129.3333,
+      "end": 165.8333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c6_1a_goal",
+      "start": 0.0,
+      "end": 13.1,
+      "target": 13.11
+    },
+    {
+      "index": 2,
+      "id": "c6_1b_ns5_curve",
+      "start": 13.1,
+      "end": 23.0,
+      "target": 9.9
+    },
+    {
+      "index": 3,
+      "id": "c6_1c_spread",
+      "start": 23.0,
+      "end": 35.75,
+      "target": 12.75
+    },
+    {
+      "index": 4,
+      "id": "c6_2a_margin",
+      "start": 35.75,
+      "end": 47.5833,
+      "target": 11.83
+    },
+    {
+      "index": 5,
+      "id": "c6_2b_iter1",
+      "start": 47.5833,
+      "end": 59.2,
+      "target": 11.62
+    },
+    {
+      "index": 6,
+      "id": "c6_2c_iter23",
+      "start": 59.2,
+      "end": 70.25,
+      "target": 11.04
+    },
+    {
+      "index": 7,
+      "id": "c6_2d_iter45",
+      "start": 70.25,
+      "end": 80.7833,
+      "target": 10.54
+    },
+    {
+      "index": 8,
+      "id": "c6_3a_init",
+      "start": 80.7833,
+      "end": 92.1667,
+      "target": 11.39
+    },
+    {
+      "index": 9,
+      "id": "c6_3b_race",
+      "start": 92.1667,
+      "end": 105.0,
+      "target": 12.83
+    },
+    {
+      "index": 10,
+      "id": "c6_3c_error_curve",
+      "start": 105.0,
+      "end": 117.2667,
+      "target": 12.26
+    },
+    {
+      "index": 11,
+      "id": "c6_3d_cost",
+      "start": 117.2667,
+      "end": 129.3333,
+      "target": 12.07
+    },
+    {
+      "index": 12,
+      "id": "c6_4a_transpose",
+      "start": 129.3333,
+      "end": 141.1833,
+      "target": 11.86
+    },
+    {
+      "index": 13,
+      "id": "c6_4b_loop",
+      "start": 141.1833,
+      "end": 153.8833,
+      "target": 12.69
+    },
+    {
+      "index": 14,
+      "id": "c6_4c_impact",
+      "start": 153.8833,
+      "end": 165.8333,
+      "target": 11.55
+    }
+  ],
+  "video": "v13_c6.mp4",
+  "bytes": 4981495,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

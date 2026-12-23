@@ -1,0 +1,60 @@
+{
+  "step": "11:c1",
+  "title": "Discussion #558: stripped <|assistant_end|> stop-token gradient bug",
+  "duration": 49.8833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "c1_ch1",
+      "title": "Stripped EOS Bug (Discussion #558)",
+      "caption": "Right-padding with <|assistant_end|> at mask=0 kills stop gradient.",
+      "start": 0.0,
+      "end": 23.6
+    },
+    {
+      "index": 2,
+      "id": "c1_ch2",
+      "title": "Zero EOS Gradient vs. Restored Stop Mask",
+      "caption": "Keep mask=1 on first <|assistant_end|>, mask=0 on extra pads.",
+      "start": 23.6,
+      "end": 49.8833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c1_1a_strip",
+      "start": 0.0,
+      "end": 8.15,
+      "target": 8.15
+    },
+    {
+      "index": 2,
+      "id": "c1_1b_pad",
+      "start": 8.15,
+      "end": 23.6,
+      "target": 15.457
+    },
+    {
+      "index": 3,
+      "id": "c1_2a_zero",
+      "start": 23.6,
+      "end": 35.5333,
+      "target": 11.93
+    },
+    {
+      "index": 4,
+      "id": "c1_2b_fix",
+      "start": 35.5333,
+      "end": 49.8833,
+      "target": 13.86
+    }
+  ],
+  "video": "v11_c1.mp4",
+  "bytes": 1314982,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

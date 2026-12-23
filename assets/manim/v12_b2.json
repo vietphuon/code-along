@@ -1,0 +1,103 @@
+{
+  "step": "12:b2",
+  "title": "Sandboxed execute_code + prefill/decode FLOPs & MBU",
+  "duration": 99.8333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_sandbox",
+      "title": "Subprocess Sandbox",
+      "caption": "execution.py isolates code in a guarded temp subprocess (not kernel seccomp).",
+      "start": 0.0,
+      "end": 33.3667
+    },
+    {
+      "index": 2,
+      "id": "ch2_prefill_decode",
+      "title": "Prefill vs Decode Arithmetic",
+      "caption": "Prefill is compute-bound; decode reads weights + KV cache per token.",
+      "start": 33.3667,
+      "end": 67.65
+    },
+    {
+      "index": 3,
+      "id": "ch3_roofline_mbu",
+      "title": "The Roofline & MBU",
+      "caption": "MBU = achieved bytes/s / peak bandwidth mirrors training MFU.",
+      "start": 67.65,
+      "end": 99.8333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "e4_1a_subproc",
+      "start": 0.0,
+      "end": 11.7833,
+      "target": 11.79
+    },
+    {
+      "index": 2,
+      "id": "e4_1b_guard",
+      "start": 11.7833,
+      "end": 24.3167,
+      "target": 12.53
+    },
+    {
+      "index": 3,
+      "id": "e4_1c_caveat",
+      "start": 24.3167,
+      "end": 33.3667,
+      "target": 9.05
+    },
+    {
+      "index": 4,
+      "id": "e4_2a_prefill",
+      "start": 33.3667,
+      "end": 42.3667,
+      "target": 9.0
+    },
+    {
+      "index": 5,
+      "id": "e4_2b_decode",
+      "start": 42.3667,
+      "end": 53.7833,
+      "target": 11.42
+    },
+    {
+      "index": 6,
+      "id": "e4_2c_bytes",
+      "start": 53.7833,
+      "end": 67.65,
+      "target": 13.86
+    },
+    {
+      "index": 7,
+      "id": "e4_3a_axes",
+      "start": 67.65,
+      "end": 79.5167,
+      "target": 11.87
+    },
+    {
+      "index": 8,
+      "id": "e4_3b_dots",
+      "start": 79.5167,
+      "end": 88.7333,
+      "target": 9.22
+    },
+    {
+      "index": 9,
+      "id": "e4_3c_mbu",
+      "start": 88.7333,
+      "end": 99.8333,
+      "target": 10.6
+    }
+  ],
+  "video": "v12_b2.mp4",
+  "bytes": 2795233,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

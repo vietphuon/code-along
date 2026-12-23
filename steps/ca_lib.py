@@ -279,6 +279,8 @@ FIELDS = ('id', 'part', 'kind', 'at', 'title', 'say', 'box', 'blanks', 'hint', '
 
 
 def secs(hms):
+    if not hms:
+        return 0
     h, m, s = map(int, hms.split(':'))
     return h * 3600 + m * 60 + s
 
@@ -289,9 +291,35 @@ def cut(code, ref, marker):
     return code.replace(ref, marker)
 
 
+def discover_video_numbers(steps_dir=None):
+    """Return sorted chapter numbers for all steps/vNN.py modules present."""
+    d = pathlib.Path(steps_dir) if steps_dir is not None else pathlib.Path(__file__).resolve().parent
+    nums = []
+    for p in sorted(d.glob('v[0-9][0-9].py')):
+        m = re.fullmatch(r'v(\d{2})', p.stem)
+        if m:
+            n = int(m.group(1))
+            if n >= 1:
+                nums.append(n)
+    return sorted(nums)
+
+
+def resolve_run_cwd(folder, tmp_dir=None):
+    """Resolve PyTorch working dir, falling back cleanly when BA/folder does not exist."""
+    if folder:
+        cand = BA / folder
+        if cand.is_dir():
+            return str(cand)
+    if BA.is_dir():
+        return str(BA)
+    return str(tmp_dir) if tmp_dir is not None else tempfile.gettempdir()
+
+
 class Video:
-    def __init__(self, n, vid, title, folder):
+    def __init__(self, n, vid, title, folder, track=None, badge=None):
         self.n, self.vid, self.title, self.folder = n, vid, title, folder
+        self.track = track if track is not None else ('speedrun' if n >= 13 else 'curriculum')
+        self.badge = badge
         self.parts, self.steps = {}, []
 
     def part(self, key, title, file, at, visual=None):
@@ -303,7 +331,7 @@ class Video:
         assert not miss, (k.get('id'), 'missing', miss)
         assert k['kind'] in ('here', 'mac', 'train'), (k['id'], k['kind'])
         assert k['part'] in self.parts, (k['id'], 'unknown part', k['part'])
-        assert re.fullmatch(r'\d:\d\d:\d\d', k['at']), (k['id'], k['at'])
+        assert k['at'] == '' or re.fullmatch(r'\d:\d\d:\d\d', k['at']), (k['id'], k['at'])
         assert all(s['id'] != k['id'] for s in self.steps), ('duplicate id', k['id'])
         k['given'] = k.get('given', '').rstrip('\n')
         k['optional'] = bool(k.get('optional', False))
@@ -329,9 +357,13 @@ class Video:
             if s.get('train_meta'):
                 item['train_meta'] = dict(s['train_meta'])
             steps_out.append(item)
-        return {'n': self.n, 'vid': self.vid, 'title': self.title, 'folder': self.folder,
-                'parts': {k: [v[0], v[1], v[2], secs(v[2]), v[3]] for k, v in self.parts.items()},
-                'steps': steps_out}
+        out = {'n': self.n, 'vid': self.vid, 'title': self.title, 'folder': self.folder,
+               'track': self.track,
+               'parts': {k: [v[0], v[1], v[2], secs(v[2]), v[3]] for k, v in self.parts.items()},
+               'steps': steps_out}
+        if self.badge is not None:
+            out['badge'] = self.badge
+        return out
 
 
 def program(s, code):
@@ -350,7 +382,7 @@ def run_program(src, kind, folder, timeout=60, extra_env=None):
             env.update(extra_env)
         uses_torch = kind in ('mac', 'train')
         if uses_torch:
-            cmd, cwd = [str(VENV_PY), '-I', str(p)], str(BA / folder)
+            cmd, cwd = [str(VENV_PY), '-I', str(p)], resolve_run_cwd(folder, tmp)
         else:
             cmd, cwd = [sys.executable, '-I', str(p)], tmp
         LOCK.parent.mkdir(parents=True, exist_ok=True)

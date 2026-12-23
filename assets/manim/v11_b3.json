@@ -1,0 +1,103 @@
+{
+  "step": "11:b3",
+  "title": "Token-level DAPO loss vs sequence-level GRPO",
+  "duration": 99.15,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_four_simplifications",
+      "title": "Four Deliberate Simplifications",
+      "caption": "NanoChat simplifies GRPO to pure on-policy REINFORCE with DAPO token normalization.",
+      "start": 0.0,
+      "end": 33.0167
+    },
+    {
+      "index": 2,
+      "id": "ch2_length_bias",
+      "title": "The Length-Bias Trap",
+      "caption": "Per-sequence averaging dilutes long wrong answers; DAPO weights every token equally.",
+      "start": 33.0167,
+      "end": 66.3167
+    },
+    {
+      "index": 3,
+      "id": "ch3_rl_objective",
+      "title": "Exact chat_rl.py Objective",
+      "caption": "logp * advantage summed over valid tokens and normalized by total valid count.",
+      "start": 66.3167,
+      "end": 99.15
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d3_1a_quotes",
+      "start": 0.0,
+      "end": 10.05,
+      "target": 10.06
+    },
+    {
+      "index": 2,
+      "id": "d3_1b_drop",
+      "start": 10.05,
+      "end": 21.8667,
+      "target": 11.82
+    },
+    {
+      "index": 3,
+      "id": "d3_1c_dapo",
+      "start": 21.8667,
+      "end": 33.0167,
+      "target": 11.15
+    },
+    {
+      "index": 4,
+      "id": "d3_2a_lengths",
+      "start": 33.0167,
+      "end": 43.2,
+      "target": 10.18
+    },
+    {
+      "index": 5,
+      "id": "d3_2b_seq",
+      "start": 43.2,
+      "end": 54.7167,
+      "target": 11.52
+    },
+    {
+      "index": 6,
+      "id": "d3_2c_token",
+      "start": 54.7167,
+      "end": 66.3167,
+      "target": 11.6
+    },
+    {
+      "index": 7,
+      "id": "d3_3a_logp",
+      "start": 66.3167,
+      "end": 75.7,
+      "target": 9.37
+    },
+    {
+      "index": 8,
+      "id": "d3_3b_pg",
+      "start": 75.7,
+      "end": 87.0667,
+      "target": 11.38
+    },
+    {
+      "index": 9,
+      "id": "d3_3c_norm",
+      "start": 87.0667,
+      "end": 99.15,
+      "target": 11.58
+    }
+  ],
+  "video": "v11_b3.mp4",
+  "bytes": 2922712,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

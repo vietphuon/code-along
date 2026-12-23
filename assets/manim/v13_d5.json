@@ -1,0 +1,132 @@
+{
+  "step": "13:d5",
+  "title": "Bigram Hash Embedding + Sign Trick",
+  "duration": 142.0833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_bigram_hash",
+      "title": "Hashing Adjacent Bigrams in O(1)",
+      "caption": "Hash every causal token pair (prev, cur) modulo M into a compact learned embedding table.",
+      "start": 0.0,
+      "end": 36.4667
+    },
+    {
+      "index": 2,
+      "id": "ch2_collision_trap",
+      "title": "The Hash Collision Trap",
+      "caption": "Unsigned hash collisions map distinct bigrams to the identical vector (cos = +1.00).",
+      "start": 36.4667,
+      "end": 72.0667
+    },
+    {
+      "index": 3,
+      "id": "ch3_sign_trick",
+      "title": "Record #83's +-1 Sign Trick",
+      "caption": "Elementwise deterministic +-1 flips preserve L2 norm and make colliding bigrams near-orthogonal.",
+      "start": 72.0667,
+      "end": 105.5667
+    },
+    {
+      "index": 4,
+      "id": "ch4_code_ablation",
+      "title": "Implementation and Dual Record Impact",
+      "caption": "6 lines deliver Record #62 (-93ms) and Record #83 (Sign Trick, 1.328m).",
+      "start": 105.5667,
+      "end": 142.0833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d5_1a_pairs",
+      "start": 0.0,
+      "end": 12.3667,
+      "target": 12.37
+    },
+    {
+      "index": 2,
+      "id": "d5_1b_hash",
+      "start": 12.3667,
+      "end": 25.0667,
+      "target": 12.71
+    },
+    {
+      "index": 3,
+      "id": "d5_1c_repeat",
+      "start": 25.0667,
+      "end": 36.4667,
+      "target": 11.39
+    },
+    {
+      "index": 4,
+      "id": "d5_2a_collide",
+      "start": 36.4667,
+      "end": 50.55,
+      "target": 14.09
+    },
+    {
+      "index": 5,
+      "id": "d5_2b_identical",
+      "start": 50.55,
+      "end": 62.25,
+      "target": 11.7
+    },
+    {
+      "index": 6,
+      "id": "d5_2c_interference",
+      "start": 62.25,
+      "end": 72.0667,
+      "target": 9.82
+    },
+    {
+      "index": 7,
+      "id": "d5_3a_second_hash",
+      "start": 72.0667,
+      "end": 83.85,
+      "target": 11.78
+    },
+    {
+      "index": 8,
+      "id": "d5_3b_flip",
+      "start": 83.85,
+      "end": 95.1167,
+      "target": 11.26
+    },
+    {
+      "index": 9,
+      "id": "d5_3c_orthog",
+      "start": 95.1167,
+      "end": 105.5667,
+      "target": 10.46
+    },
+    {
+      "index": 10,
+      "id": "d5_4a_code",
+      "start": 105.5667,
+      "end": 116.2167,
+      "target": 10.64
+    },
+    {
+      "index": 11,
+      "id": "d5_4b_ablation",
+      "start": 116.2167,
+      "end": 128.8,
+      "target": 12.59
+    },
+    {
+      "index": 12,
+      "id": "d5_4c_records",
+      "start": 128.8,
+      "end": 142.0833,
+      "target": 12.88
+    }
+  ],
+  "video": "v13_d5.mp4",
+  "bytes": 4663342,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

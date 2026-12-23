@@ -1,0 +1,132 @@
+{
+  "step": "13:a5",
+  "title": "Untied Embeddings and Dual Muon / AdamW Parameter Split",
+  "duration": 134.25,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_untie_embed",
+      "title": "Untying wte and lm_head",
+      "caption": "Decoupling input token lookup from output logits stops conflicting gradient pressure.",
+      "start": 0.0,
+      "end": 32.4333
+    },
+    {
+      "index": 2,
+      "id": "ch2_why_split",
+      "title": "Why Muon Fits Only 2D Hidden Matrices",
+      "caption": "Dense hidden 2D matrices want spectral orthogonalization; embeddings and 1D params want AdamW.",
+      "start": 32.4333,
+      "end": 64.9167
+    },
+    {
+      "index": 3,
+      "id": "ch3_routing_table",
+      "title": "Routing TinySpeedrunGPT Parameters",
+      "caption": "4 hidden 2D matrices go to Muon; wte, lm_head, and 1D skip_scale go to AdamW.",
+      "start": 64.9167,
+      "end": 101.9833
+    },
+    {
+      "index": 4,
+      "id": "ch4_split_code",
+      "title": "The Split Rule and Record #8 Gain",
+      "caption": "One clean predicate splits parameters and pairs Muon + AdamW in lockstep.",
+      "start": 101.9833,
+      "end": 134.25
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a5_1a_tied",
+      "start": 0.0,
+      "end": 11.3,
+      "target": 11.3
+    },
+    {
+      "index": 2,
+      "id": "a5_1b_untie",
+      "start": 11.3,
+      "end": 21.8667,
+      "target": 10.58
+    },
+    {
+      "index": 3,
+      "id": "a5_1c_roles",
+      "start": 21.8667,
+      "end": 32.4333,
+      "target": 10.56
+    },
+    {
+      "index": 4,
+      "id": "a5_2a_hidden",
+      "start": 32.4333,
+      "end": 42.9333,
+      "target": 10.5
+    },
+    {
+      "index": 5,
+      "id": "a5_2b_sparse",
+      "start": 42.9333,
+      "end": 55.0833,
+      "target": 12.15
+    },
+    {
+      "index": 6,
+      "id": "a5_2c_1d",
+      "start": 55.0833,
+      "end": 64.9167,
+      "target": 9.83
+    },
+    {
+      "index": 7,
+      "id": "a5_3a_model",
+      "start": 64.9167,
+      "end": 73.7833,
+      "target": 8.87
+    },
+    {
+      "index": 8,
+      "id": "a5_3b_muon_bucket",
+      "start": 73.7833,
+      "end": 88.3833,
+      "target": 14.6
+    },
+    {
+      "index": 9,
+      "id": "a5_3c_adam_bucket",
+      "start": 88.3833,
+      "end": 101.9833,
+      "target": 13.6
+    },
+    {
+      "index": 10,
+      "id": "a5_4a_filter",
+      "start": 101.9833,
+      "end": 114.0333,
+      "target": 12.05
+    },
+    {
+      "index": 11,
+      "id": "a5_4b_dual_step",
+      "start": 114.0333,
+      "end": 124.0667,
+      "target": 10.03
+    },
+    {
+      "index": 12,
+      "id": "a5_4c_record",
+      "start": 124.0667,
+      "end": 134.25,
+      "target": 9.79
+    }
+  ],
+  "video": "v13_a5.mp4",
+  "bytes": 4584511,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

@@ -1,0 +1,82 @@
+{
+  "step": "14:a1",
+  "title": "Locked 124M / 524,288 Batch & Proxy Budget",
+  "duration": 65.1333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1",
+      "title": "Locked Architecture",
+      "caption": "Frozen 124M model, 524K batch, 1 fwd/bwd",
+      "start": 0.45,
+      "end": 23.15
+    },
+    {
+      "index": 2,
+      "id": "ch2",
+      "title": "Half-Horizon Proxy",
+      "caption": "Screen at T/2, certify winners at T",
+      "start": 23.15,
+      "end": 33.2667
+    },
+    {
+      "index": 3,
+      "id": "ch3",
+      "title": "1xA100 Cost Gap",
+      "caption": "Clean MuonH vs SOAP eigh",
+      "start": 33.2667,
+      "end": 65.1333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a1_1_lock",
+      "start": 0.45,
+      "end": 13.25,
+      "target": 13.25
+    },
+    {
+      "index": 2,
+      "id": "a1_2_rules",
+      "start": 13.25,
+      "end": 23.15,
+      "target": 9.91
+    },
+    {
+      "index": 3,
+      "id": "a1_3_proxy",
+      "start": 23.15,
+      "end": 33.2667,
+      "target": 10.12
+    },
+    {
+      "index": 4,
+      "id": "a1_4_cost",
+      "start": 33.2667,
+      "end": 44.4667,
+      "target": 11.2
+    },
+    {
+      "index": 5,
+      "id": "a1_5_soap",
+      "start": 44.4667,
+      "end": 55.0,
+      "target": 10.53
+    },
+    {
+      "index": 6,
+      "id": "a1_6_take",
+      "start": 55.0,
+      "end": 65.1333,
+      "target": 9.63
+    }
+  ],
+  "video": "v14_a1.mp4",
+  "bytes": 1821901,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

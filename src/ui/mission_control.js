@@ -84,8 +84,12 @@ p.add_(u, alpha=-lr)
   const MANIM_CH_NOTES = {
     v07: 'Parts A–I + c4b/d3b Encoder & Cross-Attention + 8 stacked train+Manim panels.',
     v08: 'Parts A–I including g2b regex pollution, GPT-4 recover_merges, SentencePiece.',
-    v09: 'Parts A–G including a6b MPS MHA, d4b residual init, f5b grad accum / K.',
-    v10: 'Modded-NanoGPT speedrun eras: RoPE, Muon, FlexAttention, NorMuon, Bigrams, MUDD, XSA, ANVIL2.',
+    v09: 'Parts A–G + Final Hour (H/I): FineWeb shards, torchrun DDP, HellaSwag, resume.',
+    v10: 'Lesson 10 NanoChat 1 (11/15 Manim): Base, Mid-Training history, PR #582 SFT masking & forgetting.',
+    v11: 'Lesson 11 NanoChat 2 (10/13 Manim): LLM psychology, tools, GRPO/DAPO & Discussion #558.',
+    v12: 'Lesson 12 NanoChat 3 (7/12 Manim): KVCache SDPA/smear, RowState, sandbox, ChatCORE & Capstone.',
+    v13: 'Track 1 NanoGPT Short (35/35, 45m → 39.9s): RoPE, Muon, FlexAttention, NorMuon, MUDD, XSA, ANVIL2.',
+    v14: 'Track 3 Optimizer Arena & Track 2 350M (12/12): Stat-sig gate, Aux-β2, CWD, Tail-EMA, SOAP, μP.',
   };
 
   const DECISIONS = [
@@ -106,16 +110,16 @@ p.add_(u, alpha=-lr)
     {
       id: 'manim_qa_v4',
       title: 'Manim QA v4 Gate (Step7C4 & Step7D1)',
-      desc: 'All 129/129 V07–V10 Manim 3b1b 720p60 Gemini TTS videos are rendered and deployed.',
-      options: ['Done (129/129 Rendered)', 'Needs Tweaks'],
+      desc: 'All V07–V09 + Track 1 (V11) Manim 3b1b 720p60 Gemini TTS videos are rendered and ready.',
+      options: ['Done (Rendered)', 'Needs Tweaks'],
       chatPrompt: c => c.startsWith('Done')
-        ? 'Manim QA v4 is complete (129/129 V07–V10 720p60 Gemini TTS MP4s rendered).'
+        ? 'Manim QA v4 is complete (V07–V09 + T1 720p60 Gemini TTS MP4s rendered).'
         : 'Manim QA v4 needs tweaks. Help me inspect the scenes.',
     },
     {
       id: 'cdn_deploy',
       title: 'Cloudflare Workers CDN Deploy',
-      desc: 'Live CDN at code-along-assets.vietphuon.workers.dev serves 129/129 V07–V10 Manim MP4s with HTTP 206 Range.',
+      desc: 'Live CDN at code-along-assets.vietphuon.workers.dev serves Manim MP4s with HTTP 206 Range.',
       options: ['Synced (Live)', 'Deploy Now', 'Hold'],
       chatPrompt: c => c === 'Deploy Now'
         ? 'Run npm run build, python3 tests/test_all.py, and python3 src/deploy_cdn.py to sync the live Cloudflare CDN.'
@@ -181,19 +185,24 @@ p.add_(u, alpha=-lr)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  function chCode(n) {
+  function chCode(n, ch) {
+    if (ch && ch.badge) return String(ch.badge);
+    if (n === 13) return 'T1';
+    if (n === 14) return 'T3';
     return n < 10 ? 'V0' + n : 'V' + n;
   }
 
   function fmtSecCompact(s) {
     const v = Number(s || 0);
+    if (!Number.isFinite(v) || v < 0) return '0.0s';
     if (v >= 3600) return (v / 3600).toFixed(2) + 'h';
     if (v >= 120) return (v / 60).toFixed(2) + 'm';
     return v.toFixed(1) + 's';
   }
 
   function fmtHMS(sec) {
-    const a = Math.max(0, Math.floor(Number(sec || 0)));
+    const n = Number(sec || 0);
+    const a = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
     const hr = String(Math.floor(a / 3600)).padStart(2, '0');
     const mn = String(Math.floor((a % 3600) / 60)).padStart(2, '0');
     const sc = String(a % 60).padStart(2, '0');
@@ -201,9 +210,25 @@ p.add_(u, alpha=-lr)
   }
 
   function fmtMS(sec) {
-    const neg = sec < 0;
-    const a = Math.abs(Math.trunc(Number(sec || 0)));
+    const n = Number(sec || 0);
+    if (!Number.isFinite(n)) return '00:00';
+    const neg = n < 0;
+    const a = Math.abs(Math.trunc(n));
     return `${neg ? '-' : ''}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
+  }
+
+  function mergeDrillPbs(a, b) {
+    const out = {};
+    for (const src of [a, b]) {
+      if (!src || typeof src !== 'object') continue;
+      for (const [k, raw] of Object.entries(src)) {
+        const v = Number(raw);
+        if (Number.isFinite(v) && v > 0 && (out[k] == null || v < out[k])) {
+          out[k] = v;
+        }
+      }
+    }
+    return out;
   }
 
   function stopGpuSimTimer() {
@@ -231,6 +256,7 @@ p.add_(u, alpha=-lr)
 
   function fmtDur(sec) {
     const s = Number(sec || 0);
+    if (!Number.isFinite(s) || s < 0) return '0.0s';
     if (s < 60) return s.toFixed(1) + 's';
     const m = Math.floor(s / 60);
     const rem = Math.round(s % 60);
@@ -310,7 +336,7 @@ p.add_(u, alpha=-lr)
       const data = await B.mcSnapshot(opts || false);
       state.snap = data;
       if (data && data.drills && data.drills.pbs) {
-        state.drillPbs = Object.assign({}, data.drills.pbs, state.drillPbs);
+        state.drillPbs = mergeDrillPbs(data.drills.pbs, state.drillPbs);
       }
       if (!state.enabledRuns && Array.isArray(data.runsV7)) {
         state.enabledRuns = new Set(data.runsV7.map(r => r.id));
@@ -330,8 +356,8 @@ p.add_(u, alpha=-lr)
     } finally {
       state.loading = false;
       const ae = document.activeElement;
-      const typing = ae && (ae.id === 'mc-museum-search' || ae.id === 'mc-drill-input' || ae.id === 'mc-relay-msg');
-      if (!typing && !state.drillRunning) render();
+      const typing = ae && (ae.id === 'mc-museum-search' || ae.id === 'mc-drill-input' || ae.id === 'mc-relay-msg' || ae.id === 'mc-relay-to');
+      if (!typing && !(state.tab === 'drills' && state.drillRunning)) render();
     }
   }
 
@@ -422,9 +448,17 @@ p.add_(u, alpha=-lr)
     }
   }
 
+  function persistMcView(isOpen) {
+    try {
+      localStorage.setItem('ca-view', isOpen ? 'mc' : 'ex');
+      if (isOpen && state.tab) localStorage.setItem('ca-mc-tab', state.tab);
+    } catch {}
+  }
+
   function open(tab) {
     if (tab && MC_TABS.some(t => t[0] === tab)) state.tab = tab;
     state.open = true;
+    persistMcView(true);
     document.querySelector('main').classList.add('mc-mode');
     const root = document.getElementById('mc-root');
     if (root) root.hidden = false;
@@ -436,6 +470,7 @@ p.add_(u, alpha=-lr)
 
   function close() {
     state.open = false;
+    persistMcView(false);
     stopPoll();
     stopGpuSimTimer();
     stopDrillTimer();
@@ -510,7 +545,9 @@ p.add_(u, alpha=-lr)
 
   function renderOverview(snap) {
     const chs = snap.chapters || [];
-    const selCh = chs.find(c => c.n === state.selChapter) || chs[6] || chs[0];
+    const currChs = chs.filter(c => c.track !== 'speedrun');
+    const srChs = chs.filter(c => c.track === 'speedrun');
+    const selCh = chs.find(c => c.n === state.selChapter) || currChs[6] || chs[0];
     const decisions = snap.decisions || {};
     const v7 = chs.find(c => c.n === 7) || { passed: 0, total: 31, reqPassed: 0, reqTotal: 31 };
     const totReqP = snap.totals.reqPassed != null ? snap.totals.reqPassed : snap.totals.passed;
@@ -524,8 +561,9 @@ p.add_(u, alpha=-lr)
     const v9ReqP = v9.reqPassed != null ? v9.reqPassed : v9.passed;
     const v9ReqT = v9.reqTotal != null ? v9.reqTotal : v9.total;
     const stage1Done = totReqT > 0 && totReqP >= totReqT;
-    const runnersReady = snap.speedrun.runners.filter(r => r.exists).length;
-    const runnersTotal = snap.speedrun.runners.length || 2;
+    const runners = (snap.speedrun && Array.isArray(snap.speedrun.runners)) ? snap.speedrun.runners : [];
+    const runnersReady = runners.filter(r => r.exists).length;
+    const runnersTotal = runners.length || 2;
     const stage2Pct = stage1Done ? 50 : Math.min(45, Math.round((v9ReqP / Math.max(1, v9ReqT)) * 45));
     const railChip = stage1Done
       ? '<span class="mc-chip proven">STAGE 1 DONE · STAGE 2 ACTIVE</span>'
@@ -534,7 +572,7 @@ p.add_(u, alpha=-lr)
     const stageRail = `
       <div class="mc-card">
         <div class="mc-head">
-          <div><h3>4-Stage Road to GPT-2 Speedrun</h3><p class="muted">From hand-built autograd to 3.28 FineWeb val in &lt;40s on 8×H100</p></div>
+          <div><h3>4-Stage GPT-2 Speedrun</h3><p class="muted">From hand-built autograd to 3.28 FineWeb val in &lt;40s on 8×H100</p></div>
           ${railChip}
         </div>
         <div class="mc-grid-4">
@@ -565,7 +603,7 @@ p.add_(u, alpha=-lr)
         </div>
       </div>`;
 
-    const chList = chs.map(c => {
+    const renderChRow = c => {
       const reqP = c.reqPassed != null ? c.reqPassed : c.passed;
       const reqT = c.reqTotal != null ? c.reqTotal : c.total;
       const optP = c.optPassed || 0;
@@ -582,12 +620,14 @@ p.add_(u, alpha=-lr)
       return `
         <button type="button" class="mc-ch-row ${isSel ? 'sel' : ''}" data-mc-ch="${c.n}">
           <div class="mc-row-sb">
-            <span><b class="mono muted">${chCode(c.n)}</b> ${h(c.title)}</span>
+            <span><b class="mono muted">${chCode(c.n, c)}</b> ${h(c.title)}</span>
             <span class="mc-row-gap">${badge} <b class="mono">${countTxt}</b></span>
           </div>
           <div class="mc-bar"><div style="width:${pct}%;background:${barCol}"></div></div>
         </button>`;
-    }).join('');
+    };
+    const chList = currChs.map(renderChRow).join('');
+    const srList = srChs.map(renderChRow).join('');
 
     const selReqRem = selCh ? selCh.unpassed.filter(u => !u.optional) : [];
     const selOptRem = selCh ? selCh.unpassed.filter(u => u.optional) : [];
@@ -596,10 +636,10 @@ p.add_(u, alpha=-lr)
       <div class="mc-drawer">
         <div class="mc-row-sb">
           <div>
-            <b>${chCode(selCh.n)} · ${h(selCh.title)}</b>
+            <b>${chCode(selCh.n, selCh)} · ${h(selCh.title)}</b>
             <span class="mono muted"> · ${selCh.kb} KB · ${selCh.panels} panels · ${h(selCh.gradeAt)}</span>
           </div>
-          <button type="button" class="mc-btn primary" data-jump-v="${selCh.n}" data-jump-s="">Open ${chCode(selCh.n)} →</button>
+          <button type="button" class="mc-btn primary" data-jump-v="${selCh.n}" data-jump-s="">Open ${chCode(selCh.n, selCh)} →</button>
         </div>
         ${selReqRem.length === 0
           ? `<div class="mc-ok-txt">All ${selReqTotal} required steps passed${selCh.graded ? ' (graded ' + h(selCh.graded) + ')' : ''}.</div>`
@@ -610,7 +650,7 @@ p.add_(u, alpha=-lr)
                   <span><b class="mono">${h(u.id)}</b> ${h(u.title)} <span class="mc-chip muted">${h(u.kind)}</span></span>
                   <button type="button" class="mc-btn" data-jump-v="${selCh.n}" data-jump-s="${h(u.id)}">Do ${h(u.id)} →</button>
                 </div>`).join('')}
-              ${selReqRem.length > 8 ? `<div class="muted">… +${selReqRem.length - 8} more required steps in ${chCode(selCh.n)}.</div>` : ''}
+              ${selReqRem.length > 8 ? `<div class="muted">… +${selReqRem.length - 8} more required steps in ${chCode(selCh.n, selCh)}.</div>` : ''}
             </div>`}
         ${selOptRem.length > 0
           ? `<div class="mc-step-jumps">
@@ -660,12 +700,23 @@ p.add_(u, alpha=-lr)
     return `
       ${stageRail}
       <div class="mc-cols-2">
-        <div class="mc-card">
-          <div class="mc-head">
-            <div><h3>Zero to Hero Curriculum (V1–V${chs.length || 9})</h3><p class="muted">Click a chapter to inspect &amp; jump straight into any unrun exercise</p></div>
+        <div class="mc-stack">
+          <div class="mc-card">
+            <div class="mc-head">
+              <div><h3>Zero to Hero Curriculum (V1–V${currChs.length || 10})</h3><p class="muted">Core lessons · click a chapter to inspect &amp; jump into any step</p></div>
+            </div>
+            <div class="mc-stack">${chList}</div>
+            ${selCh && selCh.track !== 'speedrun' ? chDetail : ''}
           </div>
-          <div class="mc-stack">${chList}</div>
-          ${chDetail}
+          ${srChs.length ? `
+          <div class="mc-card">
+            <div class="mc-head">
+              <div><h3>Speedrun Tracks (${srChs.map(c => chCode(c.n, c)).join(' · ')})</h3><p class="muted">Separate competitive tracks · Track 1 Short, Track 3 Optimizer Arena &amp; Track 2 (350M)</p></div>
+              <span class="mc-chip started">${(snap.speedrunTotals && snap.speedrunTotals.reqPassed) || 0}/${(snap.speedrunTotals && snap.speedrunTotals.reqTotal) || 0}</span>
+            </div>
+            <div class="mc-stack">${srList}</div>
+            ${selCh && selCh.track === 'speedrun' ? chDetail : ''}
+          </div>` : ''}
         </div>
         <div class="mc-stack">
           <div class="mc-card">
@@ -676,7 +727,7 @@ p.add_(u, alpha=-lr)
           </div>
           <div class="mc-card">
             <div class="mc-head">
-              <div><h3>ML-Wiki Second Brain &amp; Mastery</h3><p class="muted">${snap.mlWiki.counts.total} pages (${snap.mlWiki.counts.concepts} concepts · ${snap.mlWiki.counts.sources} sources)</p></div>
+              <div><h3>ML-Wiki Second Brain &amp; Mastery</h3><p class="muted">${(snap.mlWiki && snap.mlWiki.counts && snap.mlWiki.counts.total) || 0} pages (${(snap.mlWiki && snap.mlWiki.counts && snap.mlWiki.counts.concepts) || 0} concepts · ${(snap.mlWiki && snap.mlWiki.counts && snap.mlWiki.counts.sources) || 0} sources)</p></div>
               <button type="button" class="mc-btn" data-open-obs="study/index">Index</button>
             </div>
             <div class="mc-stack">${studyRows}</div>
@@ -699,12 +750,17 @@ p.add_(u, alpha=-lr)
       const rB4 = (runsV7 || []).find(r => r.id === 'b4');
       const rD4 = (runsV7 || []).find(r => r.id === 'd4');
       const rI6 = (runsV7 || []).find(r => r.id === 'i6');
+      const extractVals = (r, fb) => {
+        if (!r || !Array.isArray(r.ticks)) return fb;
+        const pts = r.ticks.map(t => Number(t && t[2])).filter(v => Number.isFinite(v));
+        return pts.length >= 2 ? pts : fb;
+      };
       series = [
-        { name: 'V7 Bigram (b4)', color: 'var(--muted)', pts: rB4 && rB4.ticks.length >= 2 ? rB4.ticks.map(t => t[2]) : [4.2, 3.1, 2.75, 2.55, 2.49, 2.46] },
-        { name: 'V7 1-Head SA (d4)', color: 'var(--seen)', pts: rD4 && rD4.ticks.length >= 2 ? rD4.ticks.map(t => t[2]) : [4.1, 2.8, 2.45, 2.31, 2.25, 2.21] },
-        { name: 'V7 10.7M GPT (i6)', color: 'var(--proven)', pts: rI6 && rI6.ticks.length >= 2 ? rI6.ticks.map(t => t[2]) : [4.1, 2.4, 1.95, 1.72, 1.56, 1.48] },
+        { name: 'V7 Bigram (b4)', color: 'var(--muted)', pts: extractVals(rB4, [4.2, 3.1, 2.75, 2.55, 2.49, 2.46]) },
+        { name: 'V7 1-Head SA (d4)', color: 'var(--seen)', pts: extractVals(rD4, [4.1, 2.8, 2.45, 2.31, 2.25, 2.21]) },
+        { name: 'V7 10.7M GPT (i6)', color: 'var(--proven)', pts: extractVals(rI6, [4.1, 2.4, 1.95, 1.72, 1.56, 1.48]) },
       ];
-      note = 'V7 Tiny Shakespeare scaling ladder unified directly alongside V9 Stage 2 and V10 Track 3 cloud runs.';
+      note = 'V7 Tiny Shakespeare scaling ladder unified directly alongside V9 Stage 2 and T1/T3 Speedrun cloud runs.';
     } else {
       series = [
         { name: 'V9 124M Target (10B tok)', color: 'var(--seen)', pts: [10.96, 6.2, 4.4, 3.75, 3.45, 3.28] },
@@ -793,6 +849,8 @@ p.add_(u, alpha=-lr)
       ? `<span id="mc-gpu-chip" class="mc-chip gap">LIVE · ${Number(acct.rate || 0).toFixed(2)} CU/hr</span>`
       : sim.running
       ? `<span id="mc-gpu-chip" class="mc-chip started">SIM · ${cfg.rate} ${cfg.unit}/hr</span>`
+      : sim.status === 'paused'
+      ? '<span id="mc-gpu-chip" class="mc-chip started">SIM PAUSED</span>'
       : `<span id="mc-gpu-chip" class="mc-chip proven">${sim.status === 'stopped' ? 'STOPPED · 0.00/hr' : 'IDLE · 0.00/hr'}</span>`;
 
     const labBtns = [
@@ -845,7 +903,7 @@ p.add_(u, alpha=-lr)
       <div class="mc-cols-2-1">
         <div class="mc-card">
           <div class="mc-head">
-            <div><h3>Unified Training Lab (V7 + V9 Stage 2 + V10 Track 3)</h3><p class="muted">Compare local M1 Tiny GPT, Stage 2 GPT-2 124M, and Track 3 Muon curves</p></div>
+            <div><h3>Unified Training Lab (V7 + V9 Stage 2 + T1/T3 Speedrun)</h3><p class="muted">Compare local M1 Tiny GPT, Stage 2 GPT-2 124M, and Track 3 Muon curves</p></div>
             <span class="mc-chip proven">LIVE L4 TELEMETRY</span>
           </div>
           <div class="row">${labBtns}</div>
@@ -1084,7 +1142,7 @@ p.add_(u, alpha=-lr)
                     <td><b class="mono">${h(rw.gpu)}</b> ${rw.eligible ? '<span class="mc-chip proven">ok</span>' : ''}</td>
                     <td class="num">${rw.rateHr.toFixed(2)}/hr <span class="mc-chip ${rw.rateSource === 'live' ? 'proven' : 'muted'}">${rw.rateSource === 'live' ? 'live' : 'est'}</span></td>
                     <td class="num"><b>${rw.hoursLeft}h</b></td>
-                    <td class="muted">${rw.gpu === 'A100' ? 'V9 GPT-2 124M ~90 CU (' + (bal ? ((90 / bal) * 100).toFixed(1) : '?') + '%)' : rw.gpu === 'T4' ? 'V7:i6 10.7M GPT ~1–3 CU' : rw.gpu === 'G4' ? 'Track 3 verify ~0.5 CU' : rw.gpu === 'H100' ? '1×H100 speedrun dev' : 'Fast mid-tier GPT'}</td>
+                    <td class="muted">${rw.gpu === 'A100' ? 'V9 GPT-2 124M ~90 CU (' + (bal > 0 ? ((90 / bal) * 100).toFixed(1) : '?') + '%)' : rw.gpu === 'T4' ? 'V7:i6 10.7M GPT ~1–3 CU' : rw.gpu === 'G4' ? 'Track 3 verify ~0.5 CU' : rw.gpu === 'H100' ? '1×H100 speedrun dev' : 'Fast mid-tier GPT'}</td>
                   </tr>`).join('')}
               </tbody>
             </table>
@@ -1169,13 +1227,13 @@ p.add_(u, alpha=-lr)
     return rows.map((r, i) => [r, i]).filter(([r]) => {
       const desc = String(r.desc || '').toLowerCase();
       const who = String(r.who || '').toLowerCase();
-      const v10 = String(r.v10 || '').toLowerCase();
-      if (q && !desc.includes(q) && !who.includes(q) && !v10.includes(q) && !String(r.num).includes(q)) return false;
+      const srRef = String(r.stepRef || r.v13 || r.v11 || '').toLowerCase();
+      if (q && !desc.includes(q) && !who.includes(q) && !srRef.includes(q) && !String(r.num).includes(q)) return false;
       if (track === 't1') {
-        if (cat === 'v10' && !r.v10) return false;
-        if (cat !== 'all' && cat !== 'v10' && r.cat !== cat) return false;
+        if (cat === 'v11' && !(r.stepRef || r.v13 || r.v11)) return false;
+        if (cat !== 'all' && cat !== 'v11' && r.cat !== cat) return false;
       } else if (track === 't2') {
-        if (cat !== 'all' && cat !== 'v10' && r.cat !== cat) return false;
+        if (cat !== 'all' && cat !== 'v11' && r.cat !== cat) return false;
       } else if (track === 't3') {
         if (cat === 'rec' && !r.record) return false;
         if (cat === 'study' && r.record) return false;
@@ -1189,7 +1247,8 @@ p.add_(u, alpha=-lr)
     if (!rows.length) return '<p class="muted">No speedrun records parsed (check ~/code/modded-nanogpt).</p>';
     const W = 740, H = 185, padL = 58, padR = 18, padT = 16, padB = 28;
     const valOf = r => (track === 't3' ? Number(r.steps || 0) : Number(r.sec || 0));
-    const vals = rows.map(valOf).filter(v => v > 0);
+    const vals = rows.map(valOf).filter(v => Number.isFinite(v) && v > 0);
+    if (!vals.length) return '<p class="muted">No valid speedrun metrics to plot.</p>';
     const minV = Math.min(...vals), maxV = Math.max(...vals);
     const isLog = track !== 't3';
     const yMap = v => {
@@ -1217,7 +1276,7 @@ p.add_(u, alpha=-lr)
               <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--muted)">${lbl}</text>`;
     }).join('');
     const dots = pts.map(([x, y, r, i]) => {
-      const mapped = track === 't1' && r.v10;
+      const mapped = track === 't1' && (r.stepRef || r.v13 || r.v11);
       const isRec = track === 't3' && r.record;
       const sel = i === selIdx;
       const fill = sel ? 'var(--gap)' : (mapped || isRec) ? 'var(--proven)' : 'var(--seen)';
@@ -1226,7 +1285,7 @@ p.add_(u, alpha=-lr)
       return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad}" fill="${fill}" class="mc-pt" data-museum-dot="${i}"><title>#${r.num} · ${metric} · ${h(r.desc)}</title></circle>`;
     }).join('');
     const footRight = track === 't1'
-      ? `Latest (#${rows[rows.length - 1].num}) · Green = Mapped to V10 Step`
+      ? `Latest (#${rows[rows.length - 1].num}) · Green = Mapped to Track 1 Step`
       : track === 't3'
       ? `Latest (#${rows[rows.length - 1].num}) · Green = World Record (!)`
       : `Latest (#${rows[rows.length - 1].num}) · Log-scale time`;
@@ -1250,8 +1309,9 @@ p.add_(u, alpha=-lr)
     const html = filtered.slice().reverse().map(([r, i]) => {
       const sel = i === selIdx;
       const metric = track === 't3' ? Number(r.steps || 0).toLocaleString() : fmtSecCompact(r.sec);
-      const v10Badge = track === 't1' && r.v10
-        ? `<span class="mc-chip proven">${h(r.v10)}</span>`
+      const refKey = r.stepRef || r.v13 || r.v11;
+      const v11Badge = track === 't1' && refKey
+        ? `<span class="mc-chip proven">${h(refKey)}</span>`
         : track === 't3'
         ? `<span class="mc-chip ${r.record ? 'proven' : 'muted'}">${r.record ? '★ Record' : 'Study'}</span>`
         : '<span class="muted mono">Read/Diff</span>';
@@ -1259,7 +1319,7 @@ p.add_(u, alpha=-lr)
         <td data-label="#" class="mono">#${r.num}</td>
         <td data-label="${track === 't3' ? 'Steps' : 'Time'}" class="num"><b>${metric}</b></td>
         <td data-label="Breakthrough">${h(r.desc)}</td>
-        <td data-label="${track === 't3' ? 'Type' : 'V10 Map'}" class="mc-nowrap">${v10Badge}</td>
+        <td data-label="${track === 't3' ? 'Type' : 'T1 Map'}" class="mc-nowrap">${v11Badge}</td>
         <td data-label="Date" class="mono muted mc-nowrap">${h(r.date)}</td>
       </tr>`;
     }).join('');
@@ -1282,7 +1342,9 @@ p.add_(u, alpha=-lr)
     const prText = track === 't3'
       ? (r.pr ? `PR #${r.pr} · ${r.evidence || ''}` : (r.evidence || 'Baseline'))
       : (r.pr ? `PR #${r.pr}` : 'Direct commit');
-    const stepCode = r.v10 ? String(r.v10).split(':')[1] || '' : '';
+    const refKey = r.stepRef || r.v13 || r.v11 || '';
+    const refChNum = refKey ? Number(String(refKey).replace(/^v/i, '').split(':')[0]) || 13 : 13;
+    const stepCode = refKey ? String(refKey).split(':')[1] || '' : '';
     const repoPath = (snap.speedrun && snap.speedrun.repoPath) || '';
     const logAbs = r.log && repoPath ? `${repoPath}/${r.log}` : '';
     return `
@@ -1304,11 +1366,11 @@ p.add_(u, alpha=-lr)
         </div>
         <div class="mc-sub">
           <b>Hands-On Code-Along Mapping</b>
-          ${r.v10
-            ? `<div class="muted">Mapped to Lesson 10 step <code class="mono">${h(r.v10)}</code>. Build and verify the local @@ABLATION@@ win on your Mac ($0).</div>
-               <button type="button" class="mc-btn primary" data-jump-v="10" data-jump-s="${h(stepCode)}">Jump to Lesson 10 Step (${h(r.v10)}) ↗</button>`
+          ${refKey
+            ? `<div class="muted">Mapped to Track 1 step <code class="mono">${h(refKey)}</code>. Build and verify the local @@ABLATION@@ win on your Mac ($0).</div>
+               <button type="button" class="mc-btn primary" data-jump-v="${refChNum}" data-jump-s="${h(stepCode)}">Jump to Track 1 Step (${h(refKey)}) ↗</button>`
             : `<div class="muted">${track === 't3'
-                ? 'Track 3 optimizer benchmark entry. Compare its step count against your Track 3 baseline in Lesson 10 Part F.'
+                ? 'Track 3 optimizer benchmark entry. Explore Track 3 Optimizer Arena (T3) for hands-on steps.'
                 : 'Reference-only record (PyTorch upgrade, re-timing, or H100 kernel micro-tune). Inspect the upstream log directly.'}</div>`}
           ${logAbs ? `<button type="button" class="mc-btn sm" data-open-file="${h(logAbs)}">Open Upstream Log in Side Pane</button>` : ''}
         </div>
@@ -1322,12 +1384,15 @@ p.add_(u, alpha=-lr)
     const t3 = museumRows(snap, 't3');
     const track = state.museumTrack || 't1';
     const selIdx = museumSelectedIndex(snap, track);
-    const t1First = t1[0] ? t1[0].sec : 2700;
-    const t1Best = t1.length ? Math.min(...t1.map(r => r.sec).filter(Boolean)) : 39.9;
-    const t2First = t2[0] ? t2[0].sec : 20880;
-    const t2Best = t2.length ? Math.min(...t2.map(r => r.sec).filter(Boolean)) : 1041;
-    const t3Best = t3.length ? Math.min(...t3.map(r => r.steps).filter(Boolean)) : 2690;
-    const v10Mapped = t1.filter(r => r.v10).length;
+    const t1Vals = t1.map(r => Number(r.sec || 0)).filter(v => Number.isFinite(v) && v > 0);
+    const t2Vals = t2.map(r => Number(r.sec || 0)).filter(v => Number.isFinite(v) && v > 0);
+    const t3Vals = t3.map(r => Number(r.steps || 0)).filter(v => Number.isFinite(v) && v > 0);
+    const t1First = t1Vals.length ? t1Vals[0] : 2700;
+    const t1Best = t1Vals.length ? Math.min(...t1Vals) : 39.9;
+    const t2First = t2Vals.length ? t2Vals[0] : 20880;
+    const t2Best = t2Vals.length ? Math.min(...t2Vals) : 1041;
+    const t3Best = t3Vals.length ? Math.min(...t3Vals) : 2690;
+    const t1Mapped = t1.filter(r => r.stepRef || r.v13 || r.v11).length;
     const totalCount = t1.length + t2.length + t3.length;
 
     const trackBtns = [
@@ -1339,7 +1404,7 @@ p.add_(u, alpha=-lr)
     const cats = track === 't3'
       ? [['all', 'All'], ['rec', '★ Records'], ['study', 'Studies']]
       : track === 't1'
-      ? [['all', 'All'], ['v10', `V10 Coded (${v10Mapped})`], ['opt', 'Optimizer'], ['arch', 'Arch'], ['attn', 'Attn'], ['sys', 'Systems']]
+      ? [['all', 'All'], ['v11', `T1 Coded (${t1Mapped})`], ['opt', 'Optimizer'], ['arch', 'Arch'], ['attn', 'Attn'], ['sys', 'Systems']]
       : [['all', 'All'], ['opt', 'Optimizer'], ['arch', 'Arch'], ['attn', 'Attn'], ['sys', 'Systems']];
     const catBtns = cats.map(([k, l]) => `<button type="button" class="mc-btn sm ${state.museumCat === k ? 'primary' : ''}" data-museum-cat="${k}">${l}</button>`).join('');
 
@@ -1366,15 +1431,15 @@ p.add_(u, alpha=-lr)
           <div class="mono mc-warn-txt">${(5625 / Math.max(1, t3Best)).toFixed(2)}× fewer steps · ${t3.length} logs</div>
         </div>
         <div class="mc-kpi">
-          <div class="muted">Hands-On V10 Coverage</div>
-          <div class="mc-big mono tabular">${v10Mapped} / ${t1.length || 94} mapped</div>
+          <div class="muted">Hands-On Track 1 Coverage</div>
+          <div class="mc-big mono tabular">${t1Mapped} / ${t1.length || 94} mapped</div>
           <div class="muted">${totalCount} live records · ${h(sr.head.slice(0, 24))}</div>
         </div>
       </div>
 
       <div class="mc-card">
         <div class="mc-head">
-          <div><h3>World-Record Progression Curve (${totalCount} Live Records)</h3><p class="muted">Click any point on the curve or table row to inspect its breakthrough, PR, and mapped Lesson 10 step</p></div>
+          <div><h3>World-Record Progression Curve (${totalCount} Live Records)</h3><p class="muted">Click any point on the curve or table row to inspect its breakthrough, PR, and mapped Track 1 step</p></div>
           <div class="row">${trackBtns}</div>
         </div>
         <div id="mc-museum-chart" class="mc-scroll">${renderMuseumChartSvg(snap, track, selIdx)}</div>
@@ -1395,7 +1460,7 @@ p.add_(u, alpha=-lr)
                   <th>#</th>
                   <th style="text-align:right">${track === 't3' ? 'Steps' : 'Time'}</th>
                   <th>Breakthrough</th>
-                  <th>${track === 't3' ? 'Type' : 'V10 Map'}</th>
+                  <th>${track === 't3' ? 'Type' : 'T1 Map'}</th>
                   <th>Date</th>
                 </tr>
               </thead>
@@ -1449,7 +1514,7 @@ p.add_(u, alpha=-lr)
 
   function renderDrills(snap) {
     const persistedPbs = (snap && snap.drills && snap.drills.pbs) || {};
-    const pbs = Object.assign({}, persistedPbs, state.drillPbs);
+    const pbs = mergeDrillPbs(persistedPbs, state.drillPbs);
     const history = (snap && snap.drills && Array.isArray(snap.drills.history)) ? snap.drills.history : [];
     const d = SOCRATIC_DRILLS[state.drillIdx] || SOCRATIC_DRILLS[0];
     const pb = pbs[d.id];
@@ -1473,11 +1538,16 @@ p.add_(u, alpha=-lr)
         </button>`;
     }).join('');
 
-    const recentRows = history.slice(-5).reverse().map(ev => `
+    const recentRows = history.slice(-5).reverse().map(ev => {
+      const sc = Number(ev.score);
+      const safeScore = Number.isFinite(sc) ? Math.max(0, Math.min(5, Math.trunc(sc))) : 0;
+      const el = Number(ev.elapsed);
+      return `
       <div class="mc-row-sb mono" style="font-size:12px">
-        <span><b>${h(ev.id)}</b> · ${ev.score}/5</span>
-        <span class="muted">${ev.elapsed ? fmtMS(ev.elapsed) : 'untimed'} · ${h(String(ev.at || '').slice(0, 10))}</span>
-      </div>`).join('');
+        <span><b>${h(ev.id)}</b> · ${safeScore}/5</span>
+        <span class="muted">${Number.isFinite(el) && el > 0 ? fmtMS(el) : 'untimed'} · ${h(String(ev.at || '').slice(0, 10))}</span>
+      </div>`;
+    }).join('');
 
     return `
       <div class="mc-cols-1-2">
@@ -1561,13 +1631,14 @@ p.add_(u, alpha=-lr)
     const grandTotal = (sum.total || 0) + p2Total;
     const filt = state.manimFilter || 'all';
 
+    const chLabel = ck => (ck === 'v13' ? 'T1 (V13)' : ck === 'v14' ? 'T3 (V14)' : ck.toUpperCase());
     const chGroups = [
       ...chKeys.map(ck => ({
         id: ck,
         ch: ck,
         live: true,
-        title: `${ck.toUpperCase()} Rendered (${byCh[ck].count}/${byCh[ck].count})`,
-        status: 'LIVE · HTTP 206',
+        title: `${chLabel(ck)} Rendered (${byCh[ck].count}/${byCh[ck].count})`,
+        status: 'RENDERED · 720p60',
         size: `${byCh[ck].mib} MiB · ${byCh[ck].minutes}m`,
         note: MANIM_CH_NOTES[ck] || 'Rendered 720p60 Gemini TTS Manim 3b1b scenes.',
       })),
@@ -1585,8 +1656,8 @@ p.add_(u, alpha=-lr)
     const visGroups = chGroups.filter(g => filt === 'all' || g.ch === filt);
     const filtBtns = [
       ['all', `All (${grandTotal})`],
-      ...chKeys.map(ck => [ck, `${ck.toUpperCase()} (${byCh[ck].count}/${byCh[ck].count})`]),
-      ['p2', `Phase 2 Queue (${p2Total})`],
+      ...chKeys.map(ck => [ck, `${chLabel(ck)} (${byCh[ck].count}/${byCh[ck].count})`]),
+      ...(p2Total > 0 ? [['p2', `Queue (${p2Total})`]] : []),
     ].map(([k, l]) => `<button type="button" class="mc-btn sm ${filt === k ? 'primary' : ''}" data-manim-f="${k}">${l}</button>`).join('');
 
     const sceneList = pilots.filter(p => filt === 'all' || filt === 'p2' || p.chapter === filt);
@@ -1606,7 +1677,7 @@ p.add_(u, alpha=-lr)
       <div class="mc-grid-4">
         <div class="mc-kpi">
           <div class="muted">Live CDN Coverage</div>
-          <div class="mc-big mono tabular okc">${sum.total} / ${sum.total} (100%)</div>
+          <div class="mc-big mono tabular okc">${sum.total} / ${sum.total} (${sum.total ? '100%' : '0%'})</div>
           <div class="muted">${chKeys.map(ck => `${ck.toUpperCase()}: ${byCh[ck].count}`).join(' · ') || 'No assets scanned'}</div>
         </div>
         <div class="mc-kpi">
@@ -1620,17 +1691,17 @@ p.add_(u, alpha=-lr)
           <div class="muted">Cloudflare Range Worker live</div>
         </div>
         <div class="mc-kpi">
-          <div class="muted">Phase 2 Queue (V9H + V10)</div>
-          <div class="mc-big mono tabular">~${p2Total} scenes</div>
-          <div class="mono seen">~$0.55 Batch TTS · 0 RPD</div>
+          <div class="muted">${p2Total > 0 ? 'Remaining Render Queue' : 'Render Queue Status'}</div>
+          <div class="mc-big mono tabular ${p2Total > 0 ? '' : 'okc'}">${p2Total > 0 ? `~${p2Total} scenes` : '0 queued'}</div>
+          <div class="mono ${p2Total > 0 ? 'seen' : 'okc'}">${p2Total > 0 ? 'Batch TTS · 0 RPD' : 'ALL COMPLETE · 720p60'}</div>
         </div>
       </div>
 
       <div class="mc-card">
         <div class="mc-head">
           <div>
-            <h3>Chapter Breakdown &amp; Phase 2 Queue</h3>
-            <p class="muted">Scanned live from assets/manim/v*_*.json · ${sum.total} rendered + ${p2Total} queued</p>
+            <h3>Chapter Breakdown (${chKeys.length} Manim Chapters)</h3>
+            <p class="muted">Scanned live from assets/manim/v*_*.json · ${sum.total} rendered${p2Total > 0 ? ` + ${p2Total} queued` : ' (100% complete)'}</p>
           </div>
           <div class="row">${filtBtns}</div>
         </div>
@@ -1669,13 +1740,13 @@ p.add_(u, alpha=-lr)
               </div>
               <div class="mc-tl">
                 ${(selPilot.beats || []).map((b, i) => {
-                  const pct = selPilot.duration ? ((b.end - b.start) / selPilot.duration) * 100 : 25;
+                  const pct = selPilot.duration ? Math.max(0, ((Number(b.end || 0) - Number(b.start || 0)) / selPilot.duration) * 100) : 25;
                   return `<button type="button" class="mc-tl-seg ${b.index === selBeatIdx ? 'sel' : ''}" style="width:${pct.toFixed(1)}%;background:${CHART_COLORS[i % CHART_COLORS.length]}" data-beat-slug="${h(selPilot.slug)}" data-beat-idx="${b.index}">Ch${b.index}</button>`;
                 }).join('')}
               </div>
               ${beat ? `
                 <div class="mc-stack" style="gap:4px">
-                  <div class="mc-row-sb"><b>Ch ${beat.index} · ${h(beat.title)}</b><span class="mono muted">${beat.start.toFixed(1)}s–${beat.end.toFixed(1)}s</span></div>
+                  <div class="mc-row-sb"><b>Ch ${beat.index} · ${h(beat.title)}</b><span class="mono muted">${Number(beat.start || 0).toFixed(1)}s–${Number(beat.end || 0).toFixed(1)}s</span></div>
                   <div>${h(beat.caption)}</div>
                   <div class="row">${cuesInBeat.map(mb => `<span class="mc-chip muted mono">${h(mb.id)}</span>`).join('')}</div>
                 </div>` : ''}
@@ -1691,10 +1762,10 @@ p.add_(u, alpha=-lr)
             ${state.qaImgLoading
               ? '<div class="muted">Loading PNG…</div>'
               : state.qaImgUrl
-              ? `<img src="${state.qaImgUrl}" alt="${h(state.selQaImg)}"/>`
+              ? `<img src="${h(state.qaImgUrl)}" alt="${h(state.selQaImg)}"/>`
               : qaList.length
               ? `<button type="button" class="mc-btn primary" data-load-qa="${h(state.selQaImg || qaList[0])}">Load Preview (${h(state.selQaImg || qaList[0])})</button>`
-              : '<div class="muted">No local /tmp/qa_v4 keyframes present. All 129/129 V07–V10 scenes are live on CDN.</div>'}
+              : `<div class="muted">No local /tmp/qa_v4 keyframes present. ${sum.total} rendered Manim scenes indexed dynamically.</div>`}
           </div>
           ${qaList.length ? `<div class="mc-qa-pills">${qaList.map(fn => `<button type="button" class="mc-btn sm ${state.selQaImg === fn ? 'primary' : ''}" data-load-qa="${h(fn)}">${h(fn.replace(/\.png$/, ''))}</button>`).join('')}</div>` : ''}
         </div>
@@ -1763,14 +1834,14 @@ p.add_(u, alpha=-lr)
             <div class="mc-head"><h3>M1 Air &amp; Build Caps</h3></div>
             <div class="mc-stack">
               <div>
-                <div class="mc-row-sb mono"><span>dist/app.html</span><span class="okc">${ops.appHtmlMib} / ${ops.appCapMib} MiB</span></div>
-                <div class="mc-bar"><div style="width:${Math.min(100, Math.round((ops.appHtmlMib / ops.appCapMib) * 100))}%;background:var(--proven)"></div></div>
+                <div class="mc-row-sb mono"><span>dist/app.html</span><span class="okc">${ops.appHtmlMib || 0} / ${ops.appCapMib || 1.8} MiB</span></div>
+                <div class="mc-bar"><div style="width:${Math.min(100, Math.round(((ops.appHtmlMib || 0) / (ops.appCapMib || 1.8)) * 100))}%;background:var(--proven)"></div></div>
               </div>
               <div>
-                <div class="mc-row-sb mono"><span>Disk Free (/)</span><span class="${ops.diskFreeGib >= 6 ? 'okc' : 'noc'}">${ops.diskFreeGib} GiB free (${ops.diskUsedPct}% used)</span></div>
-                <div class="mc-bar"><div style="width:${ops.diskUsedPct}%;background:var(--seen)"></div></div>
+                <div class="mc-row-sb mono"><span>Disk Free (/)</span><span class="${(ops.diskFreeGib || 0) >= 6 ? 'okc' : 'noc'}">${ops.diskFreeGib || 0} GiB free (${ops.diskUsedPct || 0}% used)</span></div>
+                <div class="mc-bar"><div style="width:${Math.min(100, Math.max(0, ops.diskUsedPct || 0))}%;background:var(--seen)"></div></div>
               </div>
-              <div class="muted mono">ml-wiki dirty: ${snap.mlWiki.gitDirtyCount} · modded-nanogpt dirty: ${snap.speedrun.dirtyCount}</div>
+              <div class="muted mono">ml-wiki dirty: ${(snap.mlWiki && snap.mlWiki.gitDirtyCount) || 0} · modded-nanogpt dirty: ${(snap.speedrun && snap.speedrun.dirtyCount) || 0}</div>
             </div>
           </div>
         </div>
@@ -1807,7 +1878,7 @@ p.add_(u, alpha=-lr)
             ${snap && snap.siblings && snap.siblings.activeCount ? `<span class="mc-chip started">${snap.siblings.activeCount} sibling active</span>` : ''}
             ${snap && snap.manim && snap.manim.rendering ? '<span class="mc-chip started">Manim Rendering</span>' : ''}
           </div>
-          <h2>Road to GPT-2 Speedrun — Mission Control</h2>
+          <h2>GPT-2 Speedrun — Mission Control</h2>
         </div>
         <div class="row">
           <button type="button" class="mc-btn" id="mc-refresh" ${state.loading ? 'disabled' : ''}>${state.loading ? 'Refreshing…' : '↻ Refresh'}</button>
@@ -1849,7 +1920,7 @@ p.add_(u, alpha=-lr)
         <div class="mc-kpi"><div class="mc-row-sb muted"><span>Foundations</span><span class="mono okc">${snap.totals.pct}%</span></div><div class="mc-big mono">${totReqP} / ${totReqT}</div><div class="muted">${totOptT ? `required · +${totOptP}/${totOptT} optional` : 'required steps'}</div><div class="mc-bar"><div style="width:${snap.totals.pct}%;background:var(--proven)"></div></div></div>
         <div class="mc-kpi"><div class="mc-row-sb muted"><span>V7 GPT</span><span class="mono ${v7ReqP >= v7ReqT ? 'okc' : 'seen'}">${v7Pct}%</span></div><div class="mc-big mono">${v7ReqP} / ${v7ReqT}</div><div class="muted">${v7Sub}</div></div>
         <div class="mc-kpi"><div class="mc-row-sb muted"><span>Colab CU Quota</span><span class="mono okc">${snap.compute && snap.compute.account && snap.compute.account.active ? snap.compute.account.active + ' active' : '0 active'}</span></div><div class="mc-big mono">${snap.compute && snap.compute.account && snap.compute.account.balance != null ? snap.compute.account.balance.toFixed(1) + ' CU' : '—'}</div><div class="muted">${snap.compute && snap.compute.summary ? snap.compute.summary.codeAlongColabCu.toFixed(3) + ' CU Code-Along · ' + snap.compute.summary.localM1Runs + ' M1 runs' : 'Click Compute & CU'}</div></div>
-        <div class="mc-kpi"><div class="mc-row-sb muted"><span>Best V7 Val</span><span class="mono okc">${bestRun ? h(bestRun.id) : '—'}</span></div><div class="mc-big mono">${bestRun ? bestRun.val.toFixed(4) : '—'}</div><div class="muted">${snap.mlWiki.counts.total} wiki pages · ${snap.siblings.sessions.length} siblings</div></div>
+        <div class="mc-kpi"><div class="mc-row-sb muted"><span>Best V7 Val</span><span class="mono okc">${bestRun ? h(bestRun.id) : '—'}</span></div><div class="mc-big mono">${bestRun ? bestRun.val.toFixed(4) : '—'}</div><div class="muted">${(snap.mlWiki && snap.mlWiki.counts && snap.mlWiki.counts.total) || 0} wiki pages · ${(snap.siblings && snap.siblings.sessions && snap.siblings.sessions.length) || 0} siblings</div></div>
       </div>`;
 
     let body = '';
@@ -1881,6 +1952,7 @@ p.add_(u, alpha=-lr)
     tabEls.forEach((b, idx) => {
       b.addEventListener('click', () => {
         state.tab = b.dataset.mcTab;
+        persistMcView(true);
         render();
         const cur = root.querySelector(`[data-mc-tab="${state.tab}"]`);
         if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -1894,6 +1966,7 @@ p.add_(u, alpha=-lr)
         if (next >= 0) {
           e.preventDefault();
           state.tab = tabEls[next].dataset.mcTab;
+          persistMcView(true);
           render();
           const cur = root.querySelector(`[data-mc-tab="${state.tab}"]`);
           if (cur) {
@@ -1939,6 +2012,8 @@ p.add_(u, alpha=-lr)
     if (gpuModeSel) {
       gpuModeSel.addEventListener('change', () => {
         state.gpuMode = gpuModeSel.value;
+        const cfg = GPU_MODES[state.gpuMode] || GPU_MODES.l4;
+        state.gpuSim.step = Math.min(state.gpuSim.step, cfg.total);
         paintGpuWatchdogDom(root);
       });
     }
@@ -1951,6 +2026,12 @@ p.add_(u, alpha=-lr)
           sim.status = 'paused';
           paintGpuWatchdogDom(root);
         } else {
+          const curCfg = GPU_MODES[state.gpuMode] || GPU_MODES.l4;
+          if (sim.watchdog <= 0 || sim.step >= curCfg.total) {
+            sim.sec = 0;
+            sim.step = 0;
+            sim.watchdog = 25 * 60;
+          }
           sim.running = true;
           sim.status = 'running';
           sim.timer = setInterval(() => {
@@ -2106,7 +2187,7 @@ p.add_(u, alpha=-lr)
           if (state.snap && r && r.decisions) state.snap.decisions = r.decisions;
           if (state.snap && r && r.drills) {
             state.snap.drills = r.drills;
-            if (r.drills.pbs) state.drillPbs = Object.assign({}, state.drillPbs, r.drills.pbs);
+            if (r.drills.pbs) state.drillPbs = mergeDrillPbs(state.drillPbs, r.drills.pbs);
           }
           flashToast(`Drill logged: ${d.id} · ${sc}/5`);
         } catch (e) {
@@ -2141,7 +2222,7 @@ p.add_(u, alpha=-lr)
       try { await navigator.clipboard.writeText(b.dataset.copyId); flashToast('Copied session ID ' + b.dataset.copyId.slice(0, 8)); }
       catch { flashToast('ID: ' + b.dataset.copyId); }
     }));
-    root.querySelectorAll('.mc-pt').forEach(pt => {
+    root.querySelectorAll('.mc-pt[data-run]').forEach(pt => {
       const show = () => {
         const ro = root.querySelector('#mc-chart-readout');
         if (!ro) return;

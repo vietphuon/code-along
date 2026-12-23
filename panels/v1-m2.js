@@ -170,18 +170,20 @@ _m2o = [_m2c, {_k: [_x.data, _x.grad] for _k, _x in _m2v.items()}]`;
 // ---------- drag a leaf up or down: its number changes by 1, and the graph follows (copied from M1_drag) ----------
 function M2_drag(P, G, leaves, Z) {
   let dr = null;
-  const svgY = e => { const m = P.svg.getScreenCTM().inverse(); return -(e.clientX * m.b + e.clientY * m.d + m.f); };
+  const svgY = e => { const ctm = P.svg.getScreenCTM(); if (!ctm) return null; const m = ctm.inverse(); return -(e.clientX * m.b + e.clientY * m.d + m.f); };
   const leafOf = e => { const g = e.target && e.target.closest && e.target.closest('[data-node]'); return g && leaves.includes(g.dataset.node) ? g.dataset.node : null; };
   leaves.forEach(k => { G.box[k].g.style.cursor = 'ns-resize'; });
   P.svg.addEventListener('pointerdown', e => {
     const k = leafOf(e); if (!k) return;
-    dr = {k, y0: svgY(e), v0: Z.leaf[k]};
+    const y0 = svgY(e); if (y0 === null) return;
+    dr = {k, y0, v0: Z.leaf[k]};
     try { P.svg.setPointerCapture(e.pointerId); } catch (x) {}
     e.preventDefault();
   });
   P.svg.addEventListener('pointermove', e => {
     if (!dr) return;
-    const v = Math.max(-9, Math.min(12, dr.v0 + Math.round((svgY(e) - dr.y0) / 0.25)));
+    const y = svgY(e); if (y === null) return;
+    const v = Math.max(-9, Math.min(12, dr.v0 + Math.round((y - dr.y0) / 0.25)));
     if (v !== Z.leaf[dr.k]) { Z.leaf[dr.k] = v; Z.dragged = true; Z.redraw(); P.say('<em>' + dr.k + '</em> = ' + M2_fmt(v) + (Z.tell ? Z.tell() : '')); }
   });
   const up = () => { dr = null; };
@@ -315,13 +317,13 @@ function M2_plot(P, parent) {
 // drag along the plot to set n (-3 to 3)
 function M2_plotDrag(P, Z, tell) {
   let on = false;
-  const pt = e => { const m = P.svg.getScreenCTM().inverse(); return [e.clientX * m.a + e.clientY * m.c + m.e, -(e.clientX * m.b + e.clientY * m.d + m.f)]; };
-  const inPlot = ([x, y]) => x >= M2_px(-3.3) && x <= M2_px(3.3) && y >= M2_py(-1.3) && y <= M2_py(1.3);
-  const set = e => { const v = Math.max(-3, Math.min(3, Math.round((pt(e)[0] - M2_PX) / M2_PSX * 20) / 20)); Z.nv = v; Z.dragged = true; Z.redraw(); P.say(tell()); };
+  const pt = e => { const ctm = P.svg.getScreenCTM(); if (!ctm) return null; const m = ctm.inverse(); return [e.clientX * m.a + e.clientY * m.c + m.e, -(e.clientX * m.b + e.clientY * m.d + m.f)]; };
+  const inPlot = p => !!p && p[0] >= M2_px(-3.3) && p[0] <= M2_px(3.3) && p[1] >= M2_py(-1.3) && p[1] <= M2_py(1.3);
+  const set = e => { const p = pt(e); if (!p) return; const v = Math.max(-3, Math.min(3, Math.round((p[0] - M2_PX) / M2_PSX * 20) / 20)); Z.nv = v; Z.dragged = true; Z.redraw(); P.say(tell()); };
   P.svg.addEventListener('pointerdown', e => { if (!inPlot(pt(e))) return; on = true; Z.hands = true; try { P.svg.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); set(e); });
   P.svg.addEventListener('pointermove', e => { if (on) set(e); });
   const up = () => { if (on) { on = false; Z.hands = false; Z.pl.still(); } }; P.svg.addEventListener('pointerup', up); P.svg.addEventListener('pointercancel', up);   // the plot lights while a hand is on it
-  P.svg.addEventListener('touchstart', e => { if (inPlot(pt(e.touches[0]))) e.preventDefault(); }, {passive: false});
+  P.svg.addEventListener('touchstart', e => { if (e.touches && e.touches[0] && inPlot(pt(e.touches[0]))) e.preventDefault(); }, {passive: false});
   M2_button(P, 'Reset n', () => { Z.nv = M2_fwd(M2_REF).n; Z.dragged = false; Z.redraw(); P.say(null); });
 }
 // the n -> tanh -> o pair beside the plot

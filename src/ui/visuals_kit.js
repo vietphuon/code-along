@@ -388,7 +388,7 @@ function manimPanel(spec) {
   const cap = el('div', 'mp-cap', beats[0] ? esc(beats[0].caption) : '');
   cap.setAttribute('aria-live', 'polite');
   const bar = el('div', 'sp-beats mp-beats');
-  let curBeat = 0, loopBeat = false, triedFallback = false, isPreview = true;
+  let curBeat = 0, loopBeat = false, triedFallback = false, needsLocalFallback = false, isPreview = true;
   let dragging = false, dragWasPlaying = false, pendingSeek = null;
   let sourceUrl = '', blobHydrated = false, blobPromise = null;
   const previewT = beats[0] ? Math.min(Math.max(0.5, beats[0].end - 0.35), beats[0].start + 2.2) : 0.5;
@@ -455,12 +455,34 @@ function manimPanel(spec) {
       vd.load();
     });
   }
+  function loadLocalFallback(targetT, shouldPlay) {
+    const B = window.__CA_BRIDGE__;
+    if (triedFallback || !B || B.mode !== 'mcp' || typeof B.manimFallbackUrl !== 'function') return false;
+    triedFallback = true;
+    needsLocalFallback = false;
+    if (targetT != null) pendingSeek = { t: targetT, play: !!shouldPlay };
+    badge.textContent = 'Manim 3b1b · loading…';
+    B.manimFallbackUrl(spec.file).then(u => {
+      if (u && u !== vd.src) {
+        sourceUrl = u;
+        blobHydrated = u.startsWith('blob:');
+        badge.textContent = 'Manim 3b1b';
+        vd.src = u;
+        vd.load();
+      } else {
+        badge.textContent = 'Manim 3b1b';
+      }
+    }).catch(() => { badge.textContent = 'Manim 3b1b'; });
+    return true;
+  }
   function seekTo(targetSec, opts) {
+    attachSource();
     const dur = getDur();
     const t = Math.min(Math.max(0, targetSec), Math.max(0, dur - 0.05));
     const shouldPlay = !!(opts && opts.play);
     isPreview = false;
     renderProgress(t, dur);
+    if (needsLocalFallback && loadLocalFallback(t, shouldPlay)) return;
     if (vd.readyState < 1) {
       pendingSeek = { t, play: shouldPlay };
       vd.preload = 'auto';
@@ -483,6 +505,16 @@ function manimPanel(spec) {
     }
   }
   function togglePlay() {
+    attachSource();
+    if (needsLocalFallback) {
+      if (hasAudio) {
+        vd.muted = getSavedMuted();
+        if (muteBtn) { muteBtn.textContent = vd.muted ? '🔇' : '🔊'; muteBtn.setAttribute('aria-pressed', String(!vd.muted)); }
+      }
+      isPreview = false;
+      loadLocalFallback(0, true);
+      return;
+    }
     if (vd.paused || vd.ended) {
       if (hasAudio) {
         vd.muted = getSavedMuted();
@@ -618,14 +650,37 @@ function manimPanel(spec) {
   vd.addEventListener('error', () => {
     const B = window.__CA_BRIDGE__;
     if (!triedFallback && B && B.mode === 'mcp' && typeof B.manimFallbackUrl === 'function') {
-      triedFallback = true;
-      B.manimFallbackUrl(spec.file).then(u => { if (u && u !== vd.src) { sourceUrl = u; blobHydrated = u.startsWith('blob:'); vd.src = u; vd.load(); } });
+      // Do NOT eagerly fetch 28-35 multi-MB base64 MP4s on page render when CDN misses;
+      // defer local MCP fallback until the user clicks Play, a Beat pill, or scrubs.
+      needsLocalFallback = true;
+      badge.textContent = 'Manim 3b1b · local';
     }
   });
 
-  const B = window.__CA_BRIDGE__;
-  const urlP = B && typeof B.manimUrl === 'function' ? B.manimUrl(spec.file) : Promise.resolve('/cdn/manim/' + encodeURIComponent(spec.file));
-  urlP.then(u => { if (u) { sourceUrl = u; blobHydrated = u.startsWith('blob:'); vd.src = u; } });
+  let srcAttached = false;
+  function attachSource() {
+    if (srcAttached) return;
+    srcAttached = true;
+    const B = window.__CA_BRIDGE__;
+    const urlP = B && typeof B.manimUrl === 'function' ? B.manimUrl(spec.file) : Promise.resolve('/cdn/manim/' + encodeURIComponent(spec.file));
+    urlP.then(u => {
+      if (!u || !box.isConnected) return;
+      sourceUrl = u;
+      blobHydrated = u.startsWith('blob:');
+      vd.src = u;
+    });
+  }
+  if (typeof IntersectionObserver === 'function') {
+    const io = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) {
+        io.disconnect();
+        attachSource();
+      }
+    }, { rootMargin: '250px 0px' });
+    io.observe(box);
+  } else {
+    attachSource();
+  }
 
   box.append(stage, rail, ctrl, cap, bar);
   return box;

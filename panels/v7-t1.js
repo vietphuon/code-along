@@ -238,7 +238,7 @@ STEPVIS['7:a1'] = n => {
     big = !!i; clearTimeout(P.timer); frame(Math.max(P.at, 2), T1_REST, 1);
     P.say(big ? 'Karpathy\'s list: <em>65 characters</em>, a space first, then marks, capitals, lower case.' : 'The toy text: <em>30 characters</em>. The checks use this.');
   });
-  P.svg.addEventListener('pointermove', e => { const h = e.target.closest && e.target.closest('[data-h]'); if (!h) return; const ch = h.dataset.h, src2 = big && P.at >= 2 ? T1_I65 : T1_CH; P.say(T1_q(ch) + ': chars[' + src2.indexOf(ch) + ']' + (big ? '' : ', ' + seen[ch] + '× in the text')); });
+  P.svg.addEventListener('pointermove', e => { const h = e.target.closest && e.target.closest('[data-h]'); if (!h) return; const ch = h.dataset.h, inBig = h.parentNode === bigG, src2 = inBig ? T1_I65 : T1_CH; P.say(T1_q(ch) + ': chars[' + src2.indexOf(ch) + ']' + (inBig ? '' : ', ' + seen[ch] + '× in the text')); });
   T1_watch(P, () => pl.rest());
   P.press(0); frame(0, T1_REST, 1);
   LIVE_UPD.push(() => pl.rest());

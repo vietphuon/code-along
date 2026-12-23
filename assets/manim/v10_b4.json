@@ -1,132 +1,60 @@
 {
   "step": "10:b4",
-  "title": "Sparse Value Embeddings & Long-Short Alternating Windows",
-  "duration": 137.95,
+  "title": "BOS-aligned best-fit packing & padding",
+  "duration": 45.9,
   "width": 1280,
   "height": 720,
   "fps": 60,
   "beats": [
     {
       "index": 1,
-      "id": "ch1_dense",
-      "title": "12-Layer Dense Baseline",
-      "caption": "All 12 layers pay for U-Net VE tables and full 1024-token windows.",
+      "id": "b4_ch1",
+      "title": "Best-Fit Bin Packing",
+      "caption": "Pick largest conversation from 100-item buffer.",
       "start": 0.0,
-      "end": 31.3167
+      "end": 20.9333
     },
     {
       "index": 2,
-      "id": "ch2_sparse_ve",
-      "title": "Sparse Outer 3+3 VE",
-      "caption": "ve_map = [0, 1, 2, None, ..., None, 0, 1, 2] halves VE memory.",
-      "start": 31.3167,
-      "end": 66.2667
-    },
-    {
-      "index": 3,
-      "id": "ch3_windows",
-      "title": "Middle Drop & Alternating Windows",
-      "caption": "Drop layer 6 attention (W=0); alternate 512/1024; final layer always 1024.",
-      "start": 66.2667,
-      "end": 102.8167
-    },
-    {
-      "index": 4,
-      "id": "ch4_savings",
-      "title": "Compute Savings & Records",
-      "caption": "50% fewer VE tables + 29% fewer attention FLOPs push under 3 minutes.",
-      "start": 102.8167,
-      "end": 137.95
+      "id": "b4_ch2",
+      "title": "BOS Tail Padding & T+1 Shift",
+      "caption": "Zero crop; remainder padded with BOS & mask=0.",
+      "start": 20.9333,
+      "end": 45.9
     }
   ],
   "microbeats": [
     {
       "index": 1,
-      "id": "b4_1a_12layers",
+      "id": "b4_1a_buf",
       "start": 0.0,
-      "end": 10.2,
-      "target": 10.21
+      "end": 9.3167,
+      "target": 9.33
     },
     {
       "index": 2,
-      "id": "b4_1b_dense_ve",
-      "start": 10.2,
-      "end": 19.7333,
-      "target": 9.53
+      "id": "b4_1b_fit",
+      "start": 9.3167,
+      "end": 20.9333,
+      "target": 11.62
     },
     {
       "index": 3,
-      "id": "b4_1c_dense_win",
-      "start": 19.7333,
-      "end": 31.3167,
-      "target": 11.59
+      "id": "b4_2a_pad",
+      "start": 20.9333,
+      "end": 33.8,
+      "target": 12.86
     },
     {
       "index": 4,
-      "id": "b4_2a_prune_ve",
-      "start": 31.3167,
-      "end": 43.7833,
-      "target": 12.46
-    },
-    {
-      "index": 5,
-      "id": "b4_2b_outer_map",
-      "start": 43.7833,
-      "end": 55.7167,
-      "target": 11.94
-    },
-    {
-      "index": 6,
-      "id": "b4_2c_save_ve",
-      "start": 55.7167,
-      "end": 66.2667,
-      "target": 10.55
-    },
-    {
-      "index": 7,
-      "id": "b4_3a_drop_mid",
-      "start": 66.2667,
-      "end": 78.5167,
-      "target": 12.25
-    },
-    {
-      "index": 8,
-      "id": "b4_3b_alternate",
-      "start": 78.5167,
-      "end": 90.5167,
-      "target": 12.0
-    },
-    {
-      "index": 9,
-      "id": "b4_3c_final_long",
-      "start": 90.5167,
-      "end": 102.8167,
-      "target": 12.3
-    },
-    {
-      "index": 10,
-      "id": "b4_4a_plan",
-      "start": 102.8167,
-      "end": 113.75,
-      "target": 10.92
-    },
-    {
-      "index": 11,
-      "id": "b4_4b_flops",
-      "start": 113.75,
-      "end": 125.3333,
-      "target": 11.59
-    },
-    {
-      "index": 12,
-      "id": "b4_4c_record",
-      "start": 125.3333,
-      "end": 137.95,
-      "target": 12.11
+      "id": "b4_2b_cap",
+      "start": 33.8,
+      "end": 45.9,
+      "target": 11.6
     }
   ],
   "video": "v10_b4.mp4",
-  "bytes": 4425263,
+  "bytes": 1194129,
   "audio": true,
   "ttsEngine": "gemini"
 }

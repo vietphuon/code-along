@@ -1,0 +1,132 @@
+{
+  "step": "13:e5",
+  "title": "Canonical BPE Validation Masking",
+  "duration": 152.2333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_bpe_canonical",
+      "title": "Token Pairs That BPE Can Never Emit",
+      "caption": "BPE always merges (a, b) into ab, so mass on impossible continuations is pure waste.",
+      "start": 0.0,
+      "end": 40.6
+    },
+    {
+      "index": 2,
+      "id": "ch2_canonical_matrix",
+      "title": "Building the V-by-V Non-Canonical Matrix",
+      "caption": "Re-encoding every concatenated pair bytes[p] + bytes[c] flags all 7 impossible transitions.",
+      "start": 40.6,
+      "end": 84.0167
+    },
+    {
+      "index": 3,
+      "id": "ch3_mask_renorm",
+      "title": "Masking Logits to Negative Infinity",
+      "caption": "Gathering row non_canonical[prev], filling with -inf, and renormalizing softmax.",
+      "start": 84.0167,
+      "end": 116.3333
+    },
+    {
+      "index": 4,
+      "id": "ch4_ablation_impact",
+      "title": "Zero-Retraining Ablation and Record #91",
+      "caption": "Nine lines prune 10.9% illegal transitions, lower CE strictly, and drop wallclock to 1.126m.",
+      "start": 116.3333,
+      "end": 152.2333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "e5_1a_illegal",
+      "start": 0.0,
+      "end": 12.65,
+      "target": 12.65
+    },
+    {
+      "index": 2,
+      "id": "e5_1b_waste",
+      "start": 12.65,
+      "end": 26.9667,
+      "target": 14.32
+    },
+    {
+      "index": 3,
+      "id": "e5_1c_valid",
+      "start": 26.9667,
+      "end": 40.6,
+      "target": 13.63
+    },
+    {
+      "index": 4,
+      "id": "e5_2a_vocab",
+      "start": 40.6,
+      "end": 56.6667,
+      "target": 16.07
+    },
+    {
+      "index": 5,
+      "id": "e5_2b_test",
+      "start": 56.6667,
+      "end": 69.2167,
+      "target": 12.55
+    },
+    {
+      "index": 6,
+      "id": "e5_2c_grid",
+      "start": 69.2167,
+      "end": 84.0167,
+      "target": 14.8
+    },
+    {
+      "index": 7,
+      "id": "e5_3a_gather",
+      "start": 84.0167,
+      "end": 94.2,
+      "target": 10.19
+    },
+    {
+      "index": 8,
+      "id": "e5_3b_fill",
+      "start": 94.2,
+      "end": 103.6,
+      "target": 9.39
+    },
+    {
+      "index": 9,
+      "id": "e5_3c_renorm",
+      "start": 103.6,
+      "end": 116.3333,
+      "target": 12.74
+    },
+    {
+      "index": 10,
+      "id": "e5_4a_code",
+      "start": 116.3333,
+      "end": 126.65,
+      "target": 10.31
+    },
+    {
+      "index": 11,
+      "id": "e5_4b_ablation",
+      "start": 126.65,
+      "end": 138.4833,
+      "target": 11.84
+    },
+    {
+      "index": 12,
+      "id": "e5_4c_impact",
+      "start": 138.4833,
+      "end": 152.2333,
+      "target": 13.35
+    }
+  ],
+  "video": "v13_e5.mp4",
+  "bytes": 5132445,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

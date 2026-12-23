@@ -1,0 +1,103 @@
+{
+  "step": "11:b2",
+  "title": "Group-relative advantage: r - mu vs z-score",
+  "duration": 98.2667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_group_center",
+      "title": "Centering Without a Critic",
+      "caption": "Group mean mu serves as an unbiased baseline: A_i = r_i - mu.",
+      "start": 0.0,
+      "end": 32.75
+    },
+    {
+      "index": 2,
+      "id": "ch2_no_sigma",
+      "title": "Why NanoChat Drops Sigma Division",
+      "caption": "Dividing by tiny std sigma amplifies outlier noise on near-constant groups.",
+      "start": 32.75,
+      "end": 67.8667
+    },
+    {
+      "index": 3,
+      "id": "ch3_zero_reward",
+      "title": "The Zero-Reward Problem",
+      "caption": "When all G rollouts tie (all 0 or all 1), advantage and gradient vanish.",
+      "start": 67.8667,
+      "end": 98.2667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d2_1a_rewards",
+      "start": 0.0,
+      "end": 10.95,
+      "target": 10.95
+    },
+    {
+      "index": 2,
+      "id": "d2_1b_mean",
+      "start": 10.95,
+      "end": 20.8667,
+      "target": 9.93
+    },
+    {
+      "index": 3,
+      "id": "d2_1c_center",
+      "start": 20.8667,
+      "end": 32.75,
+      "target": 11.87
+    },
+    {
+      "index": 4,
+      "id": "d2_2a_skewed",
+      "start": 32.75,
+      "end": 43.4667,
+      "target": 10.72
+    },
+    {
+      "index": 5,
+      "id": "d2_2b_zscore",
+      "start": 43.4667,
+      "end": 56.35,
+      "target": 12.88
+    },
+    {
+      "index": 6,
+      "id": "d2_2c_keep",
+      "start": 56.35,
+      "end": 67.8667,
+      "target": 11.52
+    },
+    {
+      "index": 7,
+      "id": "d2_3a_allzero",
+      "start": 67.8667,
+      "end": 78.1167,
+      "target": 10.26
+    },
+    {
+      "index": 8,
+      "id": "d2_3b_allone",
+      "start": 78.1167,
+      "end": 88.0,
+      "target": 9.87
+    },
+    {
+      "index": 9,
+      "id": "d2_3c_takeaway",
+      "start": 88.0,
+      "end": 98.2667,
+      "target": 9.77
+    }
+  ],
+  "video": "v11_b2.mp4",
+  "bytes": 2699306,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

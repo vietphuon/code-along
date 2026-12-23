@@ -1,6 +1,10 @@
 const OB = f => 'obsidian://open?vault=ml-wiki&file=' + encodeURIComponent(f);
-const CHBYN = {}; CHAPTERS.forEach(c => { CHBYN[c.n] = c; });
-const BYN = {}; VIDEOS.forEach(v => { BYN[v.n] = v; });
+const CHBYN = Object.create(null); CHAPTERS.forEach(c => { CHBYN[c.n] = c; });
+const BYN = Object.create(null); VIDEOS.forEach(v => { BYN[v.n] = v; });
+function resolveChapter(n) {
+  const num = typeof n === 'number' ? n : (typeof n === 'string' && /^\d+$/.test(n.trim()) ? Number(n.trim()) : NaN);
+  return Number.isInteger(num) && CHBYN[num] ? CHBYN[num] : null;
+}
 window.__CA_CHAPTER_LOADED__ = window.__CA_CHAPTER_LOADED__ || {};
 window.__CA_REGISTER_CHAPTER__ = (n, v) => { BYN[n] = v; window.__CA_CHAPTER_LOADED__[n] = true; };
 const ST = {};    // per video: {code, local, hint}, saved to db codealong/code (video 1) or codealong/code-NN
@@ -15,15 +19,20 @@ let COLAB_USAGE_PROMISE = null;
 function formatColabUsage(u) {
   if (!u) return 'Checking Colab balance…';
   if (!u.available) return 'Colab unavailable: ' + (u.error || 'check colab CLI');
-  const bal = u.balance != null ? u.balance.toFixed(2) + ' units' : 'balance ?';
-  const mtd = u.ledger && u.ledger.mtd_runs ? ' · ' + Number(u.ledger.mtd_cu_spent || 0).toFixed(2) + ' CU MTD (' + u.ledger.mtd_runs + 'r)' : '';
+  const balNum = ablNum(u.balance);
+  const bal = balNum !== null ? balNum.toFixed(2) + ' units' : 'balance ?';
+  const mtdCu = u.ledger ? ablNum(u.ledger.mtd_cu_spent) : null;
+  const mtd = u.ledger && u.ledger.mtd_runs ? ' · ' + (mtdCu !== null ? mtdCu : 0).toFixed(2) + ' CU MTD (' + u.ledger.mtd_runs + 'r)' : '';
   const act = u.active != null ? u.active + ' active VM' + (u.active === 1 ? '' : 's') : 'active ?';
-  const cap = u.max_secs ? Math.round(u.max_secs / 60) + 'm default' : '30m default';
+  const capNum = ablNum(u.max_secs);
+  const cap = capNum && capNum > 0 ? Math.round(capNum / 60) + 'm default' : '30m default';
   return bal + mtd + ' · ' + act + ' · ' + cap + ' · auto-kill';
 }
 function formatCuSpent(cu) {
-  if (!cu || cu.cu_spent == null) return '';
-  return cu.cu_measured ? ('−' + Number(cu.cu_spent).toFixed(2) + ' CU') : ('~' + Number(cu.cu_spent).toFixed(3) + ' CU est');
+  if (!cu) return '';
+  const n = ablNum(cu.cu_spent);
+  if (n === null) return '';
+  return cu.cu_measured ? ('−' + n.toFixed(2) + ' CU') : ('~' + n.toFixed(3) + ' CU est');
 }
 function paintColabBadges() {
   const txt = formatColabUsage(COLAB_USAGE);
@@ -49,6 +58,7 @@ function refreshColabUsage(force) {
 let V = null, activeVideo = 0, db = null;
 let dbState = 'wait';   // 'wait' until local bridge answers, then 'on' or 'off'
 const LOAD = {};        // per video: 'busy', 'ok' or 'failed'. Only 'ok' may save: a save replaces the whole record.
+const LOAD_ERR = {};    // per video: concise last load failure reason for diagnostics
 const locked = n => dbState === 'wait' || (dbState === 'on' && LOAD[n] !== 'ok');
 // the boxes stay off until the saved code is in them, and a bar at the bottom says why
 function showLoad(n) {
@@ -60,7 +70,8 @@ function showLoad(n) {
   if (!bar) { bar = el('div', 'fb'); bar.id = 'loadbar'; bar.setAttribute('role', 'status'); document.body.appendChild(bar); }
   bar.innerHTML = ''; bar.hidden = !off && dbState !== 'off'; bar.className = 'fb ' + (failed || dbState === 'off' ? 'no' : 'dk');
   if (failed) {
-    bar.append(el('b', null, 'Your saved code did not load'), el('span', null, 'The boxes show the starter code and are locked. Your saved code is not changed.'));
+    const why = LOAD_ERR[n] ? ' (' + esc(LOAD_ERR[n]) + ')' : '';
+    bar.append(el('b', null, 'Your saved code did not load'), el('span', null, 'The boxes show the starter code and are locked. Your saved code is not changed.' + why));
     const again = el('button', null, 'Try again'); again.type = 'button'; again.addEventListener('click', () => loadShow(n)); bar.appendChild(again);
   } else if (dbState === 'off') bar.append(el('b', null, 'Saving is not available here'), el('span', null, 'The boxes do not show your saved code, and new code is not saved. Reload the page, or copy your code into chat.'));
   else if (off) bar.append(el('span', null, 'Loading your saved code…'));
@@ -68,7 +79,8 @@ function showLoad(n) {
 }
 
 function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
-function esc(s) { return String(s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]); }
+function fmtTime(ts) { if (!ts) return ''; const d = new Date(ts); return isNaN(d.getTime()) ? '' : d.toLocaleString(); }
 function docs(n) { const x = n === 1 ? '' : '-' + String(n).padStart(2, '0'); return {code: 'codealong/code' + x, grade: 'codealong/grade' + x, results: 'codealong/results' + x, runs: 'codealong/runs' + x}; }
 function st(n) { return ST[n] || (ST[n] = {code: {}, local: {}, hint: {}}); }
 function phrase(n) { return 'Video ' + n + ' done'; }
@@ -76,29 +88,31 @@ function current(n, s) { const c = st(n).code[s.id]; return c != null ? c : s.bo
 
 // Typing code on a phone: the iPhone keyboard has no Tab key, and Smart Punctuation turns ' and " into curly quotes
 function put(ta, s) { const a = ta.selectionStart, b = ta.selectionEnd; ta.value = ta.value.slice(0, a) + s + ta.value.slice(b); ta.selectionStart = ta.selectionEnd = a + s.length; }
-function dedent(ta) { const a = ta.selectionStart, ls = ta.value.lastIndexOf('\n', a - 1) + 1, n = ta.value.slice(ls, ls + 4).match(/^ */)[0].length; ta.value = ta.value.slice(0, ls) + ta.value.slice(ls + n); ta.selectionStart = ta.selectionEnd = Math.max(ls, a - n); }
-function newline(ta) { const a = ta.selectionStart, line = ta.value.slice(ta.value.lastIndexOf('\n', a - 1) + 1, a); put(ta, '\n' + line.match(/^ */)[0] + (/:\s*$/.test(line) ? '    ' : '')); }
-function straightQuotes(ta) { if (!/[\u2018\u2019\u201C\u201D]/.test(ta.value)) return; const a = ta.selectionStart, b = ta.selectionEnd; ta.value = ta.value.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"'); ta.setSelectionRange(a, b); }
-function plain(s) { return s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\u2014/g, '--').replace(/\u2026/g, '...'); }
+function dedent(ta) { const a = ta.selectionStart, ls = a > 0 ? ta.value.lastIndexOf('\n', a - 1) + 1 : 0, n = ta.value.slice(ls, ls + 4).match(/^ */)[0].length; ta.value = ta.value.slice(0, ls) + ta.value.slice(ls + n); ta.selectionStart = ta.selectionEnd = Math.max(ls, a - n); }
+function newline(ta) { const a = ta.selectionStart, ls = a > 0 ? ta.value.lastIndexOf('\n', a - 1) + 1 : 0, line = ta.value.slice(ls, a); put(ta, '\n' + line.match(/^ */)[0] + (/:\s*$/.test(line) ? '    ' : '')); }
+function straightQuotes(ta) { if (!/[\u2018\u2019\u201C\u201D]/.test(ta.value)) return; const a = ta.selectionStart, b = ta.selectionEnd; ta.value = ta.value.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"'); if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(a, b); else { ta.selectionStart = a; ta.selectionEnd = b; } }
+function plain(s) { return String(s == null ? '' : s).replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\u2014/g, '--').replace(/\u2026/g, '...'); }
 
 // All 175 steps run on the local Mac Python/PyTorch backend via __CA_BRIDGE__.runStep (zero Brython/CDN).
 
 function showChecks(box, checks) {
-  const n = checks.filter(c => c[1]).length;
+  const list = Array.isArray(checks) ? checks.filter(c => Array.isArray(c)) : [];
+  const n = list.filter(c => c[1]).length;
   const ul = el('ul', 'checks');
-  checks.forEach(c => { ul.appendChild(el('li', c[1] ? 'ok' : 'no', '<span class="m">' + (c[1] ? 'pass' : 'fail') + '</span><span>' + esc(c[0]) + (c[2] ? '<span class="err">' + esc(c[2]) + '</span>' : '') + '</span>')); });
-  box.appendChild(el('b', null, n + ' of ' + checks.length + ' checks pass'));
+  list.forEach(c => { ul.appendChild(el('li', c[1] ? 'ok' : 'no', '<span class="m">' + (c[1] ? 'pass' : 'fail') + '</span><span>' + esc(c[0]) + (c[2] ? '<span class="err">' + esc(c[2]) + '</span>' : '') + '</span>')); });
+  box.appendChild(el('b', null, n + ' of ' + list.length + ' checks pass'));
   box.appendChild(ul);
   return n;
 }
 const RUNG = ['Hint 1 of 3', 'Hint 2 of 3', 'Hint 3 of 3: the answer'];
 function showHints(card, s, k) {
+  const rung = Math.max(0, Math.min(3, Math.floor(Number(k) || 0)));
   const box = card.querySelector('.hints'); box.innerHTML = '';
-  if (k >= 1) box.appendChild(el('div', 'rung', '<span class="label">Hint 1 · clue</span><span>' + s.hint + '</span>'));
-  if (k >= 2) { const r = el('div', 'rung', '<span class="label">Hint 2 · the lines with gaps</span>'); r.appendChild(el('pre', 'ref', esc(s.holes))); box.appendChild(r); }
-  if (k >= 3) { const r = el('div', 'rung', '<span class="label">Hint 3 · the answer (type it in the box yourself)</span>'); r.appendChild(el('pre', 'ref', esc(s.answer))); box.appendChild(r); }
+  if (rung >= 1) box.appendChild(el('div', 'rung', '<span class="label">Hint 1 · clue</span><span>' + (s.hint || '') + '</span>'));
+  if (rung >= 2) { const r = el('div', 'rung', '<span class="label">Hint 2 · the lines with gaps</span>'); r.appendChild(el('pre', 'ref', esc(s.holes || ''))); box.appendChild(r); }
+  if (rung >= 3) { const r = el('div', 'rung', '<span class="label">Hint 3 · the answer (type it in the box yourself)</span>'); r.appendChild(el('pre', 'ref', esc(s.answer || ''))); box.appendChild(r); }
   const b = card.querySelector('.hintbtn');
-  b.textContent = k < 3 ? RUNG[k] : 'All hints shown'; b.disabled = k >= 3;
+  if (b) { b.textContent = rung < 3 ? RUNG[rung] : 'All hints shown'; b.disabled = rung >= 3; }
 }
 // Saved check result for any step (PyTorch or pure Python), from db codealong/results[-NN]
 function macResult(n, s) { const r = RES[n]; return r && r.steps && r.steps[s.id]; }
@@ -122,12 +136,13 @@ function showSavedFallback(box, n, s) {
   const pass = okLoc ? loc.pass : gstep.pass, total = okLoc ? loc.total : gstep.total;
   const at = (okLoc && loc.at) || (GRADE[n] && GRADE[n].at);
   const fb = el('div', 'fb ok');
-  if (at) fb.appendChild(el('span', 'label', 'Saved check · ' + new Date(at).toLocaleString()));
+  const atTxt = fmtTime(at);
+  if (atTxt) fb.appendChild(el('span', 'label', 'Saved check · ' + esc(atTxt)));
   fb.appendChild(el('b', null, pass + ' of ' + total + ' checks pass'));
   box.appendChild(fb);
 }
 function parseAblations(out) {
-  if (!out) return {ablations: [], cleanOut: ''};
+  if (out == null || out === '') return {ablations: [], cleanOut: ''};
   const lines = String(out).split(/\r?\n/);
   const ablations = [];
   const kept = [];
@@ -151,23 +166,35 @@ function parseAblations(out) {
   const cleanOut = stripped ? kept.join('\n').replace(/^\n+|\n+$/g, '') : String(out);
   return {ablations, cleanOut};
 }
+function ablNum(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  if (typeof v === 'string' && v.trim() !== '') {
+    const n = Number(v);
+    return isFinite(n) ? n : null;
+  }
+  return null;
+}
 function ablFmtNum(v) {
-  if (typeof v !== 'number' || !isFinite(v)) return v == null ? '—' : String(v);
-  const av = Math.abs(v);
-  if (av === 0) return '0';
-  if (av < 0.001 || av >= 1e6) return v.toExponential(1);
-  if (av >= 100) return Number(v.toFixed(1)).toString();
-  if (av >= 1) return Number(v.toFixed(2)).toString();
-  return Number(v.toFixed(3)).toString();
+  if (typeof v === 'number') {
+    if (!isFinite(v)) return Number.isNaN(v) ? '—' : (v > 0 ? '∞' : '-∞');
+    const av = Math.abs(v);
+    if (av === 0) return '0';
+    if (av < 0.001 || av >= 1e6) return v.toExponential(1);
+    if (av >= 100) return Number(v.toFixed(1)).toString();
+    if (av >= 1) return Number(v.toFixed(2)).toString();
+    return Number(v.toFixed(3)).toString();
+  }
+  if (v == null || v === '') return '—';
+  return String(v);
 }
 function ablFmtVal(v, unit) {
   const s = ablFmtNum(v);
-  if (!unit) return s;
+  if (!unit || s === '—') return s;
   return (unit === '%' || unit === 'x' || unit === '×') ? (s + unit) : (s + ' ' + unit);
 }
 function ablDelta(m) {
-  const b = Number(m.broken), f = Number(m.fixed);
-  const finite = isFinite(b) && isFinite(f);
+  const b = ablNum(m.broken), f = ablNum(m.fixed);
+  const finite = b !== null && f !== null;
   const better = m.better === 'high' ? 'high' : m.better === 'note' ? 'note' : 'low';
   let text = typeof m.delta === 'string' && m.delta.trim() ? m.delta.trim() : '';
   if (!text && finite && b !== f) {
@@ -178,14 +205,15 @@ function ablDelta(m) {
       if (better === 'low') {
         if (f < b) {
           const r = b / f;
-          text = r >= 1.5 ? (r.toFixed(2) + 'x lower') : ('-' + Math.round((1 - f / b) * 100) + '%');
+          text = !isFinite(r) ? ('-' + ablFmtVal(b - f, m.unit)) : (r >= 1.5 ? ((r >= 1e4 ? ablFmtNum(r) : r.toFixed(2)) + 'x lower') : ('-' + Math.round((1 - f / b) * 100) + '%'));
         } else {
-          text = '+' + Math.round((f / b - 1) * 100) + '%';
+          const pct = Math.round((f / b - 1) * 100);
+          text = isFinite(pct) ? ('+' + pct + '%') : ('+' + ablFmtVal(f - b, m.unit));
         }
       } else {
         if (f > b) {
           const r = f / b;
-          text = r >= 1.5 ? (r.toFixed(2) + 'x higher') : ('+' + Math.round((f / b - 1) * 100) + '%');
+          text = !isFinite(r) ? ('+' + ablFmtVal(f - b, m.unit)) : (r >= 1.5 ? ((r >= 1e4 ? ablFmtNum(r) : r.toFixed(2)) + 'x higher') : ('+' + Math.round((f / b - 1) * 100) + '%'));
         } else {
           text = '-' + Math.round((1 - f / b) * 100) + '%';
         }
@@ -206,8 +234,8 @@ function renderAblationMetrics(metrics) {
   const items = [];
   for (const m of metrics) {
     if (!m || typeof m !== 'object') continue;
-    const b = Number(m.broken), f = Number(m.fixed);
-    const hasB = m.broken != null && isFinite(b), hasF = m.fixed != null && isFinite(f);
+    const b = ablNum(m.broken), f = ablNum(m.fixed);
+    const hasB = b !== null, hasF = f !== null;
     if (!hasB && !hasF) continue;
     const maxV = Math.max(hasB ? Math.abs(b) : 0, hasF ? Math.abs(f) : 0, 1e-12);
     const bPct = hasB ? Math.max(3, Math.min(100, (Math.abs(b) / maxV) * 100)) : 0;
@@ -246,9 +274,9 @@ function renderAblationCurves(curves) {
     if (!sr || typeof sr !== 'object' || !Array.isArray(sr.y)) continue;
     const pts = [];
     for (let i = 0; i < sr.y.length; i++) {
-      const xv = xRaw && i < xRaw.length ? Number(xRaw[i]) : i;
-      const yv = Number(sr.y[i]);
-      if (isFinite(xv) && isFinite(yv)) {
+      const xv = xRaw && i < xRaw.length ? ablNum(xRaw[i]) : i;
+      const yv = ablNum(sr.y[i]);
+      if (xv !== null && yv !== null) {
         pts.push([xv, yv]);
         if (xv < minX) minX = xv;
         if (xv > maxX) maxX = xv;
@@ -280,8 +308,9 @@ function renderAblationCurves(curves) {
     parts.push('<text x="' + (L - 5) + '" y="' + (Number(yp) + 3.2).toFixed(1) + '" text-anchor="end" fill="var(--muted)" font-size="9.5" font-family="var(--mono)">' + esc(ablFmtNum(yv)) + '</text>');
   }
   parts.push('<line x1="' + L + '" y1="' + T + '" x2="' + L + '" y2="' + (H - B) + '" stroke="var(--line)" stroke-width="1"/>');
-  const xTicks = xRaw && xRaw.length >= 2 && xRaw.length <= 6
-    ? xRaw.map(Number).filter(isFinite)
+  const validX = xRaw ? xRaw.map(ablNum).filter(v => v !== null && v >= minX && v <= maxX) : [];
+  const xTicks = validX.length >= 2 && validX.length <= 6
+    ? validX
     : [minX, minX + xSpan / 2, maxX];
   xTicks.forEach(xv => {
     const xp = sx(xv).toFixed(1);
@@ -326,13 +355,13 @@ function renderAblationHeatmap(hm) {
   const rows = hm.values.filter(r => Array.isArray(r) && r.length > 0);
   if (!rows.length) return '';
   const nRows = rows.length;
-  const nCols = Math.max(...rows.map(r => r.length));
+  const nCols = rows.reduce((m, r) => Math.max(m, r.length), 0);
   if (!nCols) return '';
   let minV = Infinity, maxV = -Infinity;
   for (let r = 0; r < nRows; r++) {
     for (let c = 0; c < rows[r].length; c++) {
-      const v = Number(rows[r][c]);
-      if (isFinite(v)) { if (v < minV) minV = v; if (v > maxV) maxV = v; }
+      const v = ablNum(rows[r][c]);
+      if (v !== null) { if (v < minV) minV = v; if (v > maxV) maxV = v; }
     }
   }
   if (!isFinite(minV)) return '';
@@ -359,9 +388,8 @@ function renderAblationHeatmap(hm) {
     const ry = colH + r * cell;
     parts.push('<text x="' + (rowW - 6).toFixed(1) + '" y="' + (ry + cell / 2 + 3.5).toFixed(1) + '" text-anchor="end" fill="var(--muted)" font-size="10" font-family="var(--mono)">' + esc(lbl) + '</text>');
     for (let c = 0; c < nCols; c++) {
-      const raw = rows[r][c];
-      const v = Number(raw);
-      const ok = raw != null && isFinite(v);
+      const v = ablNum(rows[r][c]);
+      const ok = v !== null;
       const t = ok ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : 0;
       const op = (0.06 + t * 0.86).toFixed(2);
       const rx = (rowW + c * cell).toFixed(1);
@@ -400,23 +428,24 @@ function showAblationAndDebug(box, out, names) {
     box.appendChild(el('span', 'label', 'Output'));
     box.appendChild(el('pre', 'printed', esc(cleanOut)));
   }
-  if (names && names.length) {
+  if (Array.isArray(names) && names.length) {
     box.appendChild(el('span', 'label', 'Names your code set'));
     const ul = el('ul', 'names');
-    names.forEach(x => ul.appendChild(el('li', null, '<code>' + esc(x[0]) + '</code><span>' + esc(x[1]) + '</span>')));
+    names.forEach(x => { if (Array.isArray(x)) ul.appendChild(el('li', null, '<code>' + esc(x[0]) + '</code><span>' + esc(x[1]) + '</span>')); });
     box.appendChild(ul);
   }
 }
 window.showAblationAndDebug = showAblationAndDebug;
 window.showDebug = showAblationAndDebug;
 function showMac(card, n, s) {
-  const box = card.querySelector('.mac'); box.innerHTML = '';
+  const box = card.querySelector('.mac'); if (!box) return; box.innerHTML = '';
   const r = macResult(n, s);
   if (!r) { showSavedFallback(box, n, s); return; }
   const fb = el('div', 'fb');
-  fb.appendChild(el('span', 'label', 'Mac check · ' + new Date(r.at || RES[n].at).toLocaleString()));
+  const t = fmtTime(r.at || (RES[n] && RES[n].at));
+  fb.appendChild(el('span', 'label', t ? 'Mac check · ' + esc(t) : 'Mac check'));
   if (r.error) { fb.className = 'fb no'; fb.appendChild(el('b', null, 'Your code did not run on the Mac')); fb.appendChild(el('pre', 'trace', esc(r.error))); }
-  else { const k = showChecks(fb, r.checks); fb.className = 'fb ' + (k > 0 && k === r.checks.length ? 'ok' : 'no'); }
+  else { const checks = Array.isArray(r.checks) ? r.checks : []; const k = showChecks(fb, checks); fb.className = 'fb ' + (k > 0 && k === checks.length ? 'ok' : 'no'); }
   showAblationAndDebug(fb, r.out, r.names);
   if (r.code !== current(n, s)) fb.appendChild(el('span', 'muted', 'You changed the code after this check. Click Run checks to check it again.'));
   box.appendChild(fb);
@@ -427,9 +456,10 @@ function showLocal(card, n, s) {
   const r = macResult(n, s);
   if (!r) { showSavedFallback(box, n, s); return; }
   const fb = el('div', 'fb');
-  fb.appendChild(el('span', 'label', 'Saved check · ' + new Date(r.at || RES[n].at).toLocaleString()));
+  const t = fmtTime(r.at || (RES[n] && RES[n].at));
+  fb.appendChild(el('span', 'label', t ? 'Saved check · ' + esc(t) : 'Saved check'));
   if (r.error) { fb.className = 'fb no'; fb.appendChild(el('b', null, 'Your code did not run')); fb.appendChild(el('pre', 'trace', esc(r.error))); }
-  else { const k = showChecks(fb, r.checks); fb.className = 'fb ' + (k > 0 && k === r.checks.length ? 'ok' : 'no'); }
+  else { const checks = Array.isArray(r.checks) ? r.checks : []; const k = showChecks(fb, checks); fb.className = 'fb ' + (k > 0 && k === checks.length ? 'ok' : 'no'); }
   showAblationAndDebug(fb, r.out, r.names);
   if (r.code !== current(n, s)) fb.appendChild(el('span', 'muted', 'You changed the code after this check. Click Run checks to check it again.'));
   box.appendChild(fb);
@@ -482,9 +512,10 @@ function renderLossSvg(v, s, liveTicks) {
     return {svg: '<div class="muted" style="font-size:12px;padding:12px 4px">Run training to plot your live loss curve, or enable M1 reference curves above.</div>', legend: ''};
   }
   let maxX = 1, minY = Infinity, maxY = -Infinity;
-  series.forEach(sr => sr.pts.forEach(([x, y]) => {
-    if (x > maxX) maxX = x;
-    if (y != null && isFinite(y)) { if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  series.forEach(sr => sr.pts.forEach(p => {
+    const x = ablNum(p[0]), y = ablNum(p[1]);
+    if (x !== null && x > maxX) maxX = x;
+    if (x !== null && y !== null) { if (y < minY) minY = y; if (y > maxY) maxY = y; }
   }));
   if (!isFinite(minY)) { minY = 1.5; maxY = 4.5; }
   const yPad = Math.max(0.15, (maxY - minY) * 0.12);
@@ -508,7 +539,7 @@ function renderLossSvg(v, s, liveTicks) {
   });
   const paths = [];
   series.forEach(sr => {
-    const valid = sr.pts.filter(p => p[1] != null && isFinite(p[1]));
+    const valid = sr.pts.map(p => [ablNum(p[0]), ablNum(p[1])]).filter(p => p[0] !== null && p[1] !== null);
     if (!valid.length) return;
     const ptsAttr = valid.map(([x, y]) => sx(x).toFixed(1) + ',' + sy(y).toFixed(1)).join(' ');
     const sw = sr.cur ? '2.8' : sr.dashed ? '1.6' : '2.1';
@@ -519,7 +550,7 @@ function renderLossSvg(v, s, liveTicks) {
   });
   const svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Validation loss comparison">' + grid.join('') + paths.join('') + '</svg>';
   const legend = series.map(sr => {
-    const valid = sr.pts.filter(p => p[1] != null && isFinite(p[1]));
+    const valid = sr.pts.map(p => [ablNum(p[0]), ablNum(p[1])]).filter(p => p[0] !== null && p[1] !== null);
     const last = valid.length ? valid[valid.length - 1][1].toFixed(2) : '—';
     const cls = sr.dashed ? 'trswatch dash' : 'trswatch';
     return '<span><i class="' + cls + '" style="background:' + sr.color + ';color:' + sr.color + '"></i>' + esc(sr.label) + ' ' + last + '</span>';
@@ -580,13 +611,14 @@ function renderGrade(n, g) {
     ? 'Grade: ' + reqPassed + ' of ' + reqSteps.length + ' required steps pass (' + optPassed + ' of ' + optSteps.length + ' optional supplements)'
     : 'Grade: ' + reqPassed + ' of ' + reqSteps.length + ' steps pass';
   box.appendChild(el('b', null, titleTxt));
-  box.appendChild(el('span', 'muted', 'Submitted ' + new Date(g.at).toLocaleString()));
+  const gt = fmtTime(g.at);
+  if (gt) box.appendChild(el('span', 'muted', 'Submitted ' + esc(gt)));
   const tb = el('tbody');
   v.steps.forEach(s => {
     const x = rows[s.id];
     const tr = el('tr');
-    const td = el('td'); const jump = el('button', 'link', s.id.toUpperCase() + ' · ' + esc(s.title)); jump.type = 'button';
-    jump.addEventListener('click', () => document.getElementById('card-' + s.id).scrollIntoView({block: 'start'}));
+    const td = el('td'); const jump = el('button', 'link', esc(s.id.toUpperCase()) + ' · ' + esc(s.title)); jump.type = 'button';
+    jump.addEventListener('click', () => { const target = document.getElementById('card-' + s.id); if (target) target.scrollIntoView({block: 'start'}); });
     td.appendChild(jump);
     if (s.optional) td.appendChild(el('span', 'opt-pill', 'optional'));
     tr.appendChild(td);
@@ -594,7 +626,8 @@ function renderGrade(n, g) {
     if (s.kind === 'mac' || s.kind === 'train') txt = x.wait ? (x.syntax === 'error' ? 'syntax error' : (s.kind === 'train' ? 'run training on card' : 'waits for the Mac')) : txt + ' on the Mac';
     const cls = x.ok ? 'okc' : (s.optional ? 'optc' : 'noc');
     tr.appendChild(el('td', (s.kind === 'mac' || s.kind === 'train' ? '' : 'num ') + cls, txt));
-    tr.appendChild(el('td', null, HINTNAME[x.hint || 0]));
+    const hIdx = Math.max(0, Math.min(HINTNAME.length - 1, Math.floor(Number(x.hint) || 0)));
+    tr.appendChild(el('td', null, HINTNAME[hIdx]));
     tb.appendChild(tr);
   });
   const wrap = el('div', 'tablewrap'); const t = el('table'); t.innerHTML = '<thead><tr><th>Step</th><th>Checks</th><th>Hints used</th></tr></thead>'; t.appendChild(tb); wrap.appendChild(t);
@@ -602,73 +635,81 @@ function renderGrade(n, g) {
   out.appendChild(box);
 }
 async function submitAll() {
-  const v = V, n = v.n, x = st(n), vid = 'v' + String(n).padStart(2, '0');
+  const v = V; if (!v) return;
+  const n = v.n, x = st(n), vid = 'v' + String(n).padStart(2, '0');
   const btn = document.getElementById('grade'), out = document.getElementById('gradeout');
   btn.disabled = true; out.innerHTML = '<span class="muted">Grading ' + v.steps.length + ' steps locally…</span>';
-  const steps = {};
-  let idx = 0;
-  for (const s of v.steps) {
-    idx++;
-    out.innerHTML = '<span class="muted">Grading step ' + idx + ' of ' + v.steps.length + ' (' + s.id.toUpperCase() + ')…</span>';
-    const ta = document.getElementById(s.id + '-code');
-    ta.value = plain(ta.value); if (ta.value !== current(n, s)) { mark(n, s.id); x.code[s.id] = ta.value; }
-    const o = x.local[s.id] || {}, hint = x.hint[s.id] || 0;
-    if (s.kind === 'train') {
-      const r = macResult(n, s);
-      if (r && r.code === ta.value) steps[s.id] = {kind: 'train', pass: r.error ? 0 : r.pass, total: r.error ? 0 : r.total, ok: macOk(n, s), hint, runs: o.runs || 0};
-      else steps[s.id] = {kind: 'train', pass: 0, total: 0, ok: false, wait: true, hint, runs: o.runs || 0};
-      continue;
-    }
-    if (s.kind === 'mac') {
-      let r = macResult(n, s);
-      if (!r || r.code !== ta.value) {
-        const m = await macRun({page: 'codealong', video: vid, step: s.id, code: ta.value});
-        if (!m.off) {
-          r = Object.assign({}, m.r, {code: ta.value, at: new Date().toISOString()});
-          RES[n] = RES[n] || {}; RES[n].steps = Object.assign(RES[n].steps || {}, {[s.id]: r});
-          saveResult(n, s.id, r);
-          const cardEl = document.getElementById('card-' + s.id); if (cardEl) showMac(cardEl, n, s);
-        }
+  try {
+    const steps = {};
+    let idx = 0;
+    for (const s of v.steps) {
+      idx++;
+      if (V && V.n === n) out.innerHTML = '<span class="muted">Grading step ' + idx + ' of ' + v.steps.length + ' (' + esc(s.id.toUpperCase()) + ')…</span>';
+      const ta = V && V.n === n ? document.getElementById(s.id + '-code') : null;
+      const code = ta ? (ta.value = plain(ta.value)) : plain(current(n, s));
+      if (code !== current(n, s)) { mark(n, s.id); x.code[s.id] = code; }
+      const o = x.local[s.id] || {}, hint = x.hint[s.id] || 0;
+      if (s.kind === 'train') {
+        const r = macResult(n, s);
+        if (r && r.code === code) steps[s.id] = {kind: 'train', pass: r.error ? 0 : r.pass, total: r.error ? 0 : r.total, ok: macOk(n, s), hint, runs: o.runs || 0};
+        else steps[s.id] = {kind: 'train', pass: 0, total: 0, ok: false, wait: true, hint, runs: o.runs || 0};
+        continue;
       }
-      if (r && r.code === ta.value) steps[s.id] = {kind: 'mac', pass: r.error ? 0 : r.pass, total: r.error ? 0 : r.total, ok: macOk(n, s), hint, runs: o.runs || 0};
-      else steps[s.id] = {kind: 'mac', pass: 0, total: 0, ok: false, wait: true, hint, runs: o.runs || 0};
-      continue;
+      if (s.kind === 'mac') {
+        let r = macResult(n, s);
+        if (!r || r.code !== code) {
+          const m = await macRun({page: 'codealong', video: vid, step: s.id, code});
+          if (m && !m.off && m.r) {
+            r = Object.assign({}, m.r, {code, at: new Date().toISOString()});
+            RES[n] = RES[n] || {}; RES[n].steps = Object.assign(RES[n].steps || {}, {[s.id]: r});
+            saveResult(n, s.id, r);
+            if (V && V.n === n) { const cardEl = document.getElementById('card-' + s.id); if (cardEl) showMac(cardEl, n, s); }
+          }
+        }
+        if (r && r.code === code) steps[s.id] = {kind: 'mac', pass: r.error ? 0 : r.pass, total: r.error ? 0 : r.total, ok: macOk(n, s), hint, runs: o.runs || 0};
+        else steps[s.id] = {kind: 'mac', pass: 0, total: 0, ok: false, wait: true, hint, runs: o.runs || 0};
+        continue;
+      }
+      const m = await macRun({page: 'codealong', video: vid, step: s.id, code});
+      const r = (!m || m.off || !m.r) ? {error: (m && m.off) || 'Local Python runner unavailable.', checks: []} : m.r;
+      const checks = Array.isArray(r.checks) ? r.checks : [];
+      const pass = r.error ? 0 : checks.filter(c => Array.isArray(c) && c[1]).length, total = r.error ? 0 : checks.length;
+      if (o.pass !== pass || o.total !== total) (localOnly[n] || (localOnly[n] = new Set())).add(s.id);
+      x.local[s.id] = Object.assign({}, o, {pass, total});
+      if (m && !m.off && m.r) {
+        const res = Object.assign({}, r, {code, at: new Date().toISOString(), pass, total});
+        RES[n] = RES[n] || {}; RES[n].steps = Object.assign(RES[n].steps || {}, {[s.id]: res});
+        saveResult(n, s.id, res);
+      }
+      LOCALCHK[n + ':' + s.id] = {checks, error: r.error, code};
+      if (!r.error) LOCALRES[n + ':' + s.id] = r.names || [];
+      if (V && V.n === n) { const cardEl = document.getElementById('card-' + s.id); if (cardEl) showLocal(cardEl, n, s); }
+      steps[s.id] = {kind: 'here', pass, total, ok: total > 0 && pass === total, hint, runs: o.runs || 0};
     }
-    const m = await macRun({page: 'codealong', video: vid, step: s.id, code: ta.value});
-    const r = m.off ? {error: m.off, checks: []} : m.r;
-    const pass = r.error ? 0 : r.checks.filter(c => c[1]).length, total = r.error ? 0 : r.checks.length;
-    if (o.pass !== pass || o.total !== total) (localOnly[n] || (localOnly[n] = new Set())).add(s.id);
-    x.local[s.id] = Object.assign({}, o, {pass, total});
-    if (!m.off) {
-      const res = Object.assign({}, r, {code: ta.value, at: new Date().toISOString(), pass, total});
-      RES[n] = RES[n] || {}; RES[n].steps = Object.assign(RES[n].steps || {}, {[s.id]: res});
-      saveResult(n, s.id, res);
-    }
-    LOCALCHK[n + ':' + s.id] = {checks: r.checks, error: r.error, code: ta.value};
-    if (!r.error) LOCALRES[n + ':' + s.id] = r.names || [];
-    const cardEl = document.getElementById('card-' + s.id); if (cardEl) showLocal(cardEl, n, s);
-    steps[s.id] = {kind: 'here', pass, total, ok: total > 0 && pass === total, hint, runs: o.runs || 0};
+    if (V && V.n === n) LIVE_UPD.forEach(f => { try { f(); } catch (e) {} });
+    const reqSteps = v.steps.filter(s => !s.optional);
+    const optSteps = v.steps.filter(s => s.optional);
+    const reqPassed = reqSteps.filter(s => steps[s.id] && steps[s.id].ok).length;
+    const optPassed = optSteps.filter(s => steps[s.id] && steps[s.id].ok).length;
+    const g = {
+      at: new Date().toISOString(),
+      passed: Object.values(steps).filter(y => y.ok).length,
+      total: v.steps.length,
+      reqPassed,
+      reqTotal: reqSteps.length,
+      optPassed,
+      optTotal: optSteps.length,
+      steps,
+    };
+    GRADE[n] = g;
+    if (V && V.n === n) { renderGrade(n, g); summary(); }
+    nav();
+    let ok = await save(n);
+    if (ok && db) { try { await db.doc(docs(n).grade).set(g); } catch (e) { ok = false; } } else ok = false;
+    if (V && V.n === n) out.appendChild(el('p', ok ? null : 'muted', ok ? 'Saved locally on your Mac.' : 'The grade did not save. Check the local server connection.'));
+  } finally {
+    if (!btn.dataset.lock) btn.disabled = false;
   }
-  LIVE_UPD.forEach(f => { try { f(); } catch (e) {} });
-  const reqSteps = v.steps.filter(s => !s.optional);
-  const optSteps = v.steps.filter(s => s.optional);
-  const reqPassed = reqSteps.filter(s => steps[s.id] && steps[s.id].ok).length;
-  const optPassed = optSteps.filter(s => steps[s.id] && steps[s.id].ok).length;
-  const g = {
-    at: new Date().toISOString(),
-    passed: Object.values(steps).filter(y => y.ok).length,
-    total: v.steps.length,
-    reqPassed,
-    reqTotal: reqSteps.length,
-    optPassed,
-    optTotal: optSteps.length,
-    steps,
-  };
-  GRADE[n] = g; renderGrade(n, g); summary(); nav();
-  let ok = await save(n);
-  if (ok && db) { try { await db.doc(docs(n).grade).set(g); } catch (e) { ok = false; } } else ok = false;
-  out.appendChild(el('p', ok ? null : 'muted', ok ? 'Saved locally on your Mac.' : 'The grade did not save. Check the local server connection.'));
-  btn.disabled = false;
 }
 function summary() {
   const v = V; if (!v) return;
@@ -690,7 +731,8 @@ function summary() {
   document.getElementById('sum').textContent = baseTxt + (mac ? ' ' + mac + ' required PyTorch/training step' + (mac > 1 ? 's' : '') + ' still need a pass on the Mac.' : '');
 }
 function testsView(checks) {
-  const lines = checks.split('\n'), tests = [], help = []; let n = 0;
+  const src = String(checks || '');
+  const lines = src.split('\n'), tests = [], help = []; let n = 0;
   const lit = `'(?:[^'\\\\]|\\\\.)*'|"(?:[^"\\\\]|\\\\.)*"`;
   const one = new RegExp('^(\\s*)_chk\\((' + lit + '), (?:lambda: (.+)|([A-Za-z_]\\w*))\\)\\s*$');
   const ind = t => t.match(/^\s*/)[0].length;
@@ -714,7 +756,7 @@ function testsView(checks) {
   }
   while (help.length && !help[0].trim()) help.shift();
   while (help.length && !help[help.length - 1].trim()) help.pop();
-  const head = '# Run checks runs the code from earlier steps, then your box, then these tests.' + (checks.includes('_close(') ? '\n# _close(a, b, tol) is True when abs(a - b) <= tol (tol defaults to 1e-6)' : '');
+  const head = '# Run checks runs the code from earlier steps, then your box, then these tests.' + (src.includes('_close(') ? '\n# _close(a, b, tol) is True when abs(a - b) <= tol (tol defaults to 1e-6)' : '');
   return {text: [head].concat(tests).join('\n\n'), help: help.join('\n')};
 }
 function card(v, s) {
@@ -726,7 +768,10 @@ function card(v, s) {
       : '<span class="kind train">Live M1 Train · ~' + fmtWall(tm.est_secs) + ' · $0</span>')
     : (s.kind === 'mac' ? '<span class="kind">PyTorch · checked on the Mac</span>' : '');
   const optBadge = s.optional ? '<span class="kind opt">Optional supplement</span>' : '';
-  c.appendChild(el('div', 'meta', '<span class="mono muted">' + s.id.toUpperCase() + '</span> · <a class="watch" href="https://www.youtube.com/watch?v=' + v.vid + '&t=' + s.t + 's">Watch ' + s.at + '</a>' + kindBadge + optBadge));
+  const watchHtml = (v.vid && s.at)
+    ? ' · <a class="watch" href="https://www.youtube.com/watch?v=' + encodeURIComponent(v.vid) + '&t=' + (Number(s.t) || 0) + 's">Watch ' + esc(s.at || '') + '</a>'
+    : '';
+  c.appendChild(el('div', 'meta', '<span class="mono muted">' + esc(s.id.toUpperCase()) + '</span>' + watchHtml + kindBadge + optBadge));
   c.appendChild(el('div', 'text', esc(s.title)));
   c.appendChild(el('div', 'task', s.say));
   if (s.given) {
@@ -736,13 +781,14 @@ function card(v, s) {
   const ta = el('textarea', 'code'); ta.id = s.id + '-code';
   ta.spellcheck = false; ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocorrect', 'off'); ta.setAttribute('autocomplete', 'off');
   ta.setAttribute('aria-label', 'Your code for ' + s.id.toUpperCase());
-  ta.value = current(n, s); ta.rows = Math.min(30, s.box.split('\n').length + 2);
+  ta.value = current(n, s); ta.rows = Math.min(30, String(s.box || '').split('\n').length + 2);
   // save 1.5 s after the typing stops, so typed code survives a reload
   let timer = null;
   const later = () => { clearTimeout(timer); timer = setTimeout(() => { x.code[s.id] = plain(ta.value); save(n, s.id); }, 1500); ta.dispatchEvent(new Event('code')); };   // 'code': a panel rescans its unlocks
   ta.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
     if (e.key === 'Tab') { e.preventDefault(); if (e.shiftKey) dedent(ta); else put(ta, '    '); later(); }
-    else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); newline(ta); later(); }
+    else if (e.key === 'Enter') { e.preventDefault(); newline(ta); later(); }
   });
   ta.addEventListener('input', () => { straightQuotes(ta); later(); });
   // touchstart with preventDefault keeps the phone keyboard open
@@ -756,7 +802,7 @@ function card(v, s) {
   });
   c.append(keys, ta, sigHints(ta));
   const tv = testsView(s.checks), tdet = el('details', 'tests');
-  tdet.appendChild(el('summary', null, 'Tests that Run checks runs (' + (s.checks.split('_chk(').length - 1) + ')'));
+  tdet.appendChild(el('summary', null, 'Tests that Run checks runs (' + (String(s.checks || '').split('_chk(').length - 1) + ')'));
   tdet.appendChild(el('pre', 'ref', esc(tv.text)));
   if (tv.help) { const hd = el('details'); hd.appendChild(el('summary', null, 'Helper code the tests use (can give away the answer)')); hd.appendChild(el('pre', 'ref', esc(tv.help))); tdet.appendChild(hd); }
   c.appendChild(tdet);
@@ -914,7 +960,9 @@ function card(v, s) {
       v.steps.filter(st => st.kind === 'train').forEach(st => {
         const stm = st.train_meta || {};
         const sr = savedTrainRun(n, st.id);
-        const val = sr && sr.final_val != null ? sr.final_val.toFixed(2) : (stm.target_val != null ? '~' + Number(stm.target_val).toFixed(2) : '');
+        const fvNum = sr ? ablNum(sr.final_val) : null;
+        const tvNum = ablNum(stm.target_val);
+        const val = fvNum !== null ? fvNum.toFixed(2) : (tvNum !== null ? '~' + tvNum.toFixed(2) : '');
         const b = el('button', (st.id === s.id ? 'cur ' : '') + (sr ? 'ran' : ''), (sr ? '✓ ' : '') + esc(stm.label || st.id.toUpperCase()) + (val ? ' ' + val : ''));
         b.type = 'button';
         b.addEventListener('click', () => {
@@ -925,7 +973,8 @@ function card(v, s) {
       });
       if (!activeJobId && saved) {
         const stEl = progRow.querySelector('.tr-st'), elEl = progRow.querySelector('.tr-el'), fill = bar.querySelector('span');
-        const fv = saved.final_val != null ? 'val ' + saved.final_val.toFixed(4) : (saved.final_train != null ? 'train ' + saved.final_train.toFixed(4) : 'done');
+        const sfv = ablNum(saved.final_val), sft = ablNum(saved.final_train);
+        const fv = sfv !== null ? 'val ' + sfv.toFixed(4) : (sft !== null ? 'train ' + sft.toFixed(4) : 'done');
         const cuTag = saved.backend === 'colab' && saved.cu_spent != null ? (' · ' + formatCuSpent(saved)) : '';
         const where = saved.backend === 'colab' ? ('Colab ' + (saved.gpu || 'GPU') + cuTag) : 'M1';
         stEl.textContent = 'Last run (' + where + '): ' + fv;
@@ -1044,6 +1093,7 @@ function card(v, s) {
         const matchId = String(started.off).match(/tr_[0-9a-f]{6,}/i);
         let savedId = '';
         try { savedId = localStorage.getItem(jobStorageKey) || ''; } catch (e) {}
+        if (!/^tr_[0-9a-f]{6,}$/i.test(savedId)) savedId = '';
         const candidateId = (matchId && matchId[0]) || (/already running/i.test(started.off) ? savedId : '');
         if (candidateId) {
           return runTrain(candidateId);
@@ -1088,10 +1138,11 @@ function card(v, s) {
         stEl.textContent = 'Stopping & killing Colab ' + runGpu + ' VM…';
       } else if (liveTicks.length) {
         const last = liveTicks[liveTicks.length - 1];
-        const pct = Math.min(98, Math.max(6, Math.round(((last.step + 1) / Math.max(1, last.max_iters)) * 100)));
+        const pct = Math.min(98, Math.max(6, Math.round(((last.step + 1) / Math.max(1, last.max_iters || 1)) * 100)));
         fill.style.width = pct + '%';
-        const vl = last.val != null ? ', val ' + last.val.toFixed(4) : '';
-        stEl.textContent = 'Step ' + last.step + '/' + last.max_iters + ' · train ' + last.train.toFixed(4) + vl + ' · ' + devLabel;
+        const vlNum = ablNum(last.val), trNum = ablNum(last.train);
+        const vl = vlNum !== null ? ', val ' + vlNum.toFixed(4) : '';
+        stEl.textContent = 'Step ' + last.step + '/' + last.max_iters + ' · train ' + (trNum !== null ? trNum.toFixed(4) : '—') + vl + ' · ' + devLabel;
       } else if (runBackend === 'colab') {
         if (job.phase === 'provisioning') stEl.textContent = 'Renting ephemeral Colab ' + runGpu + ' VM…';
         else if (job.phase === 'uploading') stEl.textContent = 'Mounting Drive & staging dataset on Colab ' + runGpu + '…';
@@ -1200,26 +1251,28 @@ function card(v, s) {
     go.disabled = true; box.appendChild(el('span', 'muted', 'Running locally on your Mac…'));
     const m = await macRun({page: 'codealong', video: 'v' + String(n).padStart(2, '0'), step: s.id, code: ta.value});
     box.innerHTML = '';
-    if (m.off) {
-      box.className = 'fb no'; box.appendChild(el('b', null, 'Local Python runner unavailable')); box.appendChild(el('span', null, m.off));
+    if (!m || m.off || !m.r) {
+      box.className = 'fb no'; box.appendChild(el('b', null, 'Local Python runner unavailable')); box.appendChild(el('span', null, esc((m && m.off) || 'Empty response from local runner.')));
     } else if (s.kind === 'mac') {
       const res = Object.assign({}, m.r, {code: ta.value, at: new Date().toISOString()});
       RES[n] = RES[n] || {}; RES[n].steps = Object.assign(RES[n].steps || {}, {[s.id]: res});
       LIVE_UPD.forEach(f => { try { f(); } catch (e) {} });
-      box.appendChild(el('span', 'muted', 'Ran on your Mac in ' + res.secs + ' s. The result is below.'));
+      const secsNum = ablNum(res.secs);
+      box.appendChild(el('span', 'muted', 'Ran on your Mac in ' + (secsNum !== null ? secsNum : 0) + ' s. The result is below.'));
       saveResult(n, s.id, res);
-      const o = x.local[s.id] || {}; noteRun(n, s, res.error ? 0 : res.pass, res.error ? 0 : res.total);
+      noteRun(n, s, res.error ? 0 : res.pass, res.error ? 0 : res.total);
       showMac(c, n, s);
     } else {
       const r = m.r;
+      const checks = Array.isArray(r.checks) ? r.checks : [];
       let pass = 0, total = 0;
       if (r.error) { box.className = 'fb no'; box.appendChild(el('b', null, 'Your code did not run')); box.appendChild(el('pre', 'trace', esc(r.error))); noteRun(n, s, 0, 0); }
-      else { const k = showChecks(box, r.checks); pass = k; total = r.checks.length; box.className = 'fb ' + (k > 0 && k === total ? 'ok' : 'no'); noteRun(n, s, k, total); }
+      else { const k = showChecks(box, checks); pass = k; total = checks.length; box.className = 'fb ' + (k > 0 && k === total ? 'ok' : 'no'); noteRun(n, s, k, total); }
       showAblationAndDebug(box, r.out, r.names);
       const res = Object.assign({}, r, {code: ta.value, at: new Date().toISOString(), pass, total});
       RES[n] = RES[n] || {}; RES[n].steps = Object.assign(RES[n].steps || {}, {[s.id]: res});
       saveResult(n, s.id, res);
-      LOCALCHK[n + ':' + s.id] = {checks: r.checks, error: r.error, code: ta.value};
+      LOCALCHK[n + ':' + s.id] = {checks, error: r.error, code: ta.value};
       if (!r.error) { LOCALRES[n + ':' + s.id] = r.names || []; LIVE_UPD.forEach(f => { try { f(); } catch (e) {} }); }
     }
     summary();
@@ -1229,10 +1282,19 @@ function card(v, s) {
   }
   return c;
 }
+function releaseStepsDom() {
+  const root = document.getElementById('steps');
+  if (!root) return null;
+  root.querySelectorAll('video').forEach(v => {
+    try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
+  });
+  root.innerHTML = '';
+  return root;
+}
 function render() {
   const v = V; if (!v) return;
   const n = v.n, x = st(n);
-  const root = document.getElementById('steps'); root.innerHTML = ''; LIVE_UPD = []; TRAIN_REDRAW = [];
+  const root = releaseStepsDom(); LIVE_UPD = []; TRAIN_REDRAW = [];
   const mac = v.steps.filter(s => s.kind === 'mac').length;
   const tr = v.steps.filter(s => s.kind === 'train').length;
   const opt = v.steps.filter(s => s.optional).length;
@@ -1241,7 +1303,10 @@ function render() {
     ? req + ' required steps + ' + opt + ' optional supplement' + (opt > 1 ? 's' : '')
     : v.steps.length + ' steps';
   const vhead = document.getElementById('vhead');
-  vhead.innerHTML = '<h2>Video ' + n + ': ' + esc(v.title) + '</h2><p class="muted" style="margin:0">' + stepSummary + (tr ? ' (including ' + tr + ' live M1 training bridges)' : '') + '. ' + (mac ? mac + ' use PyTorch on your Mac. ' : '') + '<a href="https://www.youtube.com/watch?v=' + v.vid + '">Open the video</a></p>';
+  const isSR = v.track === 'speedrun';
+  const heading = isSR ? esc(v.title) : ('Video ' + n + ': ' + esc(v.title));
+  const vidLink = v.vid ? '<a href="https://www.youtube.com/watch?v=' + encodeURIComponent(v.vid) + '">Open the video</a>' : '';
+  vhead.innerHTML = '<h2>' + heading + '</h2><p class="muted" style="margin:0">' + stepSummary + (tr ? ' (including ' + tr + ' live M1 training bridges)' : '') + '. ' + (mac ? mac + ' use PyTorch on your Mac. ' : '') + vidLink + '</p>';
   const partOrder = [], partCounts = {};
   v.steps.forEach(s => {
     if (!partCounts[s.part]) { partOrder.push(s.part); partCounts[s.part] = 0; }
@@ -1251,7 +1316,7 @@ function render() {
     const bar = el('div', 'ca-era-bar');
     bar.setAttribute('role', 'navigation');
     bar.setAttribute('aria-label', 'Jump to part');
-    bar.appendChild(el('span', 'ca-era-lbl mono muted', n >= 10 ? 'Jump Era:' : 'Jump Part:'));
+    bar.appendChild(el('span', 'ca-era-lbl mono muted', isSR ? 'Jump Era:' : 'Jump Part:'));
     partOrder.forEach((pk, idx) => {
       const pinfo = v.parts && v.parts[pk];
       const rawTitle = pinfo ? String(pinfo[0] || '') : '';
@@ -1275,8 +1340,9 @@ function render() {
   let part = null;
   v.steps.forEach(s => {
     if (s.part !== part) {
-      part = s.part; const p = v.parts[part];
-      const pel = el('div', 'part', '<h2>' + part + ' · ' + esc(p[0]) + '</h2><p class="muted" style="margin:0">Video ' + n + ' from <a href="https://www.youtube.com/watch?v=' + v.vid + '&t=' + p[3] + 's">' + p[2] + '</a> · Build-along: <a href="' + OB('build-along/' + v.folder + '/' + p[1]) + '">' + v.folder + '/' + p[1] + '</a></p>');
+      part = s.part; const p = (v.parts && v.parts[part]) || [String(part), '', '', 0];
+      const partSrc = (v.vid && p[2]) ? 'Video ' + n + ' from <a href="https://www.youtube.com/watch?v=' + encodeURIComponent(v.vid) + '&t=' + (Number(p[3]) || 0) + 's">' + esc(p[2]) + '</a> · ' : '';
+      const pel = el('div', 'part', '<h2>' + esc(part) + ' · ' + esc(p[0]) + '</h2><p class="muted" style="margin:0">' + partSrc + 'Build-along: <a href="' + OB('build-along/' + (v.folder || '') + '/' + (p[1] || '')) + '">' + esc((v.folder || '') + '/' + (p[1] || '')) + '</a></p>');
       pel.id = 'part-' + n + '-' + part;
       root.appendChild(pel);
       if (p[4]) root.appendChild(partVisual(n, p[4]));
@@ -1359,23 +1425,44 @@ function nav() {
   });
   box.appendChild(mcb);
   let marks = 0;
-  CHAPTERS.forEach(v => {
+  const currCh = CHAPTERS.filter(v => v.track !== 'speedrun');
+  const srCh = CHAPTERS.filter(v => v.track === 'speedrun');
+  currCh.forEach(v => {
     const k = vstat(v.n); DRAWN[v.n] = k;
     const b = el('button', k ? k : null, (k ? VMARK[k][0] + ' ' : '') + v.n + ' · ' + esc(v.title)); b.type = 'button';
     if (k) { b.setAttribute('aria-label', v.n + ' · ' + v.title + ', ' + VMARK[k][1]); marks++; }
     b.setAttribute('aria-pressed', (!mcOpen && activeVideo === v.n) ? 'true' : 'false');
-    b.addEventListener('click', () => { if (window.__CA_MC__ && window.__CA_MC__.isOpen()) window.__CA_MC__.close(); show(v.n, true); });
+    b.addEventListener('click', () => { try { localStorage.setItem('ca-view', 'ex'); } catch (e) {} if (window.__CA_MC__ && window.__CA_MC__.isOpen()) window.__CA_MC__.close(); show(v.n, true); });
     box.appendChild(b);
   });
+  if (srCh.length) {
+    const grp = el('div', 'nav-track-group');
+    const lbl = el('span', 'nav-track-lbl mono muted', 'Speedrun Tracks:');
+    grp.appendChild(lbl);
+    srCh.forEach(v => {
+      const k = vstat(v.n); DRAWN[v.n] = k;
+      const badge = v.badge || ('T' + v.n);
+      const shortTitle = String(v.title || '').replace(/^Track\s+\d+\s*·\s*/i, '');
+      const cls = ['speedrun-pill', k].filter(Boolean).join(' ');
+      const b = el('button', cls, (k ? VMARK[k][0] + ' ' : '') + '<span class="sr-badge">' + esc(badge) + '</span> ' + esc(shortTitle)); b.type = 'button';
+      if (k) { b.setAttribute('aria-label', badge + ' · ' + shortTitle + ', ' + VMARK[k][1]); marks++; }
+      b.setAttribute('aria-pressed', (!mcOpen && activeVideo === v.n) ? 'true' : 'false');
+      b.addEventListener('click', () => { try { localStorage.setItem('ca-view', 'ex'); } catch (e) {} if (window.__CA_MC__ && window.__CA_MC__.isOpen()) window.__CA_MC__.close(); show(v.n, true); });
+      grp.appendChild(b);
+    });
+    box.appendChild(grp);
+  }
   document.getElementById('vlegend').hidden = !marks;
 }
 window.__CA_NAV_SYNC__ = nav;
 window.__CA_JUMP__ = async (video, step) => {
-  if (video && !CHBYN[video]) return false;
+  const hasVideo = video != null && video !== '';
+  const meta = hasVideo ? resolveChapter(video) : null;
+  if (hasVideo && !meta) return false;
   if (window.__CA_MC__ && window.__CA_MC__.isOpen()) window.__CA_MC__.close();
-  if (video && CHBYN[video]) {
-    delete LOAD[video];
-    await show(video, true);
+  if (meta) {
+    delete LOAD[meta.n];
+    await show(meta.n, true);
   }
   if (step) {
     const target = document.getElementById('card-' + step);
@@ -1388,14 +1475,14 @@ window.__CA_JUMP__ = async (video, step) => {
   return true;
 };
 async function ensureChapter(n) {
-  if (BYN[n]) return BYN[n];
-  const meta = CHBYN[n];
+  const meta = resolveChapter(n);
   if (!meta) throw new Error('Unknown chapter: ' + n);
+  if (BYN[meta.n]) return BYN[meta.n];
   const B = window.__CA_BRIDGE__;
   if (!B || typeof B.loadChapterBundle !== 'function') throw new Error('Chapter loader bridge is unavailable.');
-  await B.loadChapterBundle(n, meta.bundle);
-  if (!BYN[n]) throw new Error('Chapter bundle did not register video ' + n);
-  return BYN[n];
+  await B.loadChapterBundle(meta.n, meta.bundle);
+  if (!BYN[meta.n]) throw new Error('Chapter bundle did not register video ' + meta.n);
+  return BYN[meta.n];
 }
 // one read: a try again on 'unavailable', and a 10 s limit. A missing doc gives null; an error throws.
 async function read(p) {
@@ -1413,16 +1500,26 @@ async function load(n) {
     const d = docs(n);
     const [c, g, r, rn] = await Promise.all([read(d.code), read(d.grade), read(d.results), read(d.runs)]);
     const x = st(n);
-    if (c && c.code) { Object.assign(x.code, c.code); Object.assign(x.local, c.local || {}); Object.assign(x.hint, c.hint || {}); }
-    if (g && g.steps) GRADE[n] = g;
-    if (r && r.steps) { RES[n] = r; hydrateResults(n); }
-    if (rn && rn.steps) RUNS[n] = rn;
+    const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
+    if (isObj(c)) {
+      if (isObj(c.code)) Object.assign(x.code, c.code);
+      if (isObj(c.local)) Object.assign(x.local, c.local);
+      if (isObj(c.hint)) Object.assign(x.hint, c.hint);
+    }
+    if (isObj(g) && isObj(g.steps)) GRADE[n] = g;
+    if (isObj(r) && isObj(r.steps)) { RES[n] = r; hydrateResults(n); }
+    if (isObj(rn) && isObj(rn.steps)) RUNS[n] = rn;
     LOAD[n] = 'ok';
-  } catch (e) { LOAD[n] = 'failed'; }
+    delete LOAD_ERR[n];
+  } catch (e) {
+    LOAD[n] = 'failed';
+    LOAD_ERR[n] = String(e && e.message || e || 'unknown error');
+    console.error('[code-along] load(' + n + ') failed:', e);
+  }
 }
 async function loadShow(n) { const p = load(n); if (V && V.n === n) showLoad(n); await p; if (vstat(n) !== DRAWN[n]) nav(); if (V && V.n === n) render(); }
 async function show(n, top) {
-  const meta = CHBYN[n] || CHAPTERS[0];
+  const meta = resolveChapter(n) || CHAPTERS[0];
   if (!meta) return;
   const targetN = meta.n;
   activeVideo = targetN;
@@ -1432,7 +1529,7 @@ async function show(n, top) {
   if (!BYN[targetN]) {
     V = null;
     document.getElementById('vhead').innerHTML = '<h2>Video ' + targetN + ': ' + esc(meta.title) + '</h2><p class="muted" style="margin:0">Loading ' + meta.stepCount + ' steps and visuals…</p>';
-    document.getElementById('steps').innerHTML = '';
+    releaseStepsDom();
     try {
       await ensureChapter(targetN);
     } catch (e) {
@@ -1449,8 +1546,14 @@ async function show(n, top) {
     if (activeVideo !== targetN) return;
   }
   V = BYN[targetN];
+  const loadP = (db && LOAD[V.n] !== 'ok') ? load(V.n) : null;
   render();
-  if (db && LOAD[V.n] !== 'ok') await loadShow(V.n);
+  if (loadP) {
+    showLoad(V.n);
+    await loadP;
+    if (vstat(V.n) !== DRAWN[V.n]) nav();
+    if (V && V.n === targetN) render();
+  }
 }
 document.getElementById('grade').addEventListener('click', submitAll);
 // a tab shown again re-reads its code doc. It runs in the save queue, so no save of this tab lands between the read and the update.
@@ -1462,7 +1565,7 @@ function refresh() {
   saving[n] = (saving[n] || Promise.resolve(true)).then(async () => {
     try {
       const d = docs(n), [c, g, r, rn] = await Promise.all([read(d.code), read(d.grade), read(d.results), read(d.runs)]), x = st(n);
-      if (V.n !== n) return true;
+      if (!V || V.n !== n || !BYN[n]) return true;
       if (r && r.steps) { RES[n] = r; hydrateResults(n); }
       if (rn && rn.steps) RUNS[n] = rn;
       if (g && g.steps) { GRADE[n] = g; renderGrade(n, g); }
@@ -1543,11 +1646,19 @@ function initFocusPomodoro() {
   paint();
 }
 initFocusPomodoro();
+const initialHashVideo = (String(location && location.hash || '').match(/^#v(\d+)$/) || [])[1];
+const initialSavedView = (() => {
+  if (initialHashVideo) return 'ex';
+  try { return localStorage.getItem('ca-view') || 'mc'; } catch (e) { return 'mc'; }
+})();
+const initialSavedMcTab = (() => {
+  try { return localStorage.getItem('ca-mc-tab') || 'overview'; } catch (e) { return 'overview'; }
+})();
 const initialShowPromise = (() => {
   let n = 0;
-  const h = (location.hash.match(/^#v(\d+)$/) || [])[1];
-  if (h) n = +h; else { try { n = +localStorage.getItem('ca-video') || 0; } catch (e) {} }
-  return show(CHBYN[n] ? n : CHAPTERS[0].n, false);
+  if (initialHashVideo) n = +initialHashVideo; else { try { n = +localStorage.getItem('ca-video') || 0; } catch (e) {} }
+  const first = resolveChapter(n) || CHAPTERS[0];
+  return first ? show(first.n, false) : Promise.resolve();
 })();
 // Intercept YouTube and ml-wiki build-along links in Antigravity MCP App mode
 document.addEventListener('click', e => {
@@ -1559,8 +1670,10 @@ document.addEventListener('click', e => {
     e.preventDefault(); B.openExternal(href);
   } else if (href.startsWith('obsidian://open?vault=ml-wiki&file=')) {
     e.preventDefault();
-    const rel = decodeURIComponent(href.slice('obsidian://open?vault=ml-wiki&file='.length));
-    B.openBuildAlong(rel);
+    try {
+      const rel = decodeURIComponent(href.slice('obsidian://open?vault=ml-wiki&file='.length));
+      B.openBuildAlong(rel);
+    } catch (err) {}
   }
 });
 (async () => {
@@ -1576,11 +1689,27 @@ document.addEventListener('click', e => {
         window.__CA_MC__.open(navObj.tab || 'overview');
         return;
       }
+      if (navObj && navObj.view === 'last' && !video && !step) {
+        let savedView = 'mc';
+        let savedTab = 'overview';
+        try {
+          savedView = localStorage.getItem('ca-view') || 'mc';
+          savedTab = localStorage.getItem('ca-mc-tab') || 'overview';
+        } catch (e) {}
+        if (savedView === 'mc' && window.__CA_MC__) {
+          if (!window.__CA_MC__.isOpen()) window.__CA_MC__.open(savedTab);
+        } else if (window.__CA_MC__ && window.__CA_MC__.isOpen()) {
+          window.__CA_MC__.close();
+        }
+        await readStatus();
+        return;
+      }
       if (window.__CA_MC__ && window.__CA_MC__.isOpen()) window.__CA_MC__.close();
       await readStatus();
-      if (video && CHBYN[video]) {
-        delete LOAD[video];
-        await show(video, true);
+      const meta = resolveChapter(video);
+      if (meta) {
+        delete LOAD[meta.n];
+        await show(meta.n, true);
       }
       if (step) {
         const target = document.getElementById('card-' + step);
@@ -1593,5 +1722,8 @@ document.addEventListener('click', e => {
     });
   }
   await initialShowPromise;
+  if (initialSavedView === 'mc' && window.__CA_MC__ && !window.__CA_MC__.isOpen()) {
+    window.__CA_MC__.open(initialSavedMcTab);
+  }
   if (db) { const p = loadShow(activeVideo); readStatus(); await p; } else if (V) render();
 })();

@@ -1,0 +1,74 @@
+{
+  "step": "14:c2",
+  "title": "Tail-EMA Eval Readout (lambda=0.6)",
+  "duration": 57.5667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1",
+      "title": "Partial Blend vs Raw vs SWA",
+      "caption": "Cancels oscillation without lagging descent",
+      "start": 0.45,
+      "end": 41.5
+    },
+    {
+      "index": 2,
+      "id": "ch2",
+      "title": "Safe Eval Hook",
+      "caption": "Skip embed, stash & restore in finally",
+      "start": 41.5,
+      "end": 57.5667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c2_1_big",
+      "start": 0.45,
+      "end": 12.2667,
+      "target": 12.27
+    },
+    {
+      "index": 2,
+      "id": "c2_2_raw",
+      "start": 12.2667,
+      "end": 22.4333,
+      "target": 10.18
+    },
+    {
+      "index": 3,
+      "id": "c2_3_swa",
+      "start": 22.4333,
+      "end": 31.4667,
+      "target": 9.02
+    },
+    {
+      "index": 4,
+      "id": "c2_4_blend",
+      "start": 31.4667,
+      "end": 41.5,
+      "target": 10.03
+    },
+    {
+      "index": 5,
+      "id": "c2_5_embed",
+      "start": 41.5,
+      "end": 51.0667,
+      "target": 9.58
+    },
+    {
+      "index": 6,
+      "id": "c2_6_end",
+      "start": 51.0667,
+      "end": 57.5667,
+      "target": 5.99
+    }
+  ],
+  "video": "v14_c2.mp4",
+  "bytes": 1616661,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

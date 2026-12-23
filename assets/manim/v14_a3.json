@@ -1,0 +1,74 @@
+{
+  "step": "14:a3",
+  "title": "Clean MuonH Hyperball & Param Split",
+  "duration": 62.3667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1",
+      "title": "Exact 4-Way Split",
+      "caption": "Zero overlaps, zero dropped params",
+      "start": 0.45,
+      "end": 21.8833
+    },
+    {
+      "index": 2,
+      "id": "ch2",
+      "title": "Hyperball Projection",
+      "caption": "Fixed Frobenius radius ||W||_F = R_0",
+      "start": 21.8833,
+      "end": 62.3667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a3_1_split",
+      "start": 0.45,
+      "end": 10.05,
+      "target": 10.05
+    },
+    {
+      "index": 2,
+      "id": "a3_2_assign",
+      "start": 10.05,
+      "end": 21.8833,
+      "target": 11.85
+    },
+    {
+      "index": 3,
+      "id": "a3_3_ball",
+      "start": 21.8833,
+      "end": 31.7667,
+      "target": 9.87
+    },
+    {
+      "index": 4,
+      "id": "a3_4_step",
+      "start": 31.7667,
+      "end": 41.25,
+      "target": 9.49
+    },
+    {
+      "index": 5,
+      "id": "a3_5_proj",
+      "start": 41.25,
+      "end": 51.2167,
+      "target": 9.97
+    },
+    {
+      "index": 6,
+      "id": "a3_6_aspect",
+      "start": 51.2167,
+      "end": 62.3667,
+      "target": 10.65
+    }
+  ],
+  "video": "v14_a3.mp4",
+  "bytes": 1661105,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

@@ -1,132 +1,60 @@
 {
   "step": "10:c1",
-  "title": "reduce_scatter vs all_reduce Sharded Gradient Sync",
-  "duration": 125.15,
+  "title": "Mid-training deque stream packing vs. BOS best-fit",
+  "duration": 52.0167,
   "width": 1280,
   "height": 720,
   "fps": 60,
   "beats": [
     {
       "index": 1,
-      "id": "ch1_allreduce_bottleneck",
-      "title": "The Redundant All-Reduce Tax",
-      "caption": "Standard all_reduce sends full gradients everywhere and duplicates every optimizer step.",
+      "id": "c1_ch1",
+      "title": "Legacy Deque Stream",
+      "caption": "mid_train.py slices continuous T+1 chunks (100% util, mid-chat splits).",
       "start": 0.0,
-      "end": 34.3167
+      "end": 27.6333
     },
     {
       "index": 2,
-      "id": "ch2_reduce_scatter",
-      "title": "ZeRO-Style Reduce-Scatter",
-      "caption": "Each GPU r receives and averages only its assigned 1/W gradient shard.",
-      "start": 34.3167,
-      "end": 62.85
-    },
-    {
-      "index": 3,
-      "id": "ch3_sharded_update",
-      "title": "Parallel Shard Update and All-Gather",
-      "caption": "Each GPU updates 1/W of the weights in parallel, then all_gathers updated shards.",
-      "start": 62.85,
-      "end": 91.6167
-    },
-    {
-      "index": 4,
-      "id": "ch4_code_impact",
-      "title": "Code Implementation and Record 24",
-      "caption": "Clean sharded step matches all_reduce exactly while cutting sync traffic in half.",
-      "start": 91.6167,
-      "end": 125.15
+      "id": "c1_ch2",
+      "title": "Why Commit 1ddaad1 Deleted mid_train.py",
+      "caption": "BOS best-fit isolates rows cleanly.",
+      "start": 27.6333,
+      "end": 52.0167
     }
   ],
   "microbeats": [
     {
       "index": 1,
-      "id": "c1_1a_hook",
+      "id": "c1_1a_deq",
       "start": 0.0,
-      "end": 11.1667,
-      "target": 11.18
+      "end": 15.0167,
+      "target": 15.02
     },
     {
       "index": 2,
-      "id": "c1_1b_ring",
-      "start": 11.1667,
-      "end": 22.6833,
-      "target": 11.51
+      "id": "c1_1b_mid",
+      "start": 15.0167,
+      "end": 27.6333,
+      "target": 12.63
     },
     {
       "index": 3,
-      "id": "c1_1c_waste",
-      "start": 22.6833,
-      "end": 34.3167,
-      "target": 11.63
+      "id": "c1_2a_leak",
+      "start": 27.6333,
+      "end": 39.1667,
+      "target": 11.53
     },
     {
       "index": 4,
-      "id": "c1_2a_assign",
-      "start": 34.3167,
-      "end": 43.8833,
-      "target": 9.57
-    },
-    {
-      "index": 5,
-      "id": "c1_2b_scatter",
-      "start": 43.8833,
-      "end": 54.8667,
-      "target": 10.99
-    },
-    {
-      "index": 6,
-      "id": "c1_2c_half",
-      "start": 54.8667,
-      "end": 62.85,
-      "target": 7.97
-    },
-    {
-      "index": 7,
-      "id": "c1_3a_step",
-      "start": 62.85,
-      "end": 72.8167,
-      "target": 9.98
-    },
-    {
-      "index": 8,
-      "id": "c1_3b_gather",
-      "start": 72.8167,
-      "end": 82.7,
-      "target": 9.88
-    },
-    {
-      "index": 9,
-      "id": "c1_3c_equiv",
-      "start": 82.7,
-      "end": 91.6167,
-      "target": 8.91
-    },
-    {
-      "index": 10,
-      "id": "c1_4a_code",
-      "start": 91.6167,
-      "end": 101.8167,
-      "target": 10.21
-    },
-    {
-      "index": 11,
-      "id": "c1_4b_bandwidth",
-      "start": 101.8167,
-      "end": 114.05,
-      "target": 12.23
-    },
-    {
-      "index": 12,
-      "id": "c1_4c_impact",
-      "start": 114.05,
-      "end": 125.15,
-      "target": 10.7
+      "id": "c1_2b_fold",
+      "start": 39.1667,
+      "end": 52.0167,
+      "target": 12.35
     }
   ],
   "video": "v10_c1.mp4",
-  "bytes": 4204663,
+  "bytes": 1480358,
   "audio": true,
   "ttsEngine": "gemini"
 }

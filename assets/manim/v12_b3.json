@@ -1,0 +1,60 @@
+{
+  "step": "12:b3",
+  "title": "Runtime use_calculator vs. HumanEval execution.py",
+  "duration": 58.3333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "b3_ch1",
+      "title": "Two Distinct Execution Surfaces",
+      "caption": "Chat runtime uses use_calculator; HumanEval uses execution.py.",
+      "start": 0.0,
+      "end": 29.9667
+    },
+    {
+      "index": 2,
+      "id": "b3_ch2",
+      "title": "HumanEval Subprocess & macOS Darwin Caveat",
+      "caption": "RLIMIT_AS/DATA skipped on darwin.",
+      "start": 29.9667,
+      "end": 58.3333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b3_1a_myth",
+      "start": 0.0,
+      "end": 13.1833,
+      "target": 13.19
+    },
+    {
+      "index": 2,
+      "id": "b3_1b_calc",
+      "start": 13.1833,
+      "end": 29.9667,
+      "target": 16.78
+    },
+    {
+      "index": 3,
+      "id": "b3_2a_he",
+      "start": 29.9667,
+      "end": 43.6167,
+      "target": 13.66
+    },
+    {
+      "index": 4,
+      "id": "b3_2b_mac",
+      "start": 43.6167,
+      "end": 58.3333,
+      "target": 14.21
+    }
+  ],
+  "video": "v12_b3.mp4",
+  "bytes": 1654962,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

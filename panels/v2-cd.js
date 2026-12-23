@@ -102,7 +102,7 @@ STEPVIS['2:c1'] = n => {
     });
     const big = counts.map((c, i) => [c, i]).sort((a, b) => b[0] - a[0]).slice(0, 3);
     tags.forEach((q, j) => {
-      const [c, i] = big[j], d = k < 3 ? c : c2p > 0 ? p[i] : c / SP.mix(1, own ? 1 : total, sliver);
+      const [c, i] = big[j], d = k < 3 ? c : c2p > 0 ? p[i] : c / SP.mix(1, own || !total ? 1 : total, sliver);
       const hh = k < 3 ? c / top * H : SP.mix(SP.mix(c / top * H, p[i] / top * H, sliver), p[i] / pTop * H, c2p);
       q.textContent = fmt(d); q.setAttribute('x', X0 + i * (W + GAP)); q.setAttribute('y', -(Y0 + hh + 0.2));
       SP.fade(q, k >= 4 ? 1 - B(4, 0, [0, 0.3]) : k >= 2 ? 1 : axes);
@@ -136,7 +136,7 @@ STEPVIS['2:c1'] = n => {
   // hover, tap and drag
   const say = i => '<em>' + ITOS[i] + '</em>: ' + counts[i] + ' names start with it, p = <em>' + p[i].toFixed(4) + '</em>';
   let drag = -1;
-  const svgY = e => { const m = P.svg.getScreenCTM().inverse(); return -(e.clientX * m.b + e.clientY * m.d + m.f); };
+  const svgY = e => { const ctm = P.svg.getScreenCTM(); if (!ctm) return null; const m = ctm.inverse(); return -(e.clientX * m.b + e.clientY * m.d + m.f); };
   const barAt = e => { const i = e.target.dataset && e.target.dataset.i; return i === undefined ? -1 : +i; };
   P.svg.addEventListener('pointerdown', e => {
     const i = barAt(e); if (i < 0) return;
@@ -146,7 +146,8 @@ STEPVIS['2:c1'] = n => {
   });
   P.svg.addEventListener('pointermove', e => {
     if (drag < 0) { const i = barAt(e); P.say(i < 0 ? null : say(i)); return; }
-    counts[drag] = Math.max(0, Math.min(top, Math.round((svgY(e) - Y0) / H * top)));
+    const sy = svgY(e); if (sy === null) return;
+    counts[drag] = Math.max(0, Math.min(top, Math.round((sy - Y0) / H * top)));
     dragged = true; data(); labels(); rest(); P.say(say(drag));
   });
   // on a phone, a touch on a bar drags the bar; a touch anywhere else still scrolls the page

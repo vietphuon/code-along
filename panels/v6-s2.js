@@ -439,9 +439,11 @@ STEPVIS['6:d3'] = n => {
       cd.parts.forEach((row, r) => row.forEach((x, s) => {
         const on = r < c.T && s < c.seg, w = CWd / c.seg;
         S2_box(x, s * w + 0.02, -r * RH - 0.025, w - 0.04, on ? RH - 0.05 : 0);
-        // a part's colour is the position it came from: n=8 fuses 8 positions, n=2 fuses 2
-        const pos = c.seg === 8 ? s : c.T === 4 ? 2 * r + s : s;
-        x.setAttribute('fill', S2_CC[pos]); x.setAttribute('fill-opacity', cd.q ? SP.mix(0.35, 0.8, e) : 0.8);
+        if (on) {
+          // a part's colour is the position it came from: n=8 fuses 8 positions, n=2 fuses 2
+          const pos = c.seg === 8 ? s : c.T === 4 ? 2 * r + s : s;
+          x.setAttribute('fill', S2_CC[pos]); x.setAttribute('fill-opacity', cd.q ? SP.mix(0.35, 0.8, e) : 0.8);
+        }
       }));
     });
     // the edge of size 1: lit in beat 1, gone after beat 2

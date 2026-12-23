@@ -137,8 +137,8 @@ def _say(dt):
         cmp('t', dt, _t)
     return _buf.getvalue()
 _chk('the exact gradient prints exact True', lambda: 'exact: True ' in _say(torch.full((5,), 3.0)))
-_chk('a gradient off by 1e-6 prints exact False, approximate True', lambda: (lambda o: 'exact: False' in o and 'approximate: True' in o)(_say(torch.full((5,), 3.0) + 1e-6)))
-_chk('a gradient off by up to 0.5 prints maxdiff 0.5', lambda: (lambda o: 'approximate: False' in o and o.strip().endswith('maxdiff: 0.5'))(_say(torch.tensor([3.1, 3.5, 3.2, 3.0, 3.3]))))
+_chk('a gradient off by 1e-6 at one entry prints exact False, approximate True', lambda: (lambda o: 'exact: False' in o and 'approximate: True' in o)(_say(torch.tensor([3.0, 3.0, 3.0 + 1e-6, 3.0, 3.0]))))
+_chk('a gradient off by -0.5 prints approximate False and maxdiff 0.5', lambda: (lambda o: 'approximate: False' in o and o.strip().endswith('maxdiff: 0.5'))(_say(torch.tensor([3.1, 2.5, 3.2, 3.0, 3.3]))))
 ''')
 
 # ---------- Part B: Exercise 1, one line of the forward pass at a time ----------
@@ -297,6 +297,10 @@ def _b6_test():
     return _ns, _m, _l
 _chk('on a test dnorm_logits with nonzero row sums, dlogit_maxes is minus each row sum', lambda: torch.allclose(_b6_test()[0]['dlogit_maxes'], _b6_test()[1], atol=1e-5))
 _chk('on the same test, dlogits adds dlogit_maxes only at the max of each row', lambda: torch.allclose(_b6_test()[0]['dlogits'], _b6_test()[2], atol=1e-5))''',
+'b9': '''
+_chk('dbngain and dbnbias keep shape (1, 64)', lambda: tuple(dbngain.shape) == (1, 64) and tuple(dbnbias.shape) == (1, 64))''',
+'b10': '''
+_chk('dbndiff holds the first branch (bnvar_inv * dbnraw)', lambda: tuple(dbndiff.shape) == tuple(bndiff.shape) and torch.allclose(dbndiff, bnvar_inv * dbnraw))''',
 # b15: batchnorm takes the mean out, so the columns of dhprebn sum to about 0 and db1 = zeros passes.
 # This check runs the box again on a test dhprebn whose columns do not sum to zero.
 'b15': '''

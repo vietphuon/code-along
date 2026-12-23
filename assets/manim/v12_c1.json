@@ -1,0 +1,96 @@
+{
+  "step": "12:c1",
+  "title": "Categorical eval & ChatCORE centered mean",
+  "duration": 88.7167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_categorical",
+      "title": "Single-Pass Categorical Eval",
+      "caption": "Clamp final logits to {A, B, C, D} token IDs for ARC and MMLU.",
+      "start": 0.0,
+      "end": 30.7667
+    },
+    {
+      "index": 2,
+      "id": "ch2_generative",
+      "title": "Generative Benchmarks",
+      "caption": "GSM8K and HumanEval sample full completions with random baseline 0.0.",
+      "start": 30.7667,
+      "end": 51.6667
+    },
+    {
+      "index": 3,
+      "id": "ch3_chatcore",
+      "title": "Centered Mean ChatCORE",
+      "caption": "mean((acc - baseline) / (1 - baseline)) normalizes all tasks onto [0, 1].",
+      "start": 51.6667,
+      "end": 88.7167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "f1_1a_mcq",
+      "start": 0.0,
+      "end": 10.5167,
+      "target": 10.53
+    },
+    {
+      "index": 2,
+      "id": "f1_1b_clamp",
+      "start": 10.5167,
+      "end": 20.05,
+      "target": 9.53
+    },
+    {
+      "index": 3,
+      "id": "f1_1c_pick",
+      "start": 20.05,
+      "end": 30.7667,
+      "target": 10.72
+    },
+    {
+      "index": 4,
+      "id": "f1_2a_gen",
+      "start": 30.7667,
+      "end": 40.7833,
+      "target": 10.01
+    },
+    {
+      "index": 5,
+      "id": "f1_2b_base",
+      "start": 40.7833,
+      "end": 51.6667,
+      "target": 10.89
+    },
+    {
+      "index": 6,
+      "id": "f1_3a_formula",
+      "start": 51.6667,
+      "end": 64.1667,
+      "target": 12.49
+    },
+    {
+      "index": 7,
+      "id": "f1_3b_bars",
+      "start": 64.1667,
+      "end": 78.1667,
+      "target": 14.01
+    },
+    {
+      "index": 8,
+      "id": "f1_3c_mean",
+      "start": 78.1667,
+      "end": 88.7167,
+      "target": 10.05
+    }
+  ],
+  "video": "v12_c1.mp4",
+  "bytes": 2378877,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

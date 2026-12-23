@@ -107,7 +107,7 @@ V.step(kind='mac', id='b1', part='B', at='0:12:19', title='The embedding table C
   holes='''C = torch.____((____, ____))
 emb = C[____]''',
   checks='''
-_chk('C is 27 x 2', lambda: C.shape == (27, 2))
+_chk('C is 27 x 2 with random values', lambda: C.shape == (27, 2) and C.std().item() > 0.1)
 _chk('emb is 32 x 3 x 2', lambda: emb.shape == (32, 3, 2))
 _chk('each entry of emb is the row of C for that character', lambda: all(torch.equal(emb[i, j], C[X[i, j]]) for i in range(32) for j in range(3)))
 ''')
@@ -127,7 +127,7 @@ V.step(kind='mac', id='b2', part='B', at='0:20:36', title='Concatenate the 3 emb
   holes='x = torch.cat([emb[:, ____, :], emb[:, ____, :], emb[:, ____, :]], ____)',
   checks='''
 _chk('x is 32 x 6', lambda: x.shape == (32, 6))
-_chk('columns 2 and 3 hold the second character', lambda: torch.equal(x[:, 2:4], emb[:, 1, :]))
+_chk('columns hold characters 0, 1 and 2 in order', lambda: torch.equal(x, emb.view(32, 6)))
 ''')
 
 B3_M = '# your code: h, the hidden layer: emb seen as (32, 6), times W1, plus b1, through tanh'
@@ -159,6 +159,7 @@ logits = h ____ W2 + ____''',
   checks='''
 _chk('W2 is 100 x 27 and b2 has 27 numbers', lambda: W2.shape == (100, 27) and b2.shape == (27,))
 _chk('logits is 32 x 27', lambda: logits.shape == (32, 27))
+_chk('logits is h @ W2 + b2, with no tanh', lambda: torch.allclose(logits, h @ W2 + b2, atol=1e-5))
 ''')
 
 B5_GIVEN = B4_GIVEN + '\n' + B4_ANS
@@ -193,9 +194,9 @@ W2 = torch.randn((____, ____), generator=g)
 b2 = torch.randn(____, generator=g)''',
   checks='''
 def _same():
-    g = torch.Generator().manual_seed(2147483647)
-    ref = [torch.randn(s, generator=g) for s in [(27, 2), (6, 100), (100,), (100, 27), (27,)]]
-    return all(torch.equal(a, b) for a, b in zip(parameters, ref))
+    _g = torch.Generator().manual_seed(2147483647)
+    ref = [torch.randn(s, generator=_g) for s in [(27, 2), (6, 100), (100,), (100, 27), (27,)]]
+    return all(torch.equal(a, b) for a, b in zip(parameters, ref)) and torch.equal(g.get_state(), _g.get_state())
 _chk('the net has 3481 parameters', lambda: sum(p.nelement() for p in parameters) == 3481)
 _chk('the numbers are the ones this seed gives, in this order', _same)
 _h = torch.tanh(C[X].view(-1, 6) @ W1 + b1)
@@ -275,7 +276,7 @@ V.step(kind='mac', id='d1', part='D', at='0:42:43', title='A minibatch of 32 ran
   holes='''ix = torch.____(0, X.shape[____], (____,))
 emb = C[X[____]] # (32, 3, 2)''',
   checks='''
-_chk('ix holds 32 row numbers of X', lambda: ix.shape == (32,) and 0 <= ix.min().item() and ix.max().item() < X.shape[0])
+_chk('ix holds 32 random row numbers across X', lambda: ix.shape == (32,) and 0 <= ix.min().item() and ix.max().item() < X.shape[0] and ix.max().item() >= 1000 and ix.unique().numel() > 1)
 _chk('emb is 32 x 3 x 2', lambda: emb.shape == (32, 3, 2))
 _chk('the loss is the cross-entropy of those 32 rows', lambda: _close(loss.item(), F.cross_entropy(torch.tanh(torch.cat(torch.unbind(C[X[ix]], 1), 1) @ W1 + b1) @ W2 + b2, Y[ix]).item(), 1e-4))
 ''')
@@ -351,8 +352,13 @@ random.____(words)
 n1 = int(____*len(words))
 n2 = int(____*len(words))''',
   checks='''
-_chk('n1 is 32 and n2 is 36 for 40 names', lambda: n1 == 32 and n2 == 36)
-_chk('words holds the same names in a new order', lambda: sorted(words) == sorted(before) and words != before)
+_chk('n1 is 32 and n2 is 36 as ints for 40 names', lambda: type(n1) is int and type(n2) is int and n1 == 32 and n2 == 36)
+def _seed42():
+    _r = list(before)
+    random.seed(42)
+    random.shuffle(_r)
+    return words == _r
+_chk('words holds the same names shuffled with seed 42', _seed42)
 ''')
 
 SPLIT = BASE + '''
@@ -443,6 +449,7 @@ logits = h @ ____ + ____ # (32, 27)''',
   checks='''
 _chk('h is 32 x 200', lambda: h.shape == (32, 200))
 _chk('logits is 32 x 27', lambda: logits.shape == (32, 27))
+_chk('logits is h @ W2 + b2, with no tanh', lambda: torch.allclose(logits, h @ W2 + b2, atol=1e-5))
 _chk('the loss matches a forward pass that PyTorch checks', lambda: _close(loss.item(), F.cross_entropy(torch.tanh(torch.cat(torch.unbind(C[Xtr[ix]], 1), 1) @ W1 + b1) @ W2 + b2, Ytr[ix]).item(), 1e-4))
 ''')
 
@@ -532,7 +539,20 @@ def _eval_ref(X, Y):
         return F.cross_entropy(torch.tanh(C[X].view(-1, 6) @ W1 + b1) @ W2 + b2, Y).item()
 _chk('train_loss and dev_loss are plain floats', lambda: type(train_loss) is float and type(dev_loss) is float)
 _chk('train_loss matches the full training split', lambda: _close(train_loss, _eval_ref(Xtr, Ytr), 1e-4))
-_chk('dev_loss matches the full dev split (and no grad graph was built)', lambda: _close(dev_loss, _eval_ref(Xdev, Ydev), 1e-4) and not h.requires_grad)
+def _no_grad_both():
+    _orig = F.cross_entropy
+    _flags = []
+    def _wrap(*a, **kw):
+        _flags.append(torch.is_grad_enabled())
+        return _orig(*a, **kw)
+    _ns = dict(_g0)
+    F.cross_entropy = _wrap
+    try:
+        exec(_src, _ns)
+    finally:
+        F.cross_entropy = _orig
+    return len(_flags) >= 2 and not any(_flags)
+_chk('dev_loss matches the full dev split (and no grad graph was built for either pass)', lambda: _close(dev_loss, _eval_ref(Xdev, Ydev), 1e-4) and not h.requires_grad and _no_grad_both())
 ''')
 
 G2_BOX = '''torch.manual_seed(42)

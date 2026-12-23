@@ -166,8 +166,8 @@ _chk('Value(2.0).grad starts at 0.0', lambda: Value(2.0).grad == 0.0)
 def _t():
     a, b = Value(1.0), Value(2.0)
     return a, b, Value(3.0, (a, b), '+')
-_chk('_prev is the set of the children', lambda: (lambda a, b, v: v._prev == {a, b})(*_t()))
-_chk("_op keeps '+'", lambda: _t()[2]._op == '+')
+_chk('_prev is the set of the children (empty by default)', lambda: Value(2.0)._prev == set() and (lambda a, b, v: v._prev == {a, b})(*_t()))
+_chk("_op keeps '' by default and '+' when passed", lambda: Value(2.0)._op == '' and _t()[2]._op == '+')
 ''')
 
 A2_ANS = "        out = Value(self.data + other.data, (self, other), '+')"
@@ -223,7 +223,7 @@ L = ____ * ____''',
 _chk('e is -6.0', lambda: e.data == -6.0)
 _chk('d is 4.0', lambda: d.data == 4.0)
 _chk('L is -8.0', lambda: L.data == -8.0)
-_chk('the children of L are d and f', lambda: L._prev == {d, f})
+_chk('the graph wires e = a*b, d = e+c and L = d*f', lambda: e._prev == {a, b} and d._prev == {e, c} and L._prev == {d, f})
 ''')
 
 # ---------- Part B: backprop by hand ----------
@@ -342,6 +342,7 @@ _chk('x1w1 is -6.0', lambda: x1w1.data == -6.0)
 _chk('x2w2 is 0.0', lambda: x2w2.data == 0.0)
 _chk('x1w1x2w2 is -6.0', lambda: x1w1x2w2.data == -6.0)
 _chk('n is 0.8813735870195432', lambda: _close(n.data, 0.8813735870195432, 1e-12))
+_chk('the graph wires x1*w1, x2*w2, their sum, and + b', lambda: x1w1._prev == {x1, w1} and x2w2._prev == {x2, w2} and x1w1x2w2._prev == {x1w1, x2w2} and n._prev == {x1w1x2w2, b})
 ''')
 
 C2_ANS = '''        t = (math.exp(2*x) - 1)/(math.exp(2*x) + 1)
@@ -355,6 +356,7 @@ V.step(kind='here', id='c2', part='C', at='0:58:54', title='tanh as one operatio
         out = Value(____, (self, ), ____)''',
   checks='''
 _chk('Value(0.8813735870195432).tanh() is 0.7071', lambda: _close(Value(0.8813735870195432).tanh().data, 0.7071067811865476, 1e-9))
+_chk('tanh(0) is 0 and tanh(-0.5) matches math.tanh(-0.5)', lambda: _close(Value(0.0).tanh().data, 0.0, 1e-9) and _close(Value(-0.5).tanh().data, math.tanh(-0.5), 1e-9))
 _chk("its op is 'tanh'", lambda: Value(0.5).tanh()._op == 'tanh')
 _chk('its only child is the input', lambda: (lambda v: v.tanh()._prev == {v})(Value(0.5)))
 ''')
@@ -409,6 +411,15 @@ w1.grad = ____.data * x1w1.grad''',
 _chk('x1.grad is -1.5', lambda: _close(x1.grad, -1.5, 1e-9))
 _chk('w1.grad is 1.0', lambda: _close(w1.grad, 1.0, 1e-9))
 _chk('x2.grad is 0.5 and w2.grad is 0.0', lambda: _close(x2.grad, 0.5, 1e-9) and w2.grad == 0.0)
+def _w2_check():
+    _ns = dict(_g0)
+    _ns['x2'] = Value(4.0, label='x2')
+    _ns['w2'] = Value(1.0, label='w2')
+    _ns['x1'] = Value(2.0, label='x1')
+    _ns['w1'] = Value(-3.0, label='w1')
+    exec(_src, _ns)
+    return _close(_ns['w2'].grad, 2.0, 1e-9)
+_chk('w2.grad computes x2.data * x2w2.grad (checked with nonzero x2)', _w2_check)
 ''')
 
 # ---------- Part D: autograd ----------
@@ -476,7 +487,12 @@ def _v():
     v = Value(0.8813735870195432)
     v.tanh().backward()
     return v.grad
+def _reuse():
+    a = Value(0.8813735870195432)
+    (a.tanh() * Value(2.0) + a.tanh()).backward()
+    return a.grad
 _chk('tanh(0.8814): the input grad is 0.5', lambda: _close(_v(), 0.5, 1e-9))
+_chk('reused input with out.grad != 1 accumulates via += and * out.grad', lambda: _close(_reuse(), 1.5, 1e-9))
 _chk('neuron: x1.grad is -1.5', lambda: _close(_neuron()[0].grad, -1.5, 1e-9))
 ''')
 
@@ -502,7 +518,14 @@ def _df():
     f.backward()
     return a.grad, b.grad
 _chk('neuron: x1.grad is -1.5 and w1.grad is 1.0', lambda: (lambda r: _close(r[0].grad, -1.5, 1e-9) and _close(r[2].grad, 1.0, 1e-9))(_neuron()))
+def _shared():
+    a, b = Value(2.0), Value(3.0)
+    c = a * b
+    f = (c + c) * c
+    f.backward()
+    return a.grad, b.grad
 _chk('f = (a*b) * (a+b): a.grad is -3.0 and b.grad is -8.0', lambda: _df() == (-3.0, -8.0))
+_chk('shared internal node c = a*b in (c+c)*c is visited once: (72.0, 48.0)', lambda: _shared() == (72.0, 48.0))
 ''')
 
 D5_ANS = '''        self.grad = 1.0

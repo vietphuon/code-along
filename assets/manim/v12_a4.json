@@ -1,0 +1,60 @@
+{
+  "step": "12:a4",
+  "title": "KVCache prev_embedding smear state & advance(T) clock",
+  "duration": 54.05,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "a4_ch1",
+      "title": "Bigram Smear at T=1 Decode",
+      "caption": "Without prev_embedding, x[:, :-1] is empty at T=1.",
+      "start": 0.0,
+      "end": 23.4667
+    },
+    {
+      "index": 2,
+      "id": "a4_ch2",
+      "title": "prev_embedding & advance(T) Clock",
+      "caption": "Save x[:, -1:] and clone state on prefill(other).",
+      "start": 23.4667,
+      "end": 54.05
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a4_1a_smear",
+      "start": 0.0,
+      "end": 10.85,
+      "target": 10.85
+    },
+    {
+      "index": 2,
+      "id": "a4_1b_break",
+      "start": 10.85,
+      "end": 23.4667,
+      "target": 12.633
+    },
+    {
+      "index": 3,
+      "id": "a4_2a_prev",
+      "start": 23.4667,
+      "end": 38.9,
+      "target": 15.417
+    },
+    {
+      "index": 4,
+      "id": "a4_2b_clock",
+      "start": 38.9,
+      "end": 54.05,
+      "target": 14.65
+    }
+  ],
+  "video": "v12_a4.mp4",
+  "bytes": 1397571,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

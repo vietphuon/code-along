@@ -138,22 +138,49 @@ function createBridge() {
   }
 
   // Antigravity caps an MCP App at 4 concurrent serverTool calls; queue above 3 in flight.
+  // Keep heavy media blob tools on a low-priority 1-slot lane so db_get / run_step / mc_snapshot
+  // can never be starved behind multi-megabyte Manim MP4 or meme fallbacks.
   const MAX_IN_FLIGHT = 3;
+  const MAX_MEDIA_IN_FLIGHT = 1;
+  const MEDIA_TOOLS = new Set(['get_manim_video', 'get_meme', 'mc_get_qa_image']);
   let inFlight = 0;
-  const waitQueue: Array<() => void> = [];
+  let mediaInFlight = 0;
+  const highQueue: Array<() => void> = [];
+  const lowQueue: Array<() => void> = [];
+  function pumpQueue(): void {
+    while (inFlight < MAX_IN_FLIGHT && highQueue.length > 0) {
+      const next = highQueue.shift();
+      if (next) {
+        inFlight++;
+        next();
+      }
+    }
+    while (inFlight < MAX_IN_FLIGHT && mediaInFlight < MAX_MEDIA_IN_FLIGHT && lowQueue.length > 0) {
+      const next = lowQueue.shift();
+      if (next) {
+        inFlight++;
+        mediaInFlight++;
+        next();
+      }
+    }
+  }
   async function callToolQueued(name: string, args: AnyObj): Promise<AnyObj> {
     await ready;
     if (!app) throw new Error('MCP App not connected.');
-    if (inFlight >= MAX_IN_FLIGHT) {
-      await new Promise<void>((resolve) => waitQueue.push(resolve));
+    const isMedia = MEDIA_TOOLS.has(name);
+    const canRunNow = inFlight < MAX_IN_FLIGHT && (!isMedia || (mediaInFlight < MAX_MEDIA_IN_FLIGHT && highQueue.length === 0));
+    if (canRunNow) {
+      inFlight++;
+      if (isMedia) mediaInFlight++;
+    } else {
+      await new Promise<void>((resolve) => (isMedia ? lowQueue : highQueue).push(resolve));
     }
-    inFlight++;
     try {
       return unwrap(await app.callServerTool({ name, arguments: args }));
     } finally {
       inFlight--;
-      const next = waitQueue.shift();
-      if (next) next();
+      if (isMedia) mediaInFlight--;
+      pumpQueue();
     }
   }
 

@@ -1,0 +1,132 @@
+{
+  "step": "13:c3",
+  "title": "Sparse Attention Gate",
+  "duration": 119.7167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_sink_problem",
+      "title": "Why Softmax Forces Attention Sinks",
+      "caption": "Softmax rows sum to 1, forcing idle heads to dump weight onto token 0.",
+      "start": 0.0,
+      "end": 28.6833
+    },
+    {
+      "index": 2,
+      "id": "ch2_cheap_proj",
+      "title": "Reading Just the First k Channels",
+      "caption": "Project only x[..., :k] through Linear(k, H) and sigmoid.",
+      "start": 28.6833,
+      "end": 57.8667
+    },
+    {
+      "index": 3,
+      "id": "ch3_broadcast_mul",
+      "title": "Broadcasting Across Head Dimension",
+      "caption": "gate.unsqueeze(-1) scales each head vector cleanly from 0 to 1.",
+      "start": 57.8667,
+      "end": 89.6333
+    },
+    {
+      "index": 4,
+      "id": "ch4_code_impact",
+      "title": "Two-Line Code and Record 28",
+      "caption": "Minimal parameters, zero extra attention FLOPs, cleaner representations.",
+      "start": 89.6333,
+      "end": 119.7167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c3_1a_softmax",
+      "start": 0.0,
+      "end": 7.9167,
+      "target": 7.92
+    },
+    {
+      "index": 2,
+      "id": "c3_1b_sink",
+      "start": 7.9167,
+      "end": 18.4333,
+      "target": 10.53
+    },
+    {
+      "index": 3,
+      "id": "c3_1c_idea",
+      "start": 18.4333,
+      "end": 28.6833,
+      "target": 10.24
+    },
+    {
+      "index": 4,
+      "id": "c3_2a_slice",
+      "start": 28.6833,
+      "end": 39.2833,
+      "target": 10.6
+    },
+    {
+      "index": 5,
+      "id": "c3_2b_linear",
+      "start": 39.2833,
+      "end": 47.25,
+      "target": 7.97
+    },
+    {
+      "index": 6,
+      "id": "c3_2c_sigmoid",
+      "start": 47.25,
+      "end": 57.8667,
+      "target": 10.61
+    },
+    {
+      "index": 7,
+      "id": "c3_3a_unsqueeze",
+      "start": 57.8667,
+      "end": 69.3667,
+      "target": 11.51
+    },
+    {
+      "index": 8,
+      "id": "c3_3b_scale",
+      "start": 69.3667,
+      "end": 79.1167,
+      "target": 9.75
+    },
+    {
+      "index": 9,
+      "id": "c3_3c_extremes",
+      "start": 79.1167,
+      "end": 89.6333,
+      "target": 10.51
+    },
+    {
+      "index": 10,
+      "id": "c3_4a_code",
+      "start": 89.6333,
+      "end": 98.3167,
+      "target": 8.69
+    },
+    {
+      "index": 11,
+      "id": "c3_4b_cost",
+      "start": 98.3167,
+      "end": 108.05,
+      "target": 9.73
+    },
+    {
+      "index": 12,
+      "id": "c3_4c_impact",
+      "start": 108.05,
+      "end": 119.7167,
+      "target": 11.27
+    }
+  ],
+  "video": "v13_c3.mp4",
+  "bytes": 3596286,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

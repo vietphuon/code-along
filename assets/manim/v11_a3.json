@@ -1,0 +1,60 @@
+{
+  "step": "11:a3",
+  "title": "Safe calculator tool (use_calculator)",
+  "duration": 47.8167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "c3_ch1",
+      "title": "Input Allowlist Guards",
+      "caption": "nanochat/engine.py blocks dangerous expressions before eval.",
+      "start": 0.0,
+      "end": 25.1333
+    },
+    {
+      "index": 2,
+      "id": "c3_ch2",
+      "title": "Safe .count() & Empty Builtins",
+      "caption": "Blocks __import__, exec, eval, open, getattr.",
+      "start": 25.1333,
+      "end": 47.8167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c3_1a_guard",
+      "start": 0.0,
+      "end": 12.0167,
+      "target": 12.02
+    },
+    {
+      "index": 2,
+      "id": "c3_1b_math",
+      "start": 12.0167,
+      "end": 25.1333,
+      "target": 13.13
+    },
+    {
+      "index": 3,
+      "id": "c3_2a_count",
+      "start": 25.1333,
+      "end": 38.2167,
+      "target": 13.08
+    },
+    {
+      "index": 4,
+      "id": "c3_2b_eval",
+      "start": 38.2167,
+      "end": 47.8167,
+      "target": 9.09
+    }
+  ],
+  "video": "v11_a3.mp4",
+  "bytes": 1204762,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

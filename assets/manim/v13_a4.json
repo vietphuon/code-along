@@ -1,0 +1,132 @@
+{
+  "step": "13:a4",
+  "title": "Muon Optimizer (Newton-Schulz5 Orthogonalization)",
+  "duration": 151.95,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_polar_factor",
+      "title": "Ill-Conditioned Gradient Matrices",
+      "caption": "Raw gradients are dominated by a few singular values; polar factor U V^T equalizes all of them.",
+      "start": 0.0,
+      "end": 35.7167
+    },
+    {
+      "index": 2,
+      "id": "ch2_ns5_poly",
+      "title": "The Quintic Newton-Schulz Polynomial",
+      "caption": "Five iterations of p(s) = 3.4445s - 4.7750s^3 + 2.0315s^5 push singular values into [0.55, 1.35].",
+      "start": 35.7167,
+      "end": 81.8333
+    },
+    {
+      "index": 3,
+      "id": "ch3_bf16_loop",
+      "title": "Exact 5-Step Matrix Loop in bfloat16",
+      "caption": "Normalize in bf16, transpose tall matrices so A = X @ X.T stays small, and run 5 steps.",
+      "start": 81.8333,
+      "end": 118.1333
+    },
+    {
+      "index": 4,
+      "id": "ch4_muon_vs_adamw",
+      "title": "Muon vs AdamW Speedup",
+      "caption": "Orthogonalized bf16 updates deliver ~1.5x better sample efficiency and Records #3-#4.",
+      "start": 118.1333,
+      "end": 151.95
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "a4_1a_svd",
+      "start": 0.0,
+      "end": 11.6,
+      "target": 11.6
+    },
+    {
+      "index": 2,
+      "id": "a4_1b_skew",
+      "start": 11.6,
+      "end": 22.3833,
+      "target": 10.8
+    },
+    {
+      "index": 3,
+      "id": "a4_1c_polar",
+      "start": 22.3833,
+      "end": 35.7167,
+      "target": 13.32
+    },
+    {
+      "index": 4,
+      "id": "a4_2a_why_poly",
+      "start": 35.7167,
+      "end": 48.9167,
+      "target": 13.2
+    },
+    {
+      "index": 5,
+      "id": "a4_2b_poly_plot",
+      "start": 48.9167,
+      "end": 65.6833,
+      "target": 16.77
+    },
+    {
+      "index": 6,
+      "id": "a4_2c_iter",
+      "start": 65.6833,
+      "end": 81.8333,
+      "target": 16.15
+    },
+    {
+      "index": 7,
+      "id": "a4_3a_norm",
+      "start": 81.8333,
+      "end": 93.3667,
+      "target": 11.53
+    },
+    {
+      "index": 8,
+      "id": "a4_3b_transpose",
+      "start": 93.3667,
+      "end": 105.4167,
+      "target": 12.06
+    },
+    {
+      "index": 9,
+      "id": "a4_3c_loop",
+      "start": 105.4167,
+      "end": 118.1333,
+      "target": 12.71
+    },
+    {
+      "index": 10,
+      "id": "a4_4a_curves",
+      "start": 118.1333,
+      "end": 128.6333,
+      "target": 10.5
+    },
+    {
+      "index": 11,
+      "id": "a4_4b_equalize",
+      "start": 128.6333,
+      "end": 139.95,
+      "target": 11.32
+    },
+    {
+      "index": 12,
+      "id": "a4_4c_record",
+      "start": 139.95,
+      "end": 151.95,
+      "target": 11.6
+    }
+  ],
+  "video": "v13_a4.mp4",
+  "bytes": 4544664,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

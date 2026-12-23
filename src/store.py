@@ -3,10 +3,10 @@
 Shared between the Antigravity MCP App server and the on-demand iPhone LAN server.
 Documents use the same keys as the legacy Claude Artifact DB:
   - codealong/code, codealong/grade, codealong/results (Video 1)
-  - codealong/code-02 .. codealong/code-10
-  - codealong/grade-02 .. codealong/grade-10
-  - codealong/results-02 .. codealong/results-10
-  - codealong/runs, codealong/runs-02 .. codealong/runs-10 (personal training curves)
+  - codealong/code-02 .. codealong/code-12 (02-10 lessons, 11-12 speedrun tracks)
+  - codealong/grade-02 .. codealong/grade-12
+  - codealong/results-02 .. codealong/results-12
+  - codealong/runs, codealong/runs-02 .. codealong/runs-12 (personal training curves)
 """
 from __future__ import annotations
 

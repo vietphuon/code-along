@@ -1,0 +1,132 @@
+{
+  "step": "13:e6",
+  "title": "ANVIL2 Stack: Sampled Softmax, N-Gram Table, Twin-Rail, Tail EMA",
+  "duration": 149.9833,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_softmax_ngram",
+      "title": "Sampled Softmax & Hashed N-Gram Table",
+      "caption": "Record #92 pairs active-subset Sampled Softmax with hashed bigram and trigram embeddings.",
+      "start": 0.0,
+      "end": 36.4667
+    },
+    {
+      "index": 2,
+      "id": "ch2_twin_rail",
+      "title": "Twin-Rail Momentum & ANVIL Whitening",
+      "caption": "Fast (0.85) and slow (0.98) rails blend into Nesterov lookahead, then 6 quintic maps whiten.",
+      "start": 36.4667,
+      "end": 74.1167
+    },
+    {
+      "index": 3,
+      "id": "ch3_cwd_ema",
+      "title": "Slow-Rail Cautious Weight Decay & Tail EMA",
+      "caption": "Slow-rail CWD protects opposing weights while Tail EMA averages the noisy final steps.",
+      "start": 74.1167,
+      "end": 108.35
+    },
+    {
+      "index": 4,
+      "id": "ch4_stack_record",
+      "title": "Full ANVIL2 Stack Ablation & Sub-40s Record",
+      "caption": "All four ANVIL2 pillars compound to beat AdamW sharply and hit 39.9s on 8xH100.",
+      "start": 108.35,
+      "end": 149.9833
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "e6_1a_barrier",
+      "start": 0.0,
+      "end": 13.4167,
+      "target": 13.43
+    },
+    {
+      "index": 2,
+      "id": "e6_1b_sampled",
+      "start": 13.4167,
+      "end": 25.6667,
+      "target": 12.24
+    },
+    {
+      "index": 3,
+      "id": "e6_1c_ngram",
+      "start": 25.6667,
+      "end": 36.4667,
+      "target": 10.8
+    },
+    {
+      "index": 4,
+      "id": "e6_2a_rails",
+      "start": 36.4667,
+      "end": 49.9667,
+      "target": 13.51
+    },
+    {
+      "index": 5,
+      "id": "e6_2b_blend",
+      "start": 49.9667,
+      "end": 62.1,
+      "target": 12.12
+    },
+    {
+      "index": 6,
+      "id": "e6_2c_whiten",
+      "start": 62.1,
+      "end": 74.1167,
+      "target": 12.02
+    },
+    {
+      "index": 7,
+      "id": "e6_3a_cwd",
+      "start": 74.1167,
+      "end": 86.1333,
+      "target": 12.02
+    },
+    {
+      "index": 8,
+      "id": "e6_3b_step",
+      "start": 86.1333,
+      "end": 97.0667,
+      "target": 10.94
+    },
+    {
+      "index": 9,
+      "id": "e6_3c_ema",
+      "start": 97.0667,
+      "end": 108.35,
+      "target": 11.28
+    },
+    {
+      "index": 10,
+      "id": "e6_4a_curves",
+      "start": 108.35,
+      "end": 121.0667,
+      "target": 12.71
+    },
+    {
+      "index": 11,
+      "id": "e6_4b_synergy",
+      "start": 121.0667,
+      "end": 132.8167,
+      "target": 11.75
+    },
+    {
+      "index": 12,
+      "id": "e6_4c_impact",
+      "start": 132.8167,
+      "end": 149.9833,
+      "target": 16.78
+    }
+  ],
+  "video": "v13_e6.mp4",
+  "bytes": 4757356,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

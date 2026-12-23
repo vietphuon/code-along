@@ -156,18 +156,20 @@ const M1_VALS = "{_k: [_v.data, _v.grad] for _k, _v in list(globals().items()) i
 // ---------- drag a leaf up or down: its number changes by 1, and the graph follows ----------
 function M1_drag(P, G, leaves, Z) {
   let dr = null;
-  const svgY = e => { const m = P.svg.getScreenCTM().inverse(); return -(e.clientX * m.b + e.clientY * m.d + m.f); };
+  const svgY = e => { const ctm = P.svg.getScreenCTM(); if (!ctm) return null; const m = ctm.inverse(); return -(e.clientX * m.b + e.clientY * m.d + m.f); };
   const leafOf = e => { const g = e.target && e.target.closest && e.target.closest('[data-node]'); return g && leaves.includes(g.dataset.node) ? g.dataset.node : null; };
   leaves.forEach(k => { G.box[k].g.style.cursor = 'ns-resize'; });
   P.svg.addEventListener('pointerdown', e => {
     const k = leafOf(e); if (!k) return;
-    dr = {k, y0: svgY(e), v0: Z.leaf[k]};
+    const y0 = svgY(e); if (y0 === null) return;
+    dr = {k, y0, v0: Z.leaf[k]};
     try { P.svg.setPointerCapture(e.pointerId); } catch (x) {}
     e.preventDefault();
   });
   P.svg.addEventListener('pointermove', e => {
     if (!dr) return;
-    const v = Math.max(-9, Math.min(12, dr.v0 + Math.round((svgY(e) - dr.y0) / 0.25)));
+    const y = svgY(e); if (y === null) return;
+    const v = Math.max(-9, Math.min(12, dr.v0 + Math.round((y - dr.y0) / 0.25)));
     if (v !== Z.leaf[dr.k]) { Z.leaf[dr.k] = v; Z.dragged = true; Z.redraw(); P.say('<em>' + dr.k + '</em> = ' + M1_fmt(v)); }
   });
   const up = () => { dr = null; };

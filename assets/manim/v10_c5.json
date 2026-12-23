@@ -1,132 +1,60 @@
 {
   "step": "10:c5",
-  "title": "1-Token Smear Embedding",
-  "duration": 130.55,
+  "title": "experiment_refactor pre-packed uint16 .bin shards",
+  "duration": 56.7167,
   "width": 1280,
   "height": 720,
   "fps": 60,
   "beats": [
     {
       "index": 1,
-      "id": "ch1_bigram_tax",
-      "title": "The Layer-0 Bigram Tax",
-      "caption": "Early attention heads waste capacity looking 1 step back for bigram pairs.",
+      "id": "c5_ch1",
+      "title": "Offline uint16 Binary Shards",
+      "caption": "chat_prepare.py packs (inputs, targets) offline -> 216-LOC chat_train.py.",
       "start": 0.0,
-      "end": 33.85
+      "end": 30.4333
     },
     {
       "index": 2,
-      "id": "ch2_causal_shift",
-      "title": "Causal 1-Step Shift and Zero Pad",
-      "caption": "Prepend zeros at t=0, shift x[:, :-1] right by 1, and add gated predecessor.",
-      "start": 33.85,
-      "end": 65.1333
-    },
-    {
-      "index": 3,
-      "id": "ch3_causality_probe",
-      "title": "Strict Causality and Bigram Probe",
-      "caption": "Future tokens never leak backward, and zero-attention bigram probes drop sharply.",
-      "start": 65.1333,
-      "end": 98.4
-    },
-    {
-      "index": 4,
-      "id": "ch4_code_impact",
-      "title": "Two-Line Code and Record 34",
-      "caption": "O(BTD) embedding smear delivers a clean wallclock gain before attention begins.",
-      "start": 98.4,
-      "end": 130.55
+      "id": "c5_ch2",
+      "title": "Sentinel 65535 -> -1",
+      "caption": "Unsigned uint16 maps ignore_index via 65535.",
+      "start": 30.4333,
+      "end": 56.7167
     }
   ],
   "microbeats": [
     {
       "index": 1,
-      "id": "c5_1a_tokens",
+      "id": "c5_1a_off",
       "start": 0.0,
-      "end": 9.9667,
-      "target": 9.97
+      "end": 12.8167,
+      "target": 12.83
     },
     {
       "index": 2,
-      "id": "c5_1b_head_waste",
-      "start": 9.9667,
-      "end": 21.9833,
-      "target": 12.03
+      "id": "c5_1b_bin",
+      "start": 12.8167,
+      "end": 30.4333,
+      "target": 17.62
     },
     {
       "index": 3,
-      "id": "c5_1c_smear_idea",
-      "start": 21.9833,
-      "end": 33.85,
-      "target": 11.86
+      "id": "c5_2a_sen",
+      "start": 30.4333,
+      "end": 42.05,
+      "target": 11.61
     },
     {
       "index": 4,
-      "id": "c5_2a_row",
-      "start": 33.85,
-      "end": 41.1167,
-      "target": 7.27
-    },
-    {
-      "index": 5,
-      "id": "c5_2b_shift",
-      "start": 41.1167,
-      "end": 53.1667,
-      "target": 12.04
-    },
-    {
-      "index": 6,
-      "id": "c5_2c_add",
-      "start": 53.1667,
-      "end": 65.1333,
-      "target": 11.97
-    },
-    {
-      "index": 7,
-      "id": "c5_3a_causal",
-      "start": 65.1333,
-      "end": 75.4,
-      "target": 10.26
-    },
-    {
-      "index": 8,
-      "id": "c5_3b_probe",
-      "start": 75.4,
-      "end": 87.4833,
-      "target": 12.09
-    },
-    {
-      "index": 9,
-      "id": "c5_3c_free_heads",
-      "start": 87.4833,
-      "end": 98.4,
-      "target": 10.91
-    },
-    {
-      "index": 10,
-      "id": "c5_4a_code",
-      "start": 98.4,
-      "end": 109.9,
-      "target": 11.5
-    },
-    {
-      "index": 11,
-      "id": "c5_4b_cost",
-      "start": 109.9,
-      "end": 119.6167,
-      "target": 9.72
-    },
-    {
-      "index": 12,
-      "id": "c5_4c_impact",
-      "start": 119.6167,
-      "end": 130.55,
-      "target": 10.54
+      "id": "c5_2b_dec",
+      "start": 42.05,
+      "end": 56.7167,
+      "target": 14.16
     }
   ],
   "video": "v10_c5.mp4",
-  "bytes": 3963975,
+  "bytes": 1637643,
   "audio": true,
   "ttsEngine": "gemini"
 }

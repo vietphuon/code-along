@@ -38,6 +38,7 @@ import runner  # noqa: E402
 from store import ProgressStore  # noqa: E402
 
 APP_URI = 'ui://code-along/app.html'
+MC_TABS: tuple[str, ...] = ('overview', 'gpt-lab', 'compute', 'speedrun', 'drills', 'manim', 'ops')
 MEMES_DIR = ROOT / 'memes'
 CDN_CONFIG_PATH = ROOT / 'cdn.json'
 APP_HTML_PATH = pathlib.Path(os.environ.get('CODEALONG_APP_HTML', str(ROOT / 'dist/app.html'))).expanduser().resolve()
@@ -77,30 +78,24 @@ OPEN_META = {
     'ui': {'resourceUri': APP_URI},
     'com.google.antigravity/ui': {
         'entrypoints': [
-            {'type': 'aux_pane', 'title': 'Code-Along'},
-            {'type': 'global', 'title': 'Code-Along'},
+            {'type': 'aux_pane', 'title': 'GPT-2 Speedrun'},
+            {'type': 'global', 'title': 'GPT-2 Speedrun'},
         ]
     },
 }
 MC_OPEN_META = {
     'ui': {'resourceUri': APP_URI},
-    'com.google.antigravity/ui': {
-        'entrypoints': [
-            {'type': 'aux_pane', 'title': 'Road to GPT-2 Speedrun'},
-            {'type': 'global', 'title': 'Road to GPT-2 Speedrun'},
-        ]
-    },
 }
 
 TOOLS: list[dict[str, Any]] = [
     {
         'name': 'open_code_along',
-        'title': 'Code-Along',
-        'description': 'Open the Karpathy Zero to Hero Code-Along interactive app in the side pane or sidebar, optionally jumping to a specific video (1-10) and step id.',
+        'title': 'GPT-2 Speedrun',
+        'description': 'Open GPT-2 Speedrun (Zero-to-Hero lessons 1-12, Speedrun Tracks T1/T3, and Mission Control) in Antigravity, remembering your last view unless a specific chapter/step is given.',
         'inputSchema': {
             'type': 'object',
             'properties': {
-                'video': {'type': 'integer', 'minimum': 1, 'maximum': 10, 'description': 'Optional video number (1-10)'},
+                'video': {'type': 'integer', 'minimum': 1, 'maximum': 14, 'description': 'Optional chapter number (1-12 lessons, 13-14 speedrun tracks)'},
                 'step': {'type': 'string', 'description': 'Optional step id (e.g. a1, b5)'},
             },
         },
@@ -108,14 +103,14 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         'name': 'open_mission_control',
-        'title': 'Road to GPT-2 Speedrun',
-        'description': 'Open the Road to GPT-2 Speedrun Mission Control dashboard inside Code-Along (side pane or sidebar), optionally selecting a sub-tab (overview, gpt-lab, compute, speedrun, manim, ops).',
+        'title': 'GPT-2 Speedrun — Mission Control',
+        'description': 'Jump directly to a GPT-2 Speedrun Mission Control dashboard tab (overview, gpt-lab, compute, speedrun, drills, manim, ops).',
         'inputSchema': {
             'type': 'object',
             'properties': {
                 'tab': {
                     'type': 'string',
-                    'enum': ['overview', 'gpt-lab', 'compute', 'speedrun', 'manim', 'ops'],
+                    'enum': list(MC_TABS),
                     'description': 'Optional Mission Control sub-tab.',
                 },
             },
@@ -125,11 +120,11 @@ TOOLS: list[dict[str, Any]] = [
     {
         'name': 'get_progress',
         'title': 'Read Code-Along progress',
-        'description': 'Read saved user code, latest check results, and submitted grade for a Code-Along video (1-10) or specific step.',
+        'description': 'Read saved user code, latest check results, and submitted grade for a Code-Along chapter (1-12 lessons, 13-14 speedrun tracks) or specific step.',
         'inputSchema': {
             'type': 'object',
             'properties': {
-                'video': {'type': 'integer', 'minimum': 1, 'maximum': 10, 'description': 'Video number (1-10). Omit to get an overview across all videos.'},
+                'video': {'type': 'integer', 'minimum': 1, 'maximum': 14, 'description': 'Chapter number (1-12 lessons, 13-14 speedrun tracks). Omit to get an overview across all chapters.'},
                 'step': {'type': 'string', 'description': 'Optional step id within the video (e.g. b5).'},
             },
         },
@@ -148,7 +143,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         'name': 'db_status',
-        'description': 'Read compact status metadata for all 10 videos in one call.',
+        'description': 'Read compact status metadata for all lessons and speedrun tracks in one call.',
         'inputSchema': {'type': 'object', 'properties': {}},
         'annotations': {'readOnlyHint': True},
         '_meta': APP_ONLY_META,
@@ -292,7 +287,7 @@ TOOLS: list[dict[str, Any]] = [
         'description': 'Load one compiled per-chapter JS bundle locally (offline or local-dev fallback).',
         'inputSchema': {
             'type': 'object',
-            'properties': {'video': {'type': 'integer', 'minimum': 1, 'maximum': 10}},
+            'properties': {'video': {'type': 'integer', 'minimum': 1, 'maximum': 14}},
             'required': ['video'],
         },
         'annotations': {'readOnlyHint': True},
@@ -389,41 +384,56 @@ def _doc_keys(video: int) -> dict[str, str]:
     }
 
 
+def _parse_video_num(video: Any) -> int:
+    if isinstance(video, bool):
+        raise ValueError('video must be between 1 and 14.')
+    n = int(video)
+    if not (1 <= n <= 14):
+        raise ValueError('video must be between 1 and 14.')
+    return n
+
+
 def _handle_get_progress(args: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     video = args.get('video')
     step = args.get('step')
     if video is None:
         all_docs = STORE.list_all()
         summary = {}
-        for n in range(1, 11):
+        for n in range(1, 15):
             dk = _doc_keys(n)
-            c = all_docs.get(dk['code']) or {}
-            g = all_docs.get(dk['grade']) or {}
-            r = all_docs.get(dk['results']) or {}
+            c = all_docs.get(dk['code']) if isinstance(all_docs.get(dk['code']), dict) else {}
+            g = all_docs.get(dk['grade']) if isinstance(all_docs.get(dk['grade']), dict) else {}
+            r = all_docs.get(dk['results']) if isinstance(all_docs.get(dk['results']), dict) else {}
             summary[f'v{n:02d}'] = {
-                'savedSteps': len((c.get('code') or {})),
-                'resultsSteps': len((r.get('steps') or {})),
+                'savedSteps': len(c.get('code')) if isinstance(c.get('code'), dict) else 0,
+                'resultsSteps': len(r.get('steps')) if isinstance(r.get('steps'), dict) else 0,
                 'grade': {'passed': g.get('passed'), 'total': g.get('total'), 'at': g.get('at')} if g else None,
                 'updatedAt': c.get('at'),
             }
         return json.dumps(summary, indent=2), {'videos': summary}
 
-    n = int(video)
-    if not (1 <= n <= 10):
-        raise ValueError('video must be between 1 and 10.')
+    n = _parse_video_num(video)
     dk = _doc_keys(n)
-    c = STORE.get(dk['code']) or {}
-    g = STORE.get(dk['grade']) or {}
-    r = STORE.get(dk['results']) or {}
+    c_raw = STORE.get(dk['code'])
+    g_raw = STORE.get(dk['grade'])
+    r_raw = STORE.get(dk['results'])
+    c = c_raw if isinstance(c_raw, dict) else {}
+    g = g_raw if isinstance(g_raw, dict) else {}
+    r = r_raw if isinstance(r_raw, dict) else {}
     if step:
+        code_map = c.get('code') if isinstance(c.get('code'), dict) else {}
+        local_map = c.get('local') if isinstance(c.get('local'), dict) else {}
+        hint_map = c.get('hint') if isinstance(c.get('hint'), dict) else {}
+        r_steps = r.get('steps') if isinstance(r.get('steps'), dict) else {}
+        g_steps = g.get('steps') if isinstance(g.get('steps'), dict) else {}
         payload = {
             'video': n,
             'step': step,
-            'code': (c.get('code') or {}).get(step),
-            'local': (c.get('local') or {}).get(step),
-            'hint': (c.get('hint') or {}).get(step, 0),
-            'result': (r.get('steps') or {}).get(step),
-            'gradeStep': (g.get('steps') or {}).get(step),
+            'code': code_map.get(step),
+            'local': local_map.get(step),
+            'hint': hint_map.get(step, 0),
+            'result': r_steps.get(step),
+            'gradeStep': g_steps.get(step),
         }
         return json.dumps(payload, indent=2), payload
 
@@ -452,9 +462,7 @@ def _handle_get_manim_video(name: str) -> dict[str, Any]:
 
 
 def _handle_get_chapter_bundle(video: int) -> dict[str, Any]:
-    n = int(video)
-    if not (1 <= n <= 10):
-        raise ValueError('video must be between 1 and 10.')
+    n = _parse_video_num(video)
     cdn_dir = _cdn_dir().resolve()
     manifest_path = cdn_dir / 'manifest.json'
     if not manifest_path.is_file():
@@ -474,7 +482,14 @@ def _handle_get_chapter_bundle(video: int) -> dict[str, Any]:
 
 def _handle_open_obsidian(rel_path: str) -> dict[str, Any]:
     allowed = ('build-along/', 'study/', 'wiki/')
-    if not isinstance(rel_path, str) or not rel_path.startswith(allowed) or '..' in rel_path.split('/'):
+    if (
+        not isinstance(rel_path, str)
+        or not rel_path.startswith(allowed)
+        or '\\' in rel_path
+        or any(ch in rel_path for ch in ('\r', '\n', '\x00'))
+        or '..' in urllib.parse.unquote(rel_path).split('/')
+        or not rel_path.split('/', 1)[1].strip()
+    ):
         raise ValueError(f'Invalid ml-wiki path: {rel_path!r}')
     uri = 'obsidian://open?vault=ml-wiki&file=' + urllib.parse.quote(rel_path, safe='/')
     subprocess.Popen(['open', '-g', uri], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -483,23 +498,24 @@ def _handle_open_obsidian(rel_path: str) -> dict[str, Any]:
 
 def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == 'open_code_along':
-        out: dict[str, Any] = {'view': 'exercise'}
+        has_target = args.get('video') is not None or bool(args.get('step'))
+        out: dict[str, Any] = {'view': 'exercise' if has_target else 'last'}
         if args.get('video') is not None:
-            out['video'] = int(args['video'])
+            out['video'] = _parse_video_num(args['video'])
         if args.get('step'):
             out['step'] = str(args['step'])
-        msg = 'Opened Karpathy Code-Along'
+        msg = 'Opened GPT-2 Speedrun'
         if out.get('video'):
-            msg += f" at Video {out['video']}" + (f" step {out['step']}" if out.get('step') else '')
+            msg += f" at Chapter {out['video']}" + (f" step {out['step']}" if out.get('step') else '')
         return {'content': [{'type': 'text', 'text': msg + '.'}], 'structuredContent': out}
 
     if name == 'open_mission_control':
         tab = str(args.get('tab') or 'overview')
-        if tab not in ('overview', 'gpt-lab', 'compute', 'speedrun', 'manim', 'ops'):
+        if tab not in MC_TABS:
             tab = 'overview'
         out = {'view': 'mission_control', 'tab': tab}
         return {
-            'content': [{'type': 'text', 'text': f'Opened Road to GPT-2 Speedrun — Mission Control ({tab}).'}],
+            'content': [{'type': 'text', 'text': f'Opened GPT-2 Speedrun — Mission Control ({tab}).'}],
             'structuredContent': out,
         }
 
@@ -537,8 +553,8 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
                 args['video'],
                 args['step'],
                 args['code'],
-                backend=args.get('backend', 'local'),
-                gpu=args.get('gpu', 'T4'),
+                backend=args.get('backend') or 'local',
+                gpu=args.get('gpu') or 'T4',
                 max_secs=args.get('max_secs'),
                 fresh_run=bool(args.get('fresh_run', False)),
             )
@@ -554,7 +570,9 @@ def dispatch_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         return {'content': [{'type': 'text', 'text': _json_dumps(res)}], 'structuredContent': res}
 
     if name == 'extend_train_job':
-        res = _sanitize_json(runner.extend_train_job(args['job_id'], add_secs=int(args.get('add_secs', 900))))
+        raw_add = args.get('add_secs')
+        add_secs = 900 if raw_add is None else int(raw_add)
+        res = _sanitize_json(runner.extend_train_job(args['job_id'], add_secs=add_secs))
         return {'content': [{'type': 'text', 'text': _json_dumps(res)}], 'structuredContent': res}
 
     if name == 'finish_train_job':
@@ -643,8 +661,13 @@ def reply(id_: Any, result: Any = None, error: dict[str, Any] | None = None) -> 
 
 
 def handle_request(req: dict[str, Any]) -> tuple[Any, dict[str, Any] | None]:
+    if not isinstance(req, dict):
+        return None, {'code': -32600, 'message': 'Invalid Request'}
     method = req.get('method')
-    params = req.get('params') or {}
+    raw_params = req.get('params')
+    if raw_params is not None and not isinstance(raw_params, dict):
+        return None, {'code': -32602, 'message': 'params must be an object'}
+    params = raw_params or {}
 
     if method == 'initialize':
         return {
@@ -661,7 +684,10 @@ def handle_request(req: dict[str, Any]) -> tuple[Any, dict[str, Any] | None]:
 
     if method == 'tools/call':
         name = params.get('name', '')
-        args = params.get('arguments') or {}
+        raw_args = params.get('arguments')
+        if raw_args is not None and not isinstance(raw_args, dict):
+            return None, {'code': -32602, 'message': 'arguments must be an object'}
+        args = raw_args or {}
         try:
             return dispatch_tool(name, args), None
         except KeyError as e:
@@ -719,6 +745,8 @@ def serve() -> None:
         try:
             req = json.loads(line)
         except ValueError:
+            continue
+        if not isinstance(req, dict):
             continue
         id_ = req.get('id')
         if id_ is None:

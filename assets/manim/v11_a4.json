@@ -1,0 +1,60 @@
+{
+  "step": "11:a4",
+  "title": "Models need tokens to think (CoT vs direct)",
+  "duration": 44.9333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "c4_ch1",
+      "title": "Fixed Compute Per Token",
+      "caption": "One forward pass = finite serial depth.",
+      "start": 0.0,
+      "end": 23.6667
+    },
+    {
+      "index": 2,
+      "id": "c4_ch2",
+      "title": "Scratchpad Working Memory",
+      "caption": "Intermediate tokens multiply effective serial depth.",
+      "start": 23.6667,
+      "end": 44.9333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c4_1a_fix",
+      "start": 0.0,
+      "end": 12.25,
+      "target": 12.26
+    },
+    {
+      "index": 2,
+      "id": "c4_1b_fail",
+      "start": 12.25,
+      "end": 23.6667,
+      "target": 11.41
+    },
+    {
+      "index": 3,
+      "id": "c4_2a_cot",
+      "start": 23.6667,
+      "end": 34.0667,
+      "target": 10.41
+    },
+    {
+      "index": 4,
+      "id": "c4_2b_win",
+      "start": 34.0667,
+      "end": 44.9333,
+      "target": 10.36
+    }
+  ],
+  "video": "v11_a4.mp4",
+  "bytes": 1254970,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

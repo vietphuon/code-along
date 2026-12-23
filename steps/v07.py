@@ -1,4 +1,4 @@
-"""Video 7, Let's build GPT: 31 code-along steps (23 coding + 8 live training bridges) from build-along 07-build-gpt step01 to step09.
+"""Video 7, Let's build GPT: 33 code-along steps (25 coding + 8 live training bridges) from build-along 07-build-gpt step01 to step09.
 
 Times come from those files and from the chapter transcripts. Reference code is Andrej Karpathy's (MIT).
 The step ids a1 ... i4 are keys in the owner's saved code (db codealong/code): do not rename them.
@@ -232,7 +232,7 @@ V.step(kind='here', id='a1', part='A', at='0:09:29', title='The vocabulary: ever
 vocab_size = ____(chars)''',
   checks='''
 _chk('the short text has 30 different characters', lambda: vocab_size == 30)
-_chk('chars is sorted: newline and space come first, z comes last', lambda: chars[:2] == ['\\n', ' '] and chars[-1] == 'z' and len(chars) == 30)
+_chk('chars is the sorted list of all 30 unique characters in text', lambda: chars == sorted(set(text)) and len(chars) == 30)
 ''')
 
 V.step(kind='here', id='a2', part='A', at='0:09:50', title='encode and decode',
@@ -247,8 +247,8 @@ encode = lambda s: [____[c] for c in s]
 decode = lambda l: "".join([____[i] for i in l])''',
   checks='''
 _chk("encode('hear') is [15, 13, 10, 23]", lambda: encode('hear') == [15, 13, 10, 23])
-_chk("decode(encode('hear')) gives 'hear'", lambda: decode(encode('hear')) == 'hear')
-_chk('decode(encode(text)) gives the text back', lambda: decode(encode(text)) == text)
+_chk("stoi and itos map every char in chars to its index and back", lambda: stoi == {c: i for i, c in enumerate(chars)} and itos == {i: c for i, c in enumerate(chars)})
+_chk('encode(text) uses chars indices and decode(encode(text)) gives the text back', lambda: encode(text) == [chars.index(c) for c in text] and decode(encode(text)) == text)
 ''')
 
 V.step(kind='mac', id='a3', part='A', at='0:12:55', title='The whole text as a tensor, split 90/10',
@@ -262,9 +262,10 @@ n = int(____ * len(data))
 train_data = data[____]
 val_data = data[____]''',
   checks='''
-_chk('data holds all 1115394 characters as integers', lambda: data.shape == (1115394,) and data.dtype == torch.long)
+_ref_data = torch.tensor(encode(text), dtype=torch.long)
+_chk('data holds all 1115394 characters as integers matching encode(text)', lambda: data.shape == (1115394,) and data.dtype == torch.long and torch.equal(data, _ref_data))
 _chk('train_data has 1003854 and val_data has 111540', lambda: len(train_data) == 1003854 and len(val_data) == 111540)
-_chk('val_data starts right where train_data ends', lambda: torch.equal(torch.cat([train_data[-3:], val_data[:3]]), torch.tensor(encode(text))[1003851:1003857]))
+_chk('train_data and val_data match the exact 90/10 split of data', lambda: torch.equal(train_data, _ref_data[:1003854]) and torch.equal(val_data, _ref_data[1003854:]))
 ''')
 
 GB_ANS = '''    ix = torch.randint(len(data) - block_size, (batch_size,))
@@ -285,9 +286,17 @@ torch.manual_seed(1337)
 xb, yb = get_batch("train", 4, 8, "cpu")
 torch.manual_seed(1337)
 _ix = torch.randint(len(train_data) - 8, (4,))
+_rx = torch.stack([train_data[i:i + 8] for i in _ix])
+_ry = torch.stack([train_data[i + 1:i + 9] for i in _ix])
+torch.manual_seed(1337)
+_xv, _yv = get_batch("val", 4, 8, "cpu")
+torch.manual_seed(1337)
+_ixv = torch.randint(len(val_data) - 8, (4,))
+_rxv = torch.stack([val_data[i:i + 8] for i in _ixv])
+_ryv = torch.stack([val_data[i + 1:i + 9] for i in _ixv])
 _chk('x and y are 4 x 8', lambda: xb.shape == (4, 8) and yb.shape == (4, 8))
-_chk('row 0 of x is the chunk of train_data at the first random start', lambda: torch.equal(xb[0], train_data[_ix[0]:_ix[0] + 8]))
-_chk('y is x shifted one token to the left', lambda: torch.equal(xb[:, 1:], yb[:, :-1]) and yb[3, 7].item() == train_data[_ix[3] + 8].item())
+_chk('all 4 rows of x match train_data at the random start points', lambda: torch.equal(xb, _rx))
+_chk('y is x shifted by 1 and split="val" draws from val_data', lambda: torch.equal(yb, _ry) and torch.equal(_xv, _rxv) and torch.equal(_yv, _ryv))
 ''')
 
 # ---------- Part B: the bigram model ----------
@@ -306,8 +315,8 @@ V.step(kind='mac', id='b1', part='B', at='0:23:04', title='Bigram: each token re
   checks='''
 torch.manual_seed(1337)
 m = BigramLanguageModel(vocab_size)
-_chk('with no targets, a 4 x 8 batch gives 4 x 8 x 65 logits', lambda: m(xb)[0].shape == (4, 8, 65))
-_chk('the logits for each token are its row of the table', lambda: torch.equal(m(xb)[0][1, 2], m.token_embedding_table.weight[xb[1, 2]]))
+_chk('token_embedding_table is 65 x 65 and a 4 x 8 batch gives 4 x 8 x 65 logits', lambda: m.token_embedding_table.weight.shape == (65, 65) and m(xb)[0].shape == (4, 8, 65))
+_chk('the logits for every token are its row of the table', lambda: torch.equal(m(xb)[0], m.token_embedding_table.weight[xb]))
 ''')
 
 B2_ANS = '''            B, T, C = logits.shape
@@ -329,8 +338,8 @@ V.step(kind='mac', id='b2', part='B', at='0:27:04', title='The loss: reshape to 
 torch.manual_seed(1337)
 m = BigramLanguageModel(vocab_size)
 logits, loss = m(xb, yb)
-_chk('with targets, logits come back as 32 x 65', lambda: logits.shape == (32, 65))
-_chk('the loss matches a cross-entropy on the table rows', lambda: _close(loss.item(), F.cross_entropy(m.token_embedding_table.weight[xb.view(-1)], yb.view(-1)).item(), 1e-5))
+_chk('with targets, logits reshape to (B*T, C) for any batch shape', lambda: logits.shape == (32, 65) and m(xb[:2, :3].contiguous(), yb[:2, :3].contiguous())[0].shape == (6, 65))
+_chk('the loss matches cross-entropy on the table rows and keeps requires_grad', lambda: loss.requires_grad and _close(loss.item(), F.cross_entropy(m.token_embedding_table.weight[xb.view(-1)], yb.view(-1)).item(), 1e-5))
 ''')
 
 B3_ANS = '''            logits, loss = self(idx)
@@ -475,10 +484,13 @@ for step in range(max_iters):
     'bridge_body': 'Training longer will not beat ~2.49 and the text stays gibberish because tokens never talk to each other. In Part C, you build the simplest way for token t to average past tokens 0..t, then turn that math into self-attention.',
   },
   checks='''
-_chk('estimate_loss returns train and val floats', lambda: 'train' in losses and 'val' in losses and isinstance(losses['val'], float))
-_chk('streaming training loop recorded loss ticks and lowered loss', lambda: len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
-_chk('val loss drops below target threshold (2.70)', lambda: len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'] and (True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.70))
-_chk('after-training sample generated after training lowered loss', lambda: len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'] and isinstance(after_txt, str) and len(after_txt) >= 100 and after_txt != before_txt)
+torch.manual_seed(1337)
+_m0 = BigramLanguageModel(vocab_size)
+_w_changed = not torch.allclose(m.token_embedding_table.weight.detach().cpu(), _m0.token_embedding_table.weight)
+_chk('estimate_loss returns train and val floats and restores model.train()', lambda: 'train' in losses and 'val' in losses and isinstance(losses['val'], float) and m.training and abs(estimate_loss(m)['val'] - losses['val']) < 0.5)
+_chk('streaming training loop updated weights, recorded ticks, and lowered loss', lambda: _w_changed and len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
+_chk('val loss drops below target threshold (2.70)', lambda: _w_changed and len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'] and (True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.70))
+_chk('after-training sample generated after training lowered loss', lambda: _w_changed and len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'] and isinstance(after_txt, str) and len(after_txt) >= 100 and after_txt != before_txt)
 ''')
 
 TRAIN_HARNESS = TRAIN_BASE + '''
@@ -500,11 +512,11 @@ def run_train_loop(model, max_iters, eval_interval, learning_rate, batch_size, b
     import os as _os
     if _CA_SELFTEST_STEPS:
         max_iters = min(max_iters, _CA_SELFTEST_STEPS)
-        eval_interval = max(1, max_iters // 2)
-        eval_iters = 4
+        eval_interval = max(1, max_iters - 1)
+        eval_iters = 2
     model = model.to(device)
     ctx = torch.zeros((1, 1), dtype=torch.long, device=device)
-    before_txt = decode(model.generate(ctx, max_new_tokens=120)[0].tolist())
+    before_txt = decode(model.generate(ctx, max_new_tokens=16 if _CA_SELFTEST_STEPS else 120)[0].tolist())
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
 
     _ctrl_path = '' if _CA_SELFTEST_STEPS else _os.environ.get('CODEALONG_CONTROL_FILE', '').strip()
@@ -619,7 +631,7 @@ def run_train_loop(model, max_iters, eval_interval, learning_rate, batch_size, b
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         optimizer.step()
-    after_txt = decode(model.generate(ctx, max_new_tokens=240)[0].tolist())
+    after_txt = decode(model.generate(ctx, max_new_tokens=16 if _CA_SELFTEST_STEPS else 240)[0].tolist())
     _ca_sample(before_txt, after_txt)
     return model, before_txt, after_txt
 '''
@@ -669,8 +681,10 @@ V.step(kind='mac', id='c2', part='C', at='0:52:08', title='Version 2: the same a
 wei = wei / wei.sum(____, keepdim=True)
 xbow2 = ____ @ x''',
   checks='''
-_chk('wei is an 8 x 8 lower-triangular averaging matrix', lambda: wei.shape == (8, 8) and torch.allclose(wei.sum(1), torch.ones(8)) and torch.allclose(wei.triu(1), torch.zeros(8, 8)))
-_chk('xbow2 is 4 x 8 x 2', lambda: xbow2.shape == (4, 8, 2))
+_wref = torch.tril(torch.ones(8, 8))
+_wref = _wref / _wref.sum(1, keepdim=True)
+_chk('wei is the exact 8 x 8 lower-triangular averaging matrix', lambda: wei.shape == (8, 8) and torch.allclose(wei, _wref, atol=1e-6))
+_chk('xbow2 is 4 x 8 x 2 and equals wei @ x', lambda: xbow2.shape == (4, 8, 2) and torch.allclose(xbow2, wei @ x, atol=1e-6))
 _chk('xbow2 equals version 1, xbow', lambda: torch.allclose(xbow, xbow2, atol=1e-6))
 ''')
 
@@ -692,8 +706,10 @@ wei = wei.masked_fill(tril == ____, float("-inf"))
 wei = F.softmax(wei, dim=____)
 xbow3 = ____ @ x''',
   checks='''
-_chk('row 0 of wei is [1, 0, 0, ...] and row 7 is all 1/8', lambda: wei[0, 0].item() == 1.0 and wei[0, 1:].sum().item() == 0 and torch.allclose(wei[7], torch.full((8,), 0.125)))
-_chk('xbow3 equals version 1, xbow', lambda: torch.allclose(xbow, xbow3, atol=1e-6))
+_wref = torch.tril(torch.ones(8, 8))
+_wref = _wref / _wref.sum(1, keepdim=True)
+_chk('wei is the exact 8 x 8 lower-triangular softmax averaging matrix', lambda: wei.shape == (8, 8) and torch.allclose(wei, _wref, atol=1e-6))
+_chk('xbow3 equals wei @ x and version 1, xbow', lambda: torch.allclose(xbow3, wei @ x, atol=1e-6) and torch.allclose(xbow, xbow3, atol=1e-6))
 ''')
 
 V4_GIVEN = '''import torch
@@ -862,9 +878,9 @@ _x = torch.randn(2, 8, n_embd)
 _hc = AttentionHead(16, T, causal=True); _hc(_x)
 _he = AttentionHead(16, T, causal=False); _he(_x)
 _chk('causal=True zeroes the upper triangle of wei, while causal=False attends bidirectionally', lambda: _hc.last_wei[0].triu(1).abs().max().item() < 1e-6 and _he.last_wei[0].triu(1).abs().max().item() > 0.05)
-_chk('Part A (masked-char): Encoder beats causal Decoder on held-out val loss and accuracy', lambda: enc_loss < dec_loss - 0.15 and enc_acc > dec_acc + 4.0)
-_chk('Part B (next-token LM): deleting tril cheats val loss (< 0.5) while causal stays honest (> 1.5)', lambda: leak_loss < 0.5 and honest_loss > 1.5)
-_chk('Part B (autoregressive): leaked model collapses at the last position where no t+1 exists', lambda: leak_last > honest_last + 0.15 and leak_last > leak_loss + 1.5)
+_chk('Part A (masked-char): Encoder beats causal Decoder on held-out val loss and accuracy', lambda: _src.count('run_mlm(') >= 2 and enc_loss < dec_loss - 0.15 and enc_acc > dec_acc + 4.0)
+_chk('Part B (next-token LM): deleting tril cheats val loss (< 0.5) while causal stays honest (> 1.5)', lambda: _src.count('run_lm(') >= 2 and leak_loss < 0.5 and honest_loss > 1.5)
+_chk('Part B (autoregressive): leaked model collapses at the last position where no t+1 exists', lambda: _src.count('run_lm(') >= 2 and leak_last > honest_last + 0.15 and leak_last > leak_loss + 1.5)
 if all(_c[1] for _c in _out):
     import json as _ab_json
     print('@@ABLATION@@' + _ab_json.dumps({
@@ -940,7 +956,8 @@ V.step(kind='mac', id='d2', part='D', at='1:19:19', title='Head: key, query, val
   checks='''
 torch.manual_seed(1337)
 h = Head(16)
-_chk('key, query and value each map 32 to 16 with no bias', lambda: all(l.weight.shape == (16, 32) and l.bias is None for l in (h.key, h.query, h.value)))
+_h8 = Head(8)
+_chk('key, query and value map n_embd to head_size with no bias (tested on 16 and 8)', lambda: all(l.weight.shape == (16, 32) and l.bias is None for l in (h.key, h.query, h.value)) and all(l.weight.shape == (8, 32) and l.bias is None for l in (_h8.key, _h8.query, _h8.value)))
 _chk('tril is an 8 x 8 lower-triangular buffer, not a parameter', lambda: torch.equal(dict(h.named_buffers())['tril'], torch.tril(torch.ones(8, 8))) and len(list(h.parameters())) == 3)
 ''')
 
@@ -1076,6 +1093,11 @@ V.step(kind='mac', id='d3b', part='D', at='1:19:35', optional=True, title='Cross
         wei = q @ k.transpose(-2, -1) * k.shape[-1] ** ____
         wei = F.softmax(____, dim=-1)''',
   checks='''
+torch.manual_seed(0)
+_ca_u = CrossAttentionHead(16)
+_xd, _xe = torch.randn(2, 5, n_embd), torch.randn(2, 7, n_embd)
+_ca_ref = F.scaled_dot_product_attention(_ca_u.query(_xd), _ca_u.key(_xe), _ca_u.value(_xe), is_causal=False)
+_chk('CrossAttentionHead forward matches scaled dot-product cross-attention (1/sqrt(hs), no tril)', lambda: torch.allclose(_ca_u(_xd, _xe), _ca_ref, atol=1e-5))
 torch.manual_seed(1337)
 _m = EncDecRestoration()
 _opt = torch.optim.AdamW(_m.parameters(), lr=8e-3)
@@ -1168,9 +1190,10 @@ V.step(kind='train', id='d4', part='D', at='1:19:50', title='Train the 1-head se
     'bridge_body': 'One self-attention head beats Bigram (2.49 -> ~2.41) because tokens can finally query past context. Running 4 smaller heads in parallel lets each token attend to multiple patterns at once.',
   },
   checks='''
-_chk('model wires Head(n_embd) as self.sa_head', lambda: hasattr(m, 'sa_head') and isinstance(m.sa_head, Head))
-_chk('training lowered val loss', lambda: hasattr(m, 'sa_head') and isinstance(m.sa_head, Head) and len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
-_chk('full run beats the Bigram 2.49 floor', lambda: hasattr(m, 'sa_head') and isinstance(m.sa_head, Head) and (True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.47))
+_sa_used = hasattr(m, 'sa_head') and isinstance(m.sa_head, Head) and all(p.grad is not None and p.grad.abs().sum().item() > 0 for p in m.sa_head.parameters())
+_chk('model wires Head(n_embd) as self.sa_head and uses it in forward', lambda: _sa_used)
+_chk('training lowered val loss', lambda: _sa_used and len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
+_chk('full run beats the Bigram 2.49 floor', lambda: _sa_used and (True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.47))
 ''')
 
 # ---------- Part E: multi-head attention ----------
@@ -1190,8 +1213,8 @@ V.step(kind='mac', id='e1', part='E', at='1:22:11', title='MultiHeadAttention: h
 torch.manual_seed(1337)
 mh = MultiHeadAttention(4, 8)
 _x = torch.randn(4, 8, 32)
-_chk('4 heads of size 8 give 4 x 8 x 32', lambda: mh(_x).shape == (4, 8, 32))
-_chk('the output matches all 4 heads concatenated on the last dim', lambda: torch.allclose(mh(_x), torch.cat([h(_x) for h in mh.heads], dim=-1)))
+_chk('4 heads of size 8 give 4 x 8 x 32', lambda: len(mh.heads) == 4 and all(isinstance(h, Head) and h.key.weight.shape == (8, 32) for h in mh.heads) and mh(_x).shape == (4, 8, 32))
+_chk('the output matches all 4 heads concatenated on the last dim', lambda: len(mh.heads) == 4 and torch.allclose(mh(_x), torch.cat([h(_x) for h in mh.heads], dim=-1)))
 ''')
 
 # ---------- Part E bridge: train multi-head attention ----------
@@ -1270,8 +1293,8 @@ V.step(kind='mac', id='f1', part='F', at='1:24:50', title='FeedFoward: a Linear 
 torch.manual_seed(1337)
 ff = FeedFoward(32)
 _x = torch.randn(4, 8, 32)
-_chk('a 4 x 8 x 32 input gives 4 x 8 x 32, and nothing is below 0', lambda: ff(_x).shape == (4, 8, 32) and (ff(_x) >= 0).all().item())
-_chk('the output is relu of the linear layer', lambda: torch.allclose(ff(_x), torch.relu(ff.net[0](_x))))
+_chk('net is Linear(32, 32) followed by ReLU and outputs 4 x 8 x 32 >= 0', lambda: len(ff.net) == 2 and isinstance(ff.net[0], nn.Linear) and ff.net[0].weight.shape == (32, 32) and isinstance(ff.net[1], nn.ReLU) and ff(_x).shape == (4, 8, 32) and (ff(_x) >= 0).all().item())
+_chk('the output is relu of the linear layer', lambda: isinstance(ff.net[0], nn.Linear) and torch.allclose(ff(_x), torch.relu(ff.net[0](_x))))
 ''')
 
 # ---------- Part F bridge: train attention + feed-forward ----------
@@ -1334,9 +1357,10 @@ V.step(kind='train', id='f2', part='F', at='1:25:45', title='Train Multi-Head + 
     'bridge_body': 'A single attention + FFWD layer reaches ~2.25. If you simply stack many blocks deep, gradients vanish — Part G adds residual skip connections and a 4x wider FFWD projection.',
   },
   checks='''
-_chk('model includes FeedFoward(n_embd)', lambda: hasattr(m, 'ffwd') and isinstance(m.ffwd, FeedFoward))
-_chk('training lowered val loss', lambda: hasattr(m, 'ffwd') and isinstance(m.ffwd, FeedFoward) and len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
-_chk('full run beats 2.30 val loss', lambda: hasattr(m, 'ffwd') and isinstance(m.ffwd, FeedFoward) and (True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.30))
+_ff_used = hasattr(m, 'ffwd') and isinstance(m.ffwd, FeedFoward) and all(p.grad is not None and p.grad.abs().sum().item() > 0 for p in m.ffwd.parameters())
+_chk('model includes FeedFoward(n_embd) and uses it in forward', lambda: _ff_used)
+_chk('training lowered val loss', lambda: _ff_used and len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
+_chk('full run beats 2.30 val loss', lambda: _ff_used and (True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.30))
 ''')
 
 # ---------- Part G: blocks with residual connections ----------
@@ -1437,9 +1461,10 @@ V.step(kind='train', id='g2', part='G', at='1:32:10', title='Train 3 Residual Bl
     'bridge_body': 'Three residual blocks jump from ~2.25 down to ~2.07. Adding Pre-Norm LayerNorm before every sublayer keeps activation scales steady so we can scale deeper and wider in Part I.',
   },
   checks='''
-_chk('model stacks n_layer residual Blocks', lambda: isinstance(m.blocks, nn.Sequential) and len(m.blocks) == n_layer)
-_chk('training lowered val loss', lambda: len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
-_chk('full run beats 2.16 val loss', lambda: True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.16)
+_blk_ok = isinstance(m.blocks, nn.Sequential) and len(m.blocks) == n_layer and all(isinstance(b, Block) and len(b.sa.heads) == n_head for b in m.blocks)
+_chk('model stacks n_layer residual Blocks with n_head heads each', lambda: _blk_ok)
+_chk('training lowered val loss', lambda: _blk_ok and len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
+_chk('full run beats 2.16 val loss', lambda: _blk_ok and (True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.16))
 ''')
 
 # ---------- Part H: LayerNorm ----------
@@ -1571,9 +1596,10 @@ V.step(kind='train', id='h3', part='H', at='1:37:19', title='Train Pre-Norm Laye
     'bridge_body': 'With Pre-Norm LayerNorm the Transformer architecture is complete (~2.06 at tiny n_embd=32, block=8). Part I scales context, width, and depth — and adds dropout to curb overfitting.',
   },
   checks='''
-_chk('model applies final LayerNorm ln_f', lambda: hasattr(m, 'ln_f') and isinstance(m.ln_f, nn.LayerNorm))
-_chk('training lowered val loss', lambda: hasattr(m, 'ln_f') and isinstance(m.ln_f, nn.LayerNorm) and len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
-_chk('full run beats 2.15 val loss', lambda: hasattr(m, 'ln_f') and isinstance(m.ln_f, nn.LayerNorm) and (True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.15))
+_lnf_used = hasattr(m, 'ln_f') and isinstance(m.ln_f, nn.LayerNorm) and all(p.grad is not None and p.grad.abs().sum().item() > 0 for p in m.ln_f.parameters())
+_chk('model applies final LayerNorm ln_f in forward', lambda: _lnf_used)
+_chk('training lowered val loss', lambda: _lnf_used and len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
+_chk('full run beats 2.15 val loss', lambda: _lnf_used and (True if _CA_SELFTEST_STEPS else _CA_HISTORY[-1]['val'] < 2.15))
 ''')
 
 # ---------- Part I: the full GPT ----------
@@ -1593,8 +1619,8 @@ torch.manual_seed(1337)
 m = GPTLanguageModel()
 _np = sum(p.numel() for p in m.parameters())
 _ref = 2 * sum(p.numel() for p in Block(32, 4).parameters()) + 65 * 32 + 8 * 32 + 2 * 32 + 32 * 65 + 65
-_chk('blocks holds 2 Blocks with 4 heads each', lambda: len(m.blocks) == 2 and all(len(b.sa.heads) == 4 for b in m.blocks))
-_chk('the model has the right number of parameters (' + str(_ref) + ')', lambda: _np == _ref)
+_chk('blocks is an nn.Sequential of 2 Blocks with 4 heads each', lambda: isinstance(m.blocks, nn.Sequential) and len(m.blocks) == 2 and all(isinstance(b, Block) and len(b.sa.heads) == 4 for b in m.blocks))
+_chk('ln_f is LayerNorm(32), forward runs, and parameter count is ' + str(_ref), lambda: isinstance(m.ln_f, nn.LayerNorm) and m.ln_f.normalized_shape == (32,) and m(xb)[0].shape == (4, 8, 65) and _np == _ref)
 ''')
 
 I2_ANS = '''        tok_emb = self.token_embedding_table(idx)  # (B,T,C)
@@ -1619,14 +1645,17 @@ V.step(kind='mac', id='i2', part='I', at='1:38:05', title="The full model's forw
   checks='''
 torch.manual_seed(1337)
 m = GPTLanguageModel()
+with torch.no_grad():
+    m.ln_f.weight.fill_(1.7)
+    m.ln_f.bias.fill_(0.3)
 def _ref(idx):
     T = idx.shape[1]
     x = m.token_embedding_table.weight[idx] + m.position_embedding_table.weight[:T]
     for blk in m.blocks:
         x = blk(x)
-    return m.lm_head(F.layer_norm(x, (32,)))
+    return m.lm_head(m.ln_f(x))
 _chk('a 4 x 5 batch gives 4 x 5 x 65 logits', lambda: m(xb[:, :5])[0].shape == (4, 5, 65))
-_chk('logits match the modules run one by one', lambda: torch.allclose(m(xb[:, :5])[0], _ref(xb[:, :5]), atol=1e-5))
+_chk('logits match the modules run one by one (including self.ln_f)', lambda: torch.allclose(m(xb[:, :5])[0], _ref(xb[:, :5]), atol=1e-5))
 _chk('with targets, the loss is cross-entropy of those logits', lambda: _close(m(xb, yb)[1].item(), F.cross_entropy(_ref(xb).view(-1, 65), yb.view(-1)).item(), 1e-5))
 ''')
 
@@ -1761,8 +1790,19 @@ def _eval_det(mod):
     torch.manual_seed(1); a = mod(_x)
     torch.manual_seed(2); b = mod(_x)
     return torch.allclose(a, b)
-_chk('in train() mode, dropout introduces stochasticity in all three modules', lambda: _train_varies(_h) and _train_varies(_mh) and _train_varies(_ff))
-_chk('in eval() mode, dropout turns off so all three modules are deterministic', lambda: _train_varies(_h) and _eval_det(_h) and _eval_det(_mh) and _eval_det(_ff))
+def _mha_own_dropout_varies():
+    _mh.train()
+    for _hd in _mh.heads:
+        _hd.eval()
+    torch.manual_seed(1); a = _mh(_x)
+    torch.manual_seed(2); b = _mh(_x)
+    _mh.train()
+    return not torch.allclose(a, b)
+def _mha_eval_uses_proj():
+    _mh.eval()
+    return torch.allclose(_mh(_x), _mh.proj(torch.cat([_hd(_x) for _hd in _mh.heads], dim=-1)), atol=1e-5)
+_chk('in train() mode, dropout introduces stochasticity in all three modules (including MHA own dropout)', lambda: _train_varies(_h) and _mha_own_dropout_varies() and _train_varies(_ff))
+_chk('in eval() mode, dropout turns off deterministically and MHA applies self.proj', lambda: _train_varies(_h) and _eval_det(_h) and _eval_det(_mh) and _mha_eval_uses_proj() and _eval_det(_ff))
 ''')
 
 # ---------- Part I bridge: train scaled GPT with dropout ----------
@@ -1938,7 +1978,7 @@ dropout = ____''',
     'bridge_body': 'Character-level GPT now matches Karpathy’s Video 7 Shakespeare dialogue. Next in Video 8, you replace character-by-character tokens with a real GPT-4-style BPE tokenizer before scaling to GPT-2 in Video 9.',
   },
   checks='''
-_chk('full 10.7M architecture (n_embd=384, n_head=6, n_layer=6, dropout=0.2)', lambda: len(m.blocks) == 6 and m.token_embedding_table.embedding_dim == 384 and len(m.blocks[0].sa.heads) == 6 and dropout > 0)
+_chk('full 10.7M architecture (block_size=256, n_embd=384, n_head=6, n_layer=6, dropout=0.2)', lambda: m.position_embedding_table.num_embeddings == 256 and len(m.blocks) == 6 and m.token_embedding_table.embedding_dim == 384 and len(m.blocks[0].sa.heads) == 6 and dropout > 0)
 _chk('training lowered val loss', lambda: len(_CA_HISTORY) >= 2 and _CA_HISTORY[-1]['val'] < _CA_HISTORY[0]['val'])
 _chk('full GPU run beats M1 GPT (best val < 1.55)', lambda: True if _CA_SELFTEST_STEPS else min(h['val'] for h in _CA_HISTORY if h.get('val') is not None) < 1.55)
 ''')

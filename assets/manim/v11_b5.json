@@ -1,0 +1,103 @@
+{
+  "step": "11:b5",
+  "title": "RLHF reward model (Bradley-Terry) & reward hacking",
+  "duration": 95.1167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_rlhf_proxy",
+      "title": "Unverifiable Domains Need a Simulator",
+      "caption": "Human preference pairs train a scalar reward model proxy r_phi(x, y).",
+      "start": 0.0,
+      "end": 31.85
+    },
+    {
+      "index": 2,
+      "id": "ch2_bradley_terry",
+      "title": "Bradley-Terry Pairwise Loss",
+      "caption": "Negative log-sigmoid pushes r_chosen above r_rejected.",
+      "start": 31.85,
+      "end": 61.9333
+    },
+    {
+      "index": 3,
+      "id": "ch3_reward_hacking",
+      "title": "Goodhart's Law & Reward Hacking",
+      "caption": "Over-optimizing an imperfect proxy collapses true human quality unless KL-anchored.",
+      "start": 61.9333,
+      "end": 95.1167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d5_1a_unverifiable",
+      "start": 0.0,
+      "end": 10.25,
+      "target": 10.26
+    },
+    {
+      "index": 2,
+      "id": "d5_1b_pairs",
+      "start": 10.25,
+      "end": 20.9833,
+      "target": 10.73
+    },
+    {
+      "index": 3,
+      "id": "d5_1c_rm",
+      "start": 20.9833,
+      "end": 31.85,
+      "target": 10.87
+    },
+    {
+      "index": 4,
+      "id": "d5_2a_eq",
+      "start": 31.85,
+      "end": 41.9333,
+      "target": 10.08
+    },
+    {
+      "index": 5,
+      "id": "d5_2b_curve",
+      "start": 41.9333,
+      "end": 53.2333,
+      "target": 11.3
+    },
+    {
+      "index": 6,
+      "id": "d5_2c_margin",
+      "start": 53.2333,
+      "end": 61.9333,
+      "target": 8.7
+    },
+    {
+      "index": 7,
+      "id": "d5_3a_axes",
+      "start": 61.9333,
+      "end": 71.2667,
+      "target": 9.33
+    },
+    {
+      "index": 8,
+      "id": "d5_3b_hack",
+      "start": 71.2667,
+      "end": 83.7667,
+      "target": 12.51
+    },
+    {
+      "index": 9,
+      "id": "d5_3c_kl",
+      "start": 83.7667,
+      "end": 95.1167,
+      "target": 10.84
+    }
+  ],
+  "video": "v11_b5.mp4",
+  "bytes": 2607820,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

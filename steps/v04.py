@@ -123,6 +123,7 @@ V.step(kind='mac', id='b3', part='B', at='0:09:28', title='Start the logits near
 b2 = torch.randn(vocab_size, generator=g) * ____''',
   checks='''
 _chk('b2 starts at all zeros', lambda: b2.abs().max().item() == 0)
+_chk('W2 starts small with std about 0.01 (not 0 or 1)', lambda: _close(W2.std().item(), 0.01, 0.002))
 _chk('the logits start close to zero', lambda: logits.abs().max().item() < 1.0)
 _chk('the loss at init is near 3.30, not 27', lambda: _close(loss.item(), 3.2958, 0.1))
 ''')
@@ -138,6 +139,7 @@ V.step(kind='mac', id='c1', part='C', at='0:24:33', title='Shrink W1 and b1 so t
 b1 = torch.randn(n_hidden, generator=g) * ____''',
   checks='''
 _chk('hpreact starts with std about 1.00', lambda: _close(hpreact.std().item(), 1.0018, 1e-3))
+_chk('b1 starts small with std about 0.01', lambda: _close(b1.std().item(), 0.01, 0.003))
 _chk('fewer than 5% of the tanh outputs are saturated', lambda: (h.abs() > 0.99).float().mean().item() < 0.05)
 ''')
 
@@ -202,9 +204,23 @@ V.step(kind='mac', id='e2', part='E', at='0:46:19', title='Normalize, then scale
 bnbias = torch.____((1, n_hidden))
 hpreact = ____ * (hpreact - ____) / ____ + ____''',
   checks='''
-_chk('bngain and bnbias have shape 1 x 200', lambda: tuple(bngain.shape) == (1, 200) and tuple(bnbias.shape) == (1, 200))
+_chk('bngain is 1 x 200 ones and bnbias is 1 x 200 zeros', lambda: tuple(bngain.shape) == (1, 200) and tuple(bnbias.shape) == (1, 200) and torch.equal(bngain, torch.ones((1, 200))) and torch.equal(bnbias, torch.zeros((1, 200))))
 _chk('every neuron now has mean 0 over the batch', lambda: hpreact.mean(0).abs().max().item() < 1e-5)
 _chk('every neuron now has std ~1 over the batch (unbiased or biased)', lambda: (hpreact.std(0, unbiased=False) - 1).abs().max().item() < 0.025)
+def _bn_scale_check():
+    _raw_norm = (embcat @ W1 - bnmeani) / bnstdi
+    if not torch.allclose(hpreact, _raw_norm, atol=1e-4):
+        return False
+    _o1, _o0 = torch.ones, torch.zeros
+    _ns = dict(_g0)
+    torch.ones = lambda *a, **kw: _o1(*a, **kw) * 2.0
+    torch.zeros = lambda *a, **kw: _o0(*a, **kw) + 0.5
+    try:
+        exec(_src, _ns)
+    finally:
+        torch.ones, torch.zeros = _o1, _o0
+    return torch.allclose(_ns['hpreact'], _ns['bngain'] * _raw_norm + _ns['bnbias'], atol=1e-4)
+_chk('hpreact has the right sign and applies bngain and bnbias', _bn_scale_check)
 ''')
 
 E3_BOX = '''with torch.no_grad():
@@ -375,6 +391,7 @@ _l = Linear(30, 200)
 _l.bias = torch.randn(200)
 _chk('Linear(30, 200)(x) is x @ weight + bias', lambda: torch.allclose(_l(_x), _x @ _l.weight + _l.bias, atol=1e-5))
 _chk('the output is kept in .out', lambda: (lambda o: o is _l.out)(_l(_x)))
+_chk('Linear(30, 200, bias=False)(x) works and equals x @ weight', lambda: (lambda l0: torch.allclose(l0(_x), _x @ l0.weight, atol=1e-5))(Linear(30, 200, bias=False)))
 _chk('parameters() gives 2 tensors, or 1 when bias=False', lambda: len(_l.parameters()) == 2 and len(Linear(30, 200, bias=False).parameters()) == 1)
 ''')
 
@@ -461,6 +478,11 @@ def _run():
 _chk('after one batch, running_mean is 0.1 of the batch mean', lambda: torch.allclose(_run().running_mean.view(-1), 0.1 * _x.mean(0), atol=1e-5))
 _chk('after one batch, running_var is 0.9 + 0.1 of the batch variance', lambda: torch.allclose(_run().running_var.view(-1), 0.9 + 0.1 * _x.var(0), atol=1e-4))
 _chk('no graph was built for the buffers', lambda: (lambda bn: bn.running_mean.abs().sum().item() > 0 and not bn.running_mean.requires_grad and not bn.running_var.requires_grad)(_run()))
+def _mom_check():
+    bn = BatchNorm1d(100, momentum=0.2)
+    bn(_x)
+    return torch.allclose(bn.running_mean.view(-1), 0.2 * _x.mean(0), atol=1e-5) and torch.allclose(bn.running_var.view(-1), 0.8 + 0.2 * _x.var(0), atol=1e-4)
+_chk('update uses self.momentum (checked with momentum=0.2)', _mom_check)
 ''')
 
 F6_ANS1 = '''    self.out = torch.tanh(x)
@@ -657,6 +679,7 @@ loss.____()
 b_grad_max = lin.____.grad.abs().max().item()
 w_grad_max = lin.____.grad.abs().max().item()''',
   checks='''
+_chk('forward ran through all layers of net to 32 x 27 logits', lambda: tuple(x.shape) == (32, 27))
 _chk('lin.bias received a gradient tensor and it is essentially zero (< 1e-6)', lambda: lin.bias.grad is not None and b_grad_max < 1e-6 and _close(b_grad_max, lin.bias.grad.abs().max().item(), 1e-9))
 _chk('lin.weight still received a real non-zero gradient (> 1e-4)', lambda: lin.weight.grad is not None and w_grad_max > 1e-4 and _close(w_grad_max, lin.weight.grad.abs().max().item(), 1e-9))
 ''')

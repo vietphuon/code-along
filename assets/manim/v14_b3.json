@@ -1,0 +1,74 @@
+{
+  "step": "14:b3",
+  "title": "Radial Brake, Pin & Post-Pin CWD",
+  "duration": 60.3167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1",
+      "title": "Radial Brake & Pin",
+      "caption": "Dampen outward growth 0.5x, then rescale",
+      "start": 0.45,
+      "end": 30.6667
+    },
+    {
+      "index": 2,
+      "id": "ch2",
+      "title": "PRE vs POST Ordering",
+      "caption": "Why radius pin ruins PRE-pin CWD",
+      "start": 30.6667,
+      "end": 60.3167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b3_1_rad",
+      "start": 0.45,
+      "end": 9.35,
+      "target": 9.36
+    },
+    {
+      "index": 2,
+      "id": "b3_2_brake",
+      "start": 9.35,
+      "end": 21.15,
+      "target": 11.8
+    },
+    {
+      "index": 3,
+      "id": "b3_3_pin",
+      "start": 21.15,
+      "end": 30.6667,
+      "target": 9.52
+    },
+    {
+      "index": 4,
+      "id": "b3_4_pre",
+      "start": 30.6667,
+      "end": 41.35,
+      "target": 10.68
+    },
+    {
+      "index": 5,
+      "id": "b3_5_post",
+      "start": 41.35,
+      "end": 50.4167,
+      "target": 9.06
+    },
+    {
+      "index": 6,
+      "id": "b3_6_end",
+      "start": 50.4167,
+      "end": 60.3167,
+      "target": 9.4
+    }
+  ],
+  "video": "v14_b3.mp4",
+  "bytes": 1650442,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

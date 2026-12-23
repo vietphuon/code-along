@@ -1,0 +1,139 @@
+{
+  "step": "13:b5",
+  "title": "FP8 Delayed-Scale lm_head Quantization & Offset Logits",
+  "duration": 159.7333,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_fp8",
+      "title": "Giant lm_head & FP8 E4M3",
+      "caption": "FP8 E4M3 (range +-448) doubles H100 tensor-core throughput on lm_head.",
+      "start": 0.0,
+      "end": 39.2167
+    },
+    {
+      "index": 2,
+      "id": "ch2_quant",
+      "title": "Delayed amax Scaling",
+      "caption": "scale = 448 / amax; q = clamp(round(x * scale), -448, 448); x_hat = q / scale.",
+      "start": 39.2167,
+      "end": 89.6333
+    },
+    {
+      "index": 3,
+      "id": "ch3_offset",
+      "title": "Offset Logits & Softmax Invariance",
+      "caption": "logits - logits.mean(-1, keepdim=True) centers around 0 with exact softmax.",
+      "start": 89.6333,
+      "end": 122.15
+    },
+    {
+      "index": 4,
+      "id": "ch4_record19",
+      "title": "FP8 lm_head Payoff",
+      "caption": "Delayed FP8 + offset logits cut training from 3.40m to 3.142m (Record #19).",
+      "start": 122.15,
+      "end": 159.7333
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "b5_1a_matmul",
+      "start": 0.0,
+      "end": 12.5,
+      "target": 12.5
+    },
+    {
+      "index": 2,
+      "id": "b5_1b_fp8",
+      "start": 12.5,
+      "end": 25.6167,
+      "target": 13.13
+    },
+    {
+      "index": 3,
+      "id": "b5_1c_range",
+      "start": 25.6167,
+      "end": 39.2167,
+      "target": 13.59
+    },
+    {
+      "index": 4,
+      "id": "b5_2a_scale",
+      "start": 39.2167,
+      "end": 52.75,
+      "target": 13.53
+    },
+    {
+      "index": 5,
+      "id": "b5_2b_quant",
+      "start": 52.75,
+      "end": 65.8167,
+      "target": 13.08
+    },
+    {
+      "index": 6,
+      "id": "b5_2c_dequant",
+      "start": 65.8167,
+      "end": 75.5667,
+      "target": 9.75
+    },
+    {
+      "index": 7,
+      "id": "b5_2d_outlier",
+      "start": 75.5667,
+      "end": 89.6333,
+      "target": 14.06
+    },
+    {
+      "index": 8,
+      "id": "b5_3a_drift",
+      "start": 89.6333,
+      "end": 101.3,
+      "target": 11.66
+    },
+    {
+      "index": 9,
+      "id": "b5_3b_center",
+      "start": 101.3,
+      "end": 110.2,
+      "target": 8.9
+    },
+    {
+      "index": 10,
+      "id": "b5_3c_softmax",
+      "start": 110.2,
+      "end": 122.15,
+      "target": 11.96
+    },
+    {
+      "index": 11,
+      "id": "b5_4a_pipeline",
+      "start": 122.15,
+      "end": 135.8667,
+      "target": 13.72
+    },
+    {
+      "index": 12,
+      "id": "b5_4b_error",
+      "start": 135.8667,
+      "end": 146.0333,
+      "target": 10.16
+    },
+    {
+      "index": 13,
+      "id": "b5_4c_record",
+      "start": 146.0333,
+      "end": 159.7333,
+      "target": 13.2
+    }
+  ],
+  "video": "v13_b5.mp4",
+  "bytes": 5102777,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

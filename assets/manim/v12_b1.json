@@ -1,0 +1,103 @@
+{
+  "step": "12:b1",
+  "title": "RowState tool-use state machine (mask=0 forced tokens)",
+  "duration": 101.6667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_rowstate_fsm",
+      "title": "The RowState Finite Automaton",
+      "caption": "Sampling -> python block -> calculator -> forced_tokens deque (mask=0).",
+      "start": 0.0,
+      "end": 31.7333
+    },
+    {
+      "index": 2,
+      "id": "ch2_calc_trace",
+      "title": "Live Calculator Injection Trace",
+      "caption": "Model emits 12*15; engine injects <|output_start|>180<|output_end|>.",
+      "start": 31.7333,
+      "end": 62.3167
+    },
+    {
+      "index": 3,
+      "id": "ch3_calc_guard",
+      "title": "Allowlist Security Boundary",
+      "caption": "use_calculator permits arithmetic + safe .count(), blocking dangerous ops.",
+      "start": 62.3167,
+      "end": 101.6667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "e3_1a_sample",
+      "start": 0.0,
+      "end": 9.5667,
+      "target": 9.58
+    },
+    {
+      "index": 2,
+      "id": "e3_1b_buf",
+      "start": 9.5667,
+      "end": 19.6,
+      "target": 10.03
+    },
+    {
+      "index": 3,
+      "id": "e3_1c_force",
+      "start": 19.6,
+      "end": 31.7333,
+      "target": 12.13
+    },
+    {
+      "index": 4,
+      "id": "e3_2a_expr",
+      "start": 31.7333,
+      "end": 41.6667,
+      "target": 9.94
+    },
+    {
+      "index": 5,
+      "id": "e3_2b_calc",
+      "start": 41.6667,
+      "end": 52.1333,
+      "target": 10.46
+    },
+    {
+      "index": 6,
+      "id": "e3_2c_resume",
+      "start": 52.1333,
+      "end": 62.3167,
+      "target": 10.19
+    },
+    {
+      "index": 7,
+      "id": "e3_3a_allow",
+      "start": 62.3167,
+      "end": 73.7167,
+      "target": 11.39
+    },
+    {
+      "index": 8,
+      "id": "e3_3b_block",
+      "start": 73.7167,
+      "end": 88.9833,
+      "target": 15.27
+    },
+    {
+      "index": 9,
+      "id": "e3_3c_done",
+      "start": 88.9833,
+      "end": 101.6667,
+      "target": 12.19
+    }
+  ],
+  "video": "v12_b1.mp4",
+  "bytes": 2690557,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

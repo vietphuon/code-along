@@ -1,0 +1,74 @@
+{
+  "step": "14:d1",
+  "title": "Track 2 Medium (350M) & Window Budget",
+  "duration": 69.9167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1",
+      "title": "Depth & Width Jump",
+      "caption": "11L x 768D -> 16L x 1024D",
+      "start": 0.45,
+      "end": 25.25
+    },
+    {
+      "index": 2,
+      "id": "ch2",
+      "title": "Window Warmup & Target",
+      "caption": "Short windows save >85% early; p=0.0046",
+      "start": 25.25,
+      "end": 69.9167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d1_1_scale",
+      "start": 0.45,
+      "end": 14.0,
+      "target": 14.0
+    },
+    {
+      "index": 2,
+      "id": "d1_2_params",
+      "start": 14.0,
+      "end": 25.25,
+      "target": 11.26
+    },
+    {
+      "index": 3,
+      "id": "d1_3_ws",
+      "start": 25.25,
+      "end": 36.9167,
+      "target": 11.657
+    },
+    {
+      "index": 4,
+      "id": "d1_4_save",
+      "start": 36.9167,
+      "end": 45.1167,
+      "target": 8.2
+    },
+    {
+      "index": 5,
+      "id": "d1_5_loss",
+      "start": 45.1167,
+      "end": 59.9833,
+      "target": 14.87
+    },
+    {
+      "index": 6,
+      "id": "d1_6_end",
+      "start": 59.9833,
+      "end": 69.9167,
+      "target": 9.43
+    }
+  ],
+  "video": "v14_d1.mp4",
+  "bytes": 1964176,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

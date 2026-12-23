@@ -1,0 +1,60 @@
+{
+  "step": "11:a5",
+  "title": "Spelling blindness, strawberry & jagged intelligence",
+  "duration": 50.35,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "c5_ch1",
+      "title": "Why BPE Hides Characters",
+      "caption": "Model sees integer IDs, not characters.",
+      "start": 0.0,
+      "end": 24.1833
+    },
+    {
+      "index": 2,
+      "id": "c5_ch2",
+      "title": "Jagged Intelligence & Tool Fix",
+      "caption": "Olympiad math vs 9.11 > 9.9 -> call .count().",
+      "start": 24.1833,
+      "end": 50.35
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c5_1a_bpe",
+      "start": 0.0,
+      "end": 12.5833,
+      "target": 12.59
+    },
+    {
+      "index": 2,
+      "id": "c5_1b_hide",
+      "start": 12.5833,
+      "end": 24.1833,
+      "target": 11.6
+    },
+    {
+      "index": 3,
+      "id": "c5_2a_jagged",
+      "start": 24.1833,
+      "end": 37.7333,
+      "target": 13.55
+    },
+    {
+      "index": 4,
+      "id": "c5_2b_tool",
+      "start": 37.7333,
+      "end": 50.35,
+      "target": 12.12
+    }
+  ],
+  "video": "v11_a5.mp4",
+  "bytes": 1384091,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

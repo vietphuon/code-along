@@ -1,0 +1,103 @@
+{
+  "step": "11:b1",
+  "title": "Verifiable reward & pass@k estimator",
+  "duration": 100.7,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_verifiable_reward",
+      "title": "Binary Exact-Match Grading",
+      "caption": "Sample G=8 rollouts, extract #### <number>, and assign exact 0/1 rewards.",
+      "start": 0.0,
+      "end": 31.1
+    },
+    {
+      "index": 2,
+      "id": "ch2_pass_at_k",
+      "title": "Empirical Accuracy vs Unbiased pass@k",
+      "caption": "pass@k measures the chance at least one of k sampled rollouts succeeds.",
+      "start": 31.1,
+      "end": 67.95
+    },
+    {
+      "index": 3,
+      "id": "ch3_passk_curve",
+      "title": "The Capability Elicitation Curve",
+      "caption": "RL amplifies latent pass@k capability into reliable first-try pass@1.",
+      "start": 67.95,
+      "end": 100.7
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d1_1a_rollouts",
+      "start": 0.0,
+      "end": 9.7667,
+      "target": 9.78
+    },
+    {
+      "index": 2,
+      "id": "d1_1b_regex",
+      "start": 9.7667,
+      "end": 19.6833,
+      "target": 9.92
+    },
+    {
+      "index": 3,
+      "id": "d1_1c_binary",
+      "start": 19.6833,
+      "end": 31.1,
+      "target": 11.41
+    },
+    {
+      "index": 4,
+      "id": "d1_2a_acc",
+      "start": 31.1,
+      "end": 42.2,
+      "target": 11.09
+    },
+    {
+      "index": 5,
+      "id": "d1_2b_formula",
+      "start": 42.2,
+      "end": 54.5,
+      "target": 12.3
+    },
+    {
+      "index": 6,
+      "id": "d1_2c_compare",
+      "start": 54.5,
+      "end": 67.95,
+      "target": 13.46
+    },
+    {
+      "index": 7,
+      "id": "d1_3a_axes",
+      "start": 67.95,
+      "end": 77.1833,
+      "target": 9.23
+    },
+    {
+      "index": 8,
+      "id": "d1_3b_curves",
+      "start": 77.1833,
+      "end": 88.15,
+      "target": 10.97
+    },
+    {
+      "index": 9,
+      "id": "d1_3c_goal",
+      "start": 88.15,
+      "end": 100.7,
+      "target": 12.04
+    }
+  ],
+  "video": "v11_b1.mp4",
+  "bytes": 2893065,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

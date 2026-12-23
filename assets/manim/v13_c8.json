@@ -1,0 +1,146 @@
+{
+  "step": "13:c8",
+  "title": "NorMuon, Cautious Weight Decay & Batch-Size Schedule",
+  "duration": 155.8167,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1_normuon",
+      "title": "NorMuon Per-Neuron Energy Equalization",
+      "caption": "Normalize per-row update energy via EMA while preserving total Frobenius norm.",
+      "start": 0.0,
+      "end": 42.8833
+    },
+    {
+      "index": 2,
+      "id": "ch2_cautious_wd",
+      "title": "Cautious Weight Decay Sign Mask",
+      "caption": "Decay only coordinates where update * param >= 0 so WD never fights gradients.",
+      "start": 42.8833,
+      "end": 87.1167
+    },
+    {
+      "index": 3,
+      "id": "ch3_batch_schedule",
+      "title": "Three-Stage Batch-Size Schedule",
+      "caption": "Ramp batch size 8 -> 16 -> 24 across thirds of training.",
+      "start": 87.1167,
+      "end": 119.5667
+    },
+    {
+      "index": 4,
+      "id": "ch4_ablation_impact",
+      "title": "Combined Payoff and Era 3 Finish",
+      "caption": "NorMuon, Cautious WD, and batch ramp push Track 1 down to 2.17 minutes.",
+      "start": 119.5667,
+      "end": 155.8167
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c8_1a_overview",
+      "start": 0.0,
+      "end": 10.0667,
+      "target": 10.07
+    },
+    {
+      "index": 2,
+      "id": "c8_1b_imbalance",
+      "start": 10.0667,
+      "end": 21.0833,
+      "target": 11.03
+    },
+    {
+      "index": 3,
+      "id": "c8_1c_ema_scale",
+      "start": 21.0833,
+      "end": 32.8667,
+      "target": 11.78
+    },
+    {
+      "index": 4,
+      "id": "c8_1d_renorm",
+      "start": 32.8667,
+      "end": 42.8833,
+      "target": 10.01
+    },
+    {
+      "index": 5,
+      "id": "c8_2a_conflict",
+      "start": 42.8833,
+      "end": 53.4833,
+      "target": 10.6
+    },
+    {
+      "index": 6,
+      "id": "c8_2b_mask",
+      "start": 53.4833,
+      "end": 64.5667,
+      "target": 11.08
+    },
+    {
+      "index": 7,
+      "id": "c8_2c_examples",
+      "start": 64.5667,
+      "end": 76.85,
+      "target": 12.28
+    },
+    {
+      "index": 8,
+      "id": "c8_2d_update",
+      "start": 76.85,
+      "end": 87.1167,
+      "target": 10.28
+    },
+    {
+      "index": 9,
+      "id": "c8_3a_noise",
+      "start": 87.1167,
+      "end": 97.5333,
+      "target": 10.41
+    },
+    {
+      "index": 10,
+      "id": "c8_3b_staircase",
+      "start": 97.5333,
+      "end": 109.25,
+      "target": 11.72
+    },
+    {
+      "index": 11,
+      "id": "c8_3c_throughput",
+      "start": 109.25,
+      "end": 119.5667,
+      "target": 10.31
+    },
+    {
+      "index": 12,
+      "id": "c8_4a_curves",
+      "start": 119.5667,
+      "end": 132.1,
+      "target": 12.53
+    },
+    {
+      "index": 13,
+      "id": "c8_4b_trio",
+      "start": 132.1,
+      "end": 142.3833,
+      "target": 10.3
+    },
+    {
+      "index": 14,
+      "id": "c8_4c_impact",
+      "start": 142.3833,
+      "end": 155.8167,
+      "target": 13.03
+    }
+  ],
+  "video": "v13_c8.mp4",
+  "bytes": 4691665,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

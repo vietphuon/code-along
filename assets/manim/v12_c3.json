@@ -1,0 +1,60 @@
+{
+  "step": "12:c3",
+  "title": "Multi-turn KV prefix reuse vs. re-prefill & overflow guard",
+  "duration": 56.9667,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "c3_ch1",
+      "title": "chat_cli O(N^2) Re-Prefill vs. O(N) Prefix Cache",
+      "caption": "Persisting KV across turns eliminates redundant prefill.",
+      "start": 0.0,
+      "end": 27.0667
+    },
+    {
+      "index": 2,
+      "id": "c3_ch2",
+      "title": "Linear Prefix Reuse & Turn-Pair Eviction",
+      "caption": "Drop oldest (u, a) pair while keeping <|bos|>.",
+      "start": 27.0667,
+      "end": 56.9667
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "c3_1a_naive",
+      "start": 0.0,
+      "end": 12.8667,
+      "target": 12.87
+    },
+    {
+      "index": 2,
+      "id": "c3_1b_quad",
+      "start": 12.8667,
+      "end": 27.0667,
+      "target": 14.21
+    },
+    {
+      "index": 3,
+      "id": "c3_2a_reuse",
+      "start": 27.0667,
+      "end": 40.3167,
+      "target": 13.25
+    },
+    {
+      "index": 4,
+      "id": "c3_2b_evict",
+      "start": 40.3167,
+      "end": 56.9667,
+      "target": 16.14
+    }
+  ],
+  "video": "v12_c3.mp4",
+  "bytes": 1528539,
+  "audio": true,
+  "ttsEngine": "gemini"
+}

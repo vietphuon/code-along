@@ -1,0 +1,66 @@
+{
+  "step": "14:d3",
+  "title": "Skeptical Replication & Barnacle Audit",
+  "duration": 62.45,
+  "width": 1280,
+  "height": 720,
+  "fps": 60,
+  "beats": [
+    {
+      "index": 1,
+      "id": "ch1",
+      "title": "Paired Ablation Verdicts",
+      "caption": "KEEP / BARNACLE / HURTS",
+      "start": 0.45,
+      "end": 62.45
+    }
+  ],
+  "microbeats": [
+    {
+      "index": 1,
+      "id": "d3_1_why",
+      "start": 0.45,
+      "end": 13.6667,
+      "target": 13.67
+    },
+    {
+      "index": 2,
+      "id": "d3_2_pair",
+      "start": 13.6667,
+      "end": 24.5,
+      "target": 10.84
+    },
+    {
+      "index": 3,
+      "id": "d3_3_keep",
+      "start": 24.5,
+      "end": 35.0833,
+      "target": 10.58
+    },
+    {
+      "index": 4,
+      "id": "d3_4_barn",
+      "start": 35.0833,
+      "end": 44.7833,
+      "target": 9.7
+    },
+    {
+      "index": 5,
+      "id": "d3_5_hurt",
+      "start": 44.7833,
+      "end": 53.8,
+      "target": 9.02
+    },
+    {
+      "index": 6,
+      "id": "d3_6_end",
+      "start": 53.8,
+      "end": 62.45,
+      "target": 8.14
+    }
+  ],
+  "video": "v14_d3.mp4",
+  "bytes": 1628118,
+  "audio": true,
+  "ttsEngine": "gemini"
+}
