@@ -7,7 +7,8 @@
   "scripts": {
     "build:bridge": "esbuild src/bridge.ts --bundle --platform=browser --target=es2022 --format=iife --minify --outfile=dist/bridge.js",
     "build": "npm run build:bridge && python3 src/build.py",
-    "deploy:cdn": "npm run build && python3 src/deploy_cdn.py"
+    "deploy:cdn": "npm run build && python3 src/deploy_cdn.py",
+    "export:progress": "python3 scripts/export_progress.py"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "1.0.1"

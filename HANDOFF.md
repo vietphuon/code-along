@@ -1,5 +1,23 @@
 # Code-Along Handoff
 
+## Current State & Live Progress (Source of Truth: `PROGRESS.json`)
+- **Live Progress Snapshot:** Remote sessions should read **[`PROGRESS.json`](PROGRESS.json)** at the repo root as the source of truth for step completion, next step, training-run summaries, Timed Drills, and Mission Control decision states (`data/` stays gitignored and local-only).
+- **Refresh Command:** After local study sessions, regenerate and verify the sanitized snapshot with:
+  - `python3 scripts/export_progress.py` (or `npm run export:progress`) — metadata-only by default (strips tokens, CU balances, free-text decision notes, raw logs, and local paths)
+  - `python3 scripts/export_progress.py --check` — verify `PROGRESS.json` matches local `data/` (ignoring `generatedAt`)
+  - `python3 scripts/export_progress.py --include-active-code` — opt-in flag to attach scrubbed saved code only for unfinished steps when remote debugging is needed
+- **Curriculum Scope (`14` chapters, `301` steps):**
+  - **Core Curriculum (`v01`–`v12`, `254` steps = `239` req + `15` opt):** Zero to Hero `v01`–`v09` plus the 3-way NanoChat post-training stack (`v10`–`v12`).
+  - **Speedrun Tracks (`v13` `T1` + `v14` `T3`, `47` req steps):** Track 1 NanoGPT Short (`35` steps) + Track 3 Optimizer Arena & Track 2 350M (`12` steps).
+  - **Media & QA:** 181/181 rendered Manim 3b1b 720p60 Gemini TTS explainers (`0` queued), 14 CDN bundles, `dist/app.html` (`0.69 MiB < 1.80 MiB`).
+- **Snapshot Summary (2026-12-26; see `PROGRESS.json` for exact per-step state):**
+  - **Core Curriculum:** `194/239` required (`81.2%`), `3/15` optional (`197/254` total). `v01`–`v08` `done` (all required steps passing); `v09` `prog` (`27/32` req, `3/4` opt); `v10`–`v12` `new`.
+  - **Speedrun Tracks:** `0/47` (`v13` `T1` & `v14` `T3` `new`).
+  - **Next Required Step:** **`v09:h2`** (*Sharded FineWeb-Edu DataLoaderLite with multi-rank stride*, remaining required in `v09`: `h2`, `h3`, `h4`, `h5`, `i1`; optional: `e1b`).
+  - **Training Runs:** 8 `v07` runs (`b4` → `i6`, best val loss `2.4846` → `1.4796`).
+
+---
+
 ## 0B. Update 2026-12-23: 3-Way NanoChat Split (`V10`–`V12`), `T1`/`T3` → `v13`/`v14`, & Karpathy-Only Timestamps
 - **3-Way NanoChat Core Curriculum Split (`track='curriculum'`, `vid='7xTGNNLPyMI'`, 40 steps total):**
   - **Lesson 10 (`steps/v10.py`, 15 steps):** *NanoChat 1: Base, Mid-Training & SFT* — keeps Parts A–B (`a1`–`a5`, `b1`–`b5`, `v10-arch-pipeline.js`, `v10-sft-mask.js`), moves `TaskMixture`/LR reset into `c4`, and adds 4 new labs: `c1` (`mid_train.py` `deque` stream vs BOS best-fit), `c2` (PR `#582` `83dccc2` loss-masking ablation), `c3` (Signal vs Hype 10-step SFT catastrophic forgetting), and `c5` (`origin/experiment_refactor` uint16 `.bin` shards with `65535 = ignore`).
@@ -37,9 +55,11 @@
 
 ---
 
-# Code-Along Migration & Audit Handoff (2026-12-01)
+# Code-Along Migration & Audit Handoff (2026-12-01 — Historical)
 
-## 1. Current State (`~/code/code-along/`)
+> **Historical / Superseded:** The Saved Progress and Current State counts below reflect the initial Dec 1, 2026 migration (`9` videos / `186` steps, paused at `v07:b3`). For current curriculum totals (`14` chapters / `301` steps) and live progress, see the top **Current State & Live Progress** section and **`PROGRESS.json`**.
+
+## 1. Historical State (2026-12-01 — Superseded by `PROGRESS.json`)
 - **App & Plugin:** Karpathy Zero to Hero Code-Along (`9` videos, `186` steps, `121` SVG panels, `19` memes) built from single-source modules into offline `dist/app.html` (`3.01 MiB`, zero Brython/CDN, max-3 MCP tool concurrency queue, single-call `db_status`), registered at `~/.gemini/config/plugins/code-along/`.
 - **Build & Tests:** `npm run build` (and `python3 src/build.py --refresh-sigs`) builds `dist/app.html` cleanly. `python3 tests/test_all.py` passes `5/5` suites.
 - **Phone Mode:** `./phone.sh` launches the on-demand, token-gated LAN HTTP server (`HttpOnly` cookie pairing via `/pair?token=...`) sharing `data/docs/` and `src/runner.py`.

@@ -1,0 +1,2477 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-26T09:25:29Z",
+  "totals": {
+    "all": {
+      "passed": 197,
+      "total": 301,
+      "reqPassed": 194,
+      "reqTotal": 286,
+      "optPassed": 3,
+      "optTotal": 15,
+      "reqPct": 67.8
+    },
+    "curriculum": {
+      "passed": 197,
+      "total": 254,
+      "reqPassed": 194,
+      "reqTotal": 239,
+      "optPassed": 3,
+      "optTotal": 15,
+      "reqPct": 81.2
+    },
+    "speedrun": {
+      "passed": 0,
+      "total": 47,
+      "reqPassed": 0,
+      "reqTotal": 47,
+      "optPassed": 0,
+      "optTotal": 0,
+      "reqPct": 0.0
+    }
+  },
+  "nextStep": {
+    "video": "v09",
+    "step": "h2",
+    "title": "Sharded FineWeb-Edu DataLoaderLite with multi-rank stride",
+    "part": "H",
+    "kind": "mac"
+  },
+  "videos": {
+    "v01": {
+      "n": 1,
+      "title": "micrograd",
+      "track": "curriculum",
+      "status": "done",
+      "reqPassed": 19,
+      "reqTotal": 19,
+      "optPassed": 0,
+      "optTotal": 0,
+      "updatedAt": "2026-11-30T17:56:40.454964Z",
+      "nextStep": null,
+      "steps": {
+        "a1": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": false,
+          "optional": false
+        },
+        "a2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "a3": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "a4": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": false,
+          "optional": false
+        },
+        "b1": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": false,
+          "optional": false
+        },
+        "b2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "b3": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "b4": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "b5": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "c1": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": false,
+          "optional": false
+        },
+        "c2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "c3": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "c4": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "c5": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "d1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "d2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "d3": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "d4": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "d5": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        }
+      }
+    },
+    "v02": {
+      "n": 2,
+      "title": "makemore 1: bigrams",
+      "track": "curriculum",
+      "status": "done",
+      "reqPassed": 19,
+      "reqTotal": 19,
+      "optPassed": 0,
+      "optTotal": 0,
+      "updatedAt": "2026-11-30T17:56:40.454964Z",
+      "nextStep": null,
+      "steps": {
+        "a1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "a2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "a3": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "b1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "b2": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": false,
+          "optional": false
+        },
+        "b3": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "c1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "c2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "c3": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "c4": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "d1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "d2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "e1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "e2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "e3": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "f1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "f2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "g1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "g2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        }
+      }
+    },
+    "v03": {
+      "n": 3,
+      "title": "makemore 2: MLP",
+      "track": "curriculum",
+      "status": "done",
+      "reqPassed": 17,
+      "reqTotal": 17,
+      "optPassed": 0,
+      "optTotal": 2,
+      "updatedAt": "2026-12-05T10:36:50.206566Z",
+      "nextStep": null,
+      "steps": {
+        "a1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "b1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "b2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "b3": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "b4": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "b5": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "c1": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": false
+        },
+        "c2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "c3": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "d1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "d2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "d3": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "e1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "e2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "e3": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "f1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "f2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "g1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": true
+        },
+        "g2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": true
+        }
+      }
+    },
+    "v04": {
+      "n": 4,
+      "title": "makemore 3: activations and BatchNorm",
+      "track": "curriculum",
+      "status": "done",
+      "reqPassed": 21,
+      "reqTotal": 21,
+      "optPassed": 0,
+      "optTotal": 2,
+      "updatedAt": "2026-11-30T17:56:40.454964Z",
+      "nextStep": null,
+      "steps": {
+        "a1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "b1": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": false,
+          "optional": false
+        },
+        "b2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "b3": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "c1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "d1": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": false,
+          "optional": false
+        },
+        "d2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "e1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "e2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "e3": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "e4": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "f1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "f2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "f3": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "f4": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": false,
+          "optional": false
+        },
+        "f5": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "f6": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "f7": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "f8": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "f9": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "g1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": false,
+          "optional": false
+        },
+        "h1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": true
+        },
+        "h2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": true
+        }
+      }
+    },
+    "v05": {
+      "n": 5,
+      "title": "makemore 4: backprop ninja",
+      "track": "curriculum",
+      "status": "done",
+      "reqPassed": 22,
+      "reqTotal": 22,
+      "optPassed": 0,
+      "optTotal": 0,
+      "updatedAt": "2026-11-30T17:56:40.454964Z",
+      "nextStep": null,
+      "steps": {
+        "a1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "b1": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": true,
+          "optional": false
+        },
+        "b2": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": true,
+          "optional": false
+        },
+        "b3": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": true,
+          "optional": false
+        },
+        "b4": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "b5": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": true,
+          "optional": false
+        },
+        "b6": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": false
+        },
+        "b7": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "b8": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": true,
+          "optional": false
+        },
+        "b9": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "b10": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": true,
+          "optional": false
+        },
+        "b11": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": true,
+          "optional": false
+        },
+        "b12": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": true,
+          "optional": false
+        },
+        "b13": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": true,
+          "optional": false
+        },
+        "b14": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "b15": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": false
+        },
+        "b16": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": true,
+          "optional": false
+        },
+        "b17": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": true,
+          "optional": false
+        },
+        "c1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "d1": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": true,
+          "optional": false
+        },
+        "d2": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": true,
+          "optional": false
+        },
+        "e1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        }
+      }
+    },
+    "v06": {
+      "n": 6,
+      "title": "makemore 5: WaveNet",
+      "track": "curriculum",
+      "status": "done",
+      "reqPassed": 16,
+      "reqTotal": 16,
+      "optPassed": 0,
+      "optTotal": 1,
+      "updatedAt": "2026-11-30T18:24:44.227767Z",
+      "nextStep": null,
+      "steps": {
+        "a1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "b1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "b2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "b3": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "b4": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "b5": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "b6": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "b7": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "c1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "d1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "d2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "d3": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "d4": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "e1": {
+          "ok": true,
+          "passedChecks": 5,
+          "totalChecks": 5,
+          "hasCode": true,
+          "optional": false
+        },
+        "f1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "f2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "g1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": true
+        }
+      }
+    },
+    "v07": {
+      "n": 7,
+      "title": "Let's build GPT",
+      "track": "curriculum",
+      "status": "done",
+      "reqPassed": 31,
+      "reqTotal": 31,
+      "optPassed": 0,
+      "optTotal": 2,
+      "updatedAt": "2026-12-08T14:47:57.970000Z",
+      "nextStep": null,
+      "steps": {
+        "a1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "a2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "a3": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "a4": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "b1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "b2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "b3": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "b4": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": false
+        },
+        "c1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "c2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "c3": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "c4": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "c4b": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": true
+        },
+        "d1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "d2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "d3": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "d3b": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": true
+        },
+        "d4": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "e1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "e2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "f1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "f2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "g1": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": false
+        },
+        "g2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "h1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "h2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "h3": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "i1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "i2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "i3": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "i4": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "i5": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "i6": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        }
+      }
+    },
+    "v08": {
+      "n": 8,
+      "title": "GPT tokenizer",
+      "track": "curriculum",
+      "status": "done",
+      "reqPassed": 22,
+      "reqTotal": 22,
+      "optPassed": 0,
+      "optTotal": 4,
+      "updatedAt": "2026-12-16T04:14:03.036000Z",
+      "nextStep": null,
+      "steps": {
+        "a1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "a2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "b1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "b2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "b3": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "b4": {
+          "ok": true,
+          "passedChecks": 5,
+          "totalChecks": 5,
+          "hasCode": true,
+          "optional": false
+        },
+        "c1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "c2": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": false
+        },
+        "c3": {
+          "ok": true,
+          "passedChecks": 1,
+          "totalChecks": 1,
+          "hasCode": true,
+          "optional": false
+        },
+        "d1": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": false
+        },
+        "d2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "d3": {
+          "ok": true,
+          "passedChecks": 6,
+          "totalChecks": 6,
+          "hasCode": true,
+          "optional": false
+        },
+        "e1": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": false
+        },
+        "e2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "e3": {
+          "ok": true,
+          "passedChecks": 6,
+          "totalChecks": 6,
+          "hasCode": true,
+          "optional": false
+        },
+        "f1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "f2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "g1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "g2": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": false
+        },
+        "g2b": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 6,
+          "hasCode": false,
+          "optional": true
+        },
+        "g3": {
+          "ok": true,
+          "passedChecks": 5,
+          "totalChecks": 5,
+          "hasCode": true,
+          "optional": false
+        },
+        "h1": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": false
+        },
+        "h2": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": false
+        },
+        "i1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": true,
+          "optional": true
+        },
+        "i2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 5,
+          "hasCode": false,
+          "optional": true
+        },
+        "i3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 5,
+          "hasCode": false,
+          "optional": true
+        }
+      }
+    },
+    "v09": {
+      "n": 9,
+      "title": "Let's reproduce GPT-2 (124M)",
+      "track": "curriculum",
+      "status": "prog",
+      "reqPassed": 27,
+      "reqTotal": 32,
+      "optPassed": 3,
+      "optTotal": 4,
+      "updatedAt": "2026-12-21T13:25:48.321000Z",
+      "nextStep": "h2",
+      "steps": {
+        "a1": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": false
+        },
+        "a2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "a3": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "a4": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "a5": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "a6": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "a6b": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": true
+        },
+        "a7": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "a8": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "b1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "c1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "c2": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": false
+        },
+        "c3": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "d1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "d2": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "d3": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "d4": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "d4b": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": true
+        },
+        "e1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "e1b": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": true
+        },
+        "f1": {
+          "ok": true,
+          "passedChecks": 2,
+          "totalChecks": 2,
+          "hasCode": true,
+          "optional": false
+        },
+        "f2": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": false
+        },
+        "f3": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "f4": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "f5": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "f5b": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": true
+        },
+        "g1": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "g2": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "g3": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "g4": {
+          "ok": true,
+          "passedChecks": 3,
+          "totalChecks": 3,
+          "hasCode": true,
+          "optional": false
+        },
+        "h1": {
+          "ok": true,
+          "passedChecks": 4,
+          "totalChecks": 4,
+          "hasCode": true,
+          "optional": false
+        },
+        "h2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "h3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "h4": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "h5": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "i1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        }
+      }
+    },
+    "v10": {
+      "n": 10,
+      "title": "NanoChat 1: Base, Mid-Training & SFT",
+      "track": "curriculum",
+      "status": "new",
+      "reqPassed": 0,
+      "reqTotal": 15,
+      "optPassed": 0,
+      "optTotal": 0,
+      "updatedAt": null,
+      "nextStep": "a1",
+      "steps": {
+        "a1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a4": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a5": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b4": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b5": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c4": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c5": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        }
+      }
+    },
+    "v11": {
+      "n": 11,
+      "title": "NanoChat 2: Psychology, Tools & Verifiable RL",
+      "track": "curriculum",
+      "status": "new",
+      "reqPassed": 0,
+      "reqTotal": 13,
+      "optPassed": 0,
+      "optTotal": 0,
+      "updatedAt": null,
+      "nextStep": "a1",
+      "steps": {
+        "a1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a4": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a5": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b4": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b5": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        }
+      }
+    },
+    "v12": {
+      "n": 12,
+      "title": "NanoChat 3: Inference Engine, KV Cache & Capstone",
+      "track": "curriculum",
+      "status": "new",
+      "reqPassed": 0,
+      "reqTotal": 12,
+      "optPassed": 0,
+      "optTotal": 0,
+      "updatedAt": null,
+      "nextStep": "a1",
+      "steps": {
+        "a1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a4": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a5": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c4": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        }
+      }
+    },
+    "v13": {
+      "n": 13,
+      "title": "Track 1 · NanoGPT Short (45m → 39.9s)",
+      "track": "speedrun",
+      "status": "new",
+      "reqPassed": 0,
+      "reqTotal": 35,
+      "optPassed": 0,
+      "optTotal": 0,
+      "updatedAt": null,
+      "nextStep": "a1",
+      "steps": {
+        "a1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a4": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a5": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a6": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b4": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b5": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b6": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c4": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c5": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c6": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c7": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c8": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "d1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "d2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "d3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "d4": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "d5": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "d6": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "d7": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "e1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "e2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "e3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "e4": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "e5": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "e6": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "f1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "f2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        }
+      },
+      "badge": "T1"
+    },
+    "v14": {
+      "n": 14,
+      "title": "Track 3 · Optimizer Arena & Track 2 (350M)",
+      "track": "speedrun",
+      "status": "new",
+      "reqPassed": 0,
+      "reqTotal": 12,
+      "optPassed": 0,
+      "optTotal": 0,
+      "updatedAt": null,
+      "nextStep": "a1",
+      "steps": {
+        "a1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "a3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "b3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "c3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "d1": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "d2": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        },
+        "d3": {
+          "ok": false,
+          "passedChecks": 0,
+          "totalChecks": 0,
+          "hasCode": false,
+          "optional": false
+        }
+      },
+      "badge": "T3"
+    }
+  },
+  "trainingRuns": [
+    {
+      "video": "v07",
+      "step": "b4",
+      "label": "Bigram",
+      "bestValLoss": 2.4846,
+      "finalValLoss": 2.4903,
+      "finalTrainLoss": 2.4611,
+      "steps": 3000,
+      "durationSec": 16.02,
+      "backend": "local",
+      "gpu": null,
+      "at": "2026-12-08T11:00:30.358000Z"
+    },
+    {
+      "video": "v07",
+      "step": "d4",
+      "label": "1-Head",
+      "bestValLoss": 2.3992,
+      "finalValLoss": 2.4126,
+      "finalTrainLoss": 2.3951,
+      "steps": 5000,
+      "durationSec": 38.72,
+      "backend": "local",
+      "gpu": null,
+      "at": "2026-12-07T14:45:14.629000Z"
+    },
+    {
+      "video": "v07",
+      "step": "e2",
+      "label": "Multi-Head",
+      "bestValLoss": 2.2796,
+      "finalValLoss": 2.2798,
+      "finalTrainLoss": 2.2565,
+      "steps": 5000,
+      "durationSec": 93.96,
+      "backend": "colab",
+      "gpu": "T4",
+      "at": "2026-12-08T11:17:52.889000Z"
+    },
+    {
+      "video": "v07",
+      "step": "f2",
+      "label": "FFWD",
+      "bestValLoss": 2.2419,
+      "finalValLoss": 2.2499,
+      "finalTrainLoss": 2.2144,
+      "steps": 5000,
+      "durationSec": 65.03,
+      "backend": "local",
+      "gpu": null,
+      "at": "2026-12-08T05:33:44.639000Z"
+    },
+    {
+      "video": "v07",
+      "step": "g2",
+      "label": "3-Block Res",
+      "bestValLoss": 2.0709,
+      "finalValLoss": 2.0709,
+      "finalTrainLoss": 1.9914,
+      "steps": 5000,
+      "durationSec": 168.38,
+      "backend": "local",
+      "gpu": null,
+      "at": "2026-12-08T06:55:02.005000Z"
+    },
+    {
+      "video": "v07",
+      "step": "h3",
+      "label": "LayerNorm",
+      "bestValLoss": 2.0639,
+      "finalValLoss": 2.0639,
+      "finalTrainLoss": 1.976,
+      "steps": 5000,
+      "durationSec": 186.37,
+      "backend": "local",
+      "gpu": null,
+      "at": "2026-12-08T07:35:43.348000Z"
+    },
+    {
+      "video": "v07",
+      "step": "i5",
+      "label": "Scaled GPT",
+      "bestValLoss": 1.6859,
+      "finalValLoss": 1.6859,
+      "finalTrainLoss": 1.4832,
+      "steps": 2000,
+      "durationSec": 356.6,
+      "backend": "local",
+      "gpu": null,
+      "at": "2026-12-08T08:14:12.804000Z"
+    },
+    {
+      "video": "v07",
+      "step": "i6",
+      "label": "Full GPT (GPU)",
+      "bestValLoss": 1.4796,
+      "finalValLoss": 1.5672,
+      "finalTrainLoss": 0.8531,
+      "steps": 5000,
+      "durationSec": 1128.4,
+      "backend": "colab",
+      "gpu": "L4",
+      "at": "2026-12-08T14:28:59.344000Z"
+    }
+  ],
+  "drills": {
+    "pbs": {},
+    "history": [],
+    "totalAttempts": 0,
+    "perfectCount": 0
+  },
+  "decisions": {
+    "cdn_deploy": {
+      "choice": "Synced (Live)",
+      "at": "2026-12-18T07:44:23.711164Z"
+    },
+    "manim_qa_v4": {
+      "choice": "Done (88/88 Rendered)",
+      "at": "2026-12-18T07:44:23.710302Z"
+    },
+    "ml_wiki_audit": {
+      "choice": "Audit Complete (0 Issues)",
+      "at": "2026-12-18T07:44:23.711534Z"
+    },
+    "speedrun_entry": {
+      "choice": "Smoke Test Track 3 + Stage 2",
+      "at": "2026-12-20T04:21:25.081143Z"
+    }
+  }
+}
